@@ -1,6 +1,13 @@
 name: Build Personal APK
 
 on:
+  # Build once when this workflow changes, so edits are validated right away.
+  # Regular code pushes do not trigger a build; use the manual dispatch below.
+  push:
+    branches:
+      - master
+    paths:
+      - .github/workflows/build-personal.yml
   workflow_dispatch:
 
 concurrency:
