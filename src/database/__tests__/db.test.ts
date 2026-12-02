@@ -9,6 +9,7 @@ import {
   createNovelTriggerQueryInsert,
   createNovelTriggerQueryUpdate,
 } from '@database/queryStrings/triggers';
+import { DEFAULT_PLUGIN_REPOSITORY_URL } from '@database/queryStrings/populate';
 
 import {
   getPendingMigrations,
@@ -204,7 +205,7 @@ const createExecutor = (sqlite: DB) => ({
 
 describe('new database initialization', () => {
   it('creates schema, triggers, and default data', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -252,7 +253,7 @@ describe('new database initialization', () => {
 
 describe('runDatabaseBootstrap', () => {
   it('applies pragmas, triggers, and default categories', () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -291,7 +292,7 @@ describe('runDatabaseBootstrap', () => {
   });
 
   it('repairs only an empty default category name', () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     try {
       createSchema(sqlite);
       sqlite.executeSync(
@@ -310,11 +311,30 @@ describe('runDatabaseBootstrap', () => {
       sqlite.close();
     }
   });
+
+  it('seeds the default plugin repository only once', () => {
+    const sqlite = open({ name: 'test', location: ':memory:' });
+    try {
+      createSchema(sqlite);
+
+      runDatabaseBootstrap(createExecutor(sqlite));
+      expect(sqlite.executeSync('SELECT url FROM Repository').rows).toEqual([
+        { url: DEFAULT_PLUGIN_REPOSITORY_URL },
+      ]);
+
+      // A repository the user deleted must not come back on the next launch.
+      sqlite.executeSync('DELETE FROM Repository');
+      runDatabaseBootstrap(createExecutor(sqlite));
+      expect(sqlite.executeSync('SELECT url FROM Repository').rows).toEqual([]);
+    } finally {
+      sqlite.close();
+    }
+  });
 });
 
 describe('production migrations', () => {
   it('rebuilds novel counters with one scan of the Chapter snapshot', () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     try {
       createSchema(sqlite);
 
@@ -351,7 +371,7 @@ describe('production migrations', () => {
   });
 
   it('can run after test schema exists', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -448,7 +468,7 @@ describe('production migrations', () => {
   });
 
   it('repairs a legacy Novel table that is missing counter columns', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -536,7 +556,7 @@ describe('production migrations', () => {
   });
 
   it('resumes after Novel was dropped during the previous repair migration', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -634,7 +654,7 @@ describe('production migrations', () => {
   });
 
   it('repairs an interrupted Chapter snapshot missing recent columns', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -725,7 +745,7 @@ describe('production migrations', () => {
   });
 
   it('preserves snapshot columns while adding a missing timeSpent column', () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     try {
       createSchema(sqlite);
       sqlite.executeSync('ALTER TABLE Chapter ADD scanlator text');
@@ -754,7 +774,7 @@ describe('production migrations', () => {
   });
 
   it('recovers when Chapter columns exist without migration records', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -812,6 +832,7 @@ describe('production migrations', () => {
         '20261122113536_ancient_darkhawk',
         '20261122122157_open_dexter_bennett',
         '20261201101744_downloaded_chapter_index',
+        '20261202120000_reading_sessions',
       ]);
       expect(
         sqlite
@@ -848,7 +869,7 @@ describe('production migrations', () => {
   };
 
   it('recovers when novels were added while the migration was interrupted', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     sqlite.executeSync('PRAGMA foreign_keys = ON');
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
@@ -915,7 +936,7 @@ describe('production migrations', () => {
   });
 
   it('preserves novels added while the migration was interrupted (no legacy FK)', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
     try {
@@ -969,7 +990,7 @@ describe('production migrations', () => {
   });
 
   it('recovers when NovelCategory rows were added while the migration was interrupted', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     sqlite.executeSync('PRAGMA foreign_keys = ON');
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
@@ -1027,7 +1048,7 @@ describe('production migrations', () => {
   });
 
   it('unsticks a device whose previous attempt already crashed the migration', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     sqlite.executeSync('PRAGMA foreign_keys = ON');
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;
@@ -1132,7 +1153,7 @@ describe('production migrations', () => {
   });
 
   it('runs the full production initialization on a legacy database', async () => {
-    const sqlite = open({ name: ':memory:' });
+    const sqlite = open({ name: 'test', location: ':memory:' });
     sqlite.executeSync('PRAGMA foreign_keys = ON');
     (sqlite as any).executeAsync ??= sqlite.execute;
     (sqlite as any).executeRawAsync ??= sqlite.executeRaw;

@@ -11,6 +11,7 @@ import { open } from '@op-engineering/op-sqlite';
 import {
   createAppMetaTableQuery,
   createCategoryDefaultQuery,
+  markDefaultRepositorySeededQuery,
   repairDefaultCategoryNameQuery,
   seedDefaultRepositoryQuery,
 } from './queryStrings/populate';
@@ -340,6 +341,7 @@ const populateDatabase = (executor: SqlExecutor) => {
   executor.executeSync(repairDefaultCategoryNameQuery);
   executor.executeSync(createAppMetaTableQuery);
   executor.executeSync(seedDefaultRepositoryQuery);
+  executor.executeSync(markDefaultRepositorySeededQuery);
 };
 
 const createDbTriggers = (executor: SqlExecutor) => {

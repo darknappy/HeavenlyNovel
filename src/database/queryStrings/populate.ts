@@ -40,7 +40,10 @@ INSERT OR IGNORE INTO Repository (url)
 SELECT '${escapeSqlString(DEFAULT_PLUGIN_REPOSITORY_URL)}'
 WHERE NOT EXISTS (
   SELECT 1 FROM AppMeta WHERE key = 'default_repository_seeded'
-);
+)
+`;
+
+export const markDefaultRepositorySeededQuery = `
 INSERT OR REPLACE INTO AppMeta (key, value)
-VALUES ('default_repository_seeded', '1');
+VALUES ('default_repository_seeded', '1')
 `;
