@@ -237,6 +237,10 @@ export interface ChapterReaderSettings {
   textSize: number;
   textAlign: string;
   padding: number;
+  /** Maximum line length in CSS pixels; 0 lets the text fill the screen. */
+  maxWidth: number;
+  /** First-line indent for paragraphs, in `em`. */
+  paragraphIndent: number;
   fontFamily: string;
   lineHeight: number;
   customCSS: string;
@@ -369,6 +373,8 @@ export const initialChapterReaderSettings: ChapterReaderSettings = {
   textSize: 16,
   textAlign: 'left',
   padding: 16,
+  maxWidth: 0,
+  paragraphIndent: 0,
   fontFamily: '',
   lineHeight: 1.5,
   customCSS: '',

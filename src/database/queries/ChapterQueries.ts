@@ -24,7 +24,12 @@ import { ChapterItem } from '@plugins/types';
 import { getString } from '@i18n/translations';
 import { NOVEL_STORAGE } from '@utils/Storages';
 import { dbManager } from '@database/db';
-import { chapterSchema, novelSchema } from '@database/schema';
+import {
+  chapterSchema,
+  novelSchema,
+  readingSessionSchema,
+} from '@database/schema';
+import dayjs from 'dayjs';
 import NativeFile from '@modules/native-file';
 import type { Transaction } from '@op-engineering/op-sqlite';
 import { ChapterFilterKey, ChapterOrderKey } from '@database/constants';
@@ -356,6 +361,11 @@ export const increaseTimeSpent = async (
   chapterId: number,
   timeSpent: number,
 ): Promise<void> => {
+  if (timeSpent <= 0) {
+    return;
+  }
+  const day = dayjs().format('YYYY-MM-DD');
+  const milliseconds = Math.round(timeSpent);
   await dbManager.write(async tx => {
     await tx
       .update(chapterSchema)
@@ -363,6 +373,18 @@ export const increaseTimeSpent = async (
         timeSpent: sql`COALESCE(${chapterSchema.timeSpent}, 0) + ${timeSpent}`,
       })
       .where(eq(chapterSchema.id, chapterId))
+      .run();
+    // Keep the per-day activity in the same write, so streaks and heatmaps do
+    // not need a second database round trip per interaction.
+    await tx
+      .insert(readingSessionSchema)
+      .values({ day, milliseconds })
+      .onConflictDoUpdate({
+        target: readingSessionSchema.day,
+        set: {
+          milliseconds: sql`${readingSessionSchema.milliseconds} + ${milliseconds}`,
+        },
+      })
       .run();
   });
 };

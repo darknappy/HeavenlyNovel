@@ -85,6 +85,10 @@ const MIGRATION_STATEMENTS = [
 	enabled integer DEFAULT true NOT NULL
 )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS repository_url_unique ON Repository (url)`,
+  `CREATE TABLE IF NOT EXISTS ReadingSession (
+	day text PRIMARY KEY NOT NULL,
+	milliseconds integer DEFAULT 0 NOT NULL
+)`,
 ];
 
 /**
@@ -92,8 +96,9 @@ const MIGRATION_STATEMENTS = [
  * @returns Database instance and dbManager
  */
 export function createTestDb() {
-  // Create in-memory database
-  const sqlite = open({ name: ':memory:' });
+  // `location: ':memory:'` is required: passing ':memory:' as the name turns
+  // into a file path, which fails on platforms that reject ':' in filenames.
+  const sqlite = open({ name: 'test', location: ':memory:' });
   // drizzle-orm/op-sqlite expects executeAsync on the client
   (sqlite as any).executeAsync ??= sqlite.execute;
   (sqlite as any).executeRawAsync ??= sqlite.executeRaw;

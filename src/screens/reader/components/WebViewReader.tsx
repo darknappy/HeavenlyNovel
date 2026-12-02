@@ -734,6 +734,14 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                 --StatusBar-currentHeight: ${StatusBar.currentHeight}px;
                 --readerSettings-theme: ${initialReaderSettings.theme};
                 --readerSettings-padding: ${initialReaderSettings.padding}px;
+                --readerSettings-maxWidth: ${
+                  initialReaderSettings.maxWidth > 0
+                    ? `${initialReaderSettings.maxWidth}px`
+                    : 'none'
+                };
+                --readerSettings-paragraphIndent: ${
+                  initialReaderSettings.paragraphIndent ?? 0
+                }em;
                 --readerSettings-textSize: ${initialReaderSettings.textSize}px;
                 --readerSettings-textColor: ${initialReaderSettings.textColor};
                 --readerSettings-textAlign: ${initialReaderSettings.textAlign};

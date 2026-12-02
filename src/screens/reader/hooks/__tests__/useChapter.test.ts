@@ -35,6 +35,20 @@ jest.mock('@hooks/persisted', () => ({
   useAppSettings: () => mockUseAppSettings(),
   useTracker: () => mockUseTracker(),
   useTrackedNovel: (...args: unknown[]) => mockUseTrackedNovel(...args),
+  useTranslationSettings: () => ({ autoTranslate: false }),
+  getTranslationSettings: () => ({
+    autoTranslate: false,
+    provider: 'google',
+    targetLanguage: 'es',
+    libreUrl: '',
+    libreApiKey: '',
+    geminiApiKey: '',
+    geminiModel: '',
+  }),
+}));
+
+jest.mock('@services/translation', () => ({
+  translateChapterHtml: jest.fn(),
 }));
 
 jest.mock('@hooks', () => ({

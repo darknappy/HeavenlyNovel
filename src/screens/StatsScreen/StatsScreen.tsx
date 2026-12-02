@@ -26,9 +26,10 @@ import {
 import { OverviewTab } from './OverviewTab';
 import { PluginsTab } from './PluginsTab';
 import { TimeTab } from './TimeTab';
+import { ActivityTab } from './ActivityTab';
 
 type StatsRoute = {
-  key: 'overview' | 'plugins' | 'time';
+  key: 'overview' | 'plugins' | 'time' | 'activity';
   title: string;
 };
 
@@ -124,6 +125,7 @@ const StatsScreen = () => {
       { key: 'overview', title: getString('generalSettings') },
       { key: 'plugins', title: getString('statsScreen.plugins') },
       { key: 'time', title: getString('statsScreen.readingTime') },
+      { key: 'activity', title: 'Actividad' },
     ],
     [],
   );
@@ -188,6 +190,8 @@ const StatsScreen = () => {
           );
         case 'time':
           return <TimeTab stats={stats} theme={theme} />;
+        case 'activity':
+          return <ActivityTab />;
       }
     },
     [allNovels, stats, theme, handleNovelPress, navigation],

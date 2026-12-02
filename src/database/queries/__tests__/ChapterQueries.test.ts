@@ -2025,6 +2025,23 @@ describe('ChapterQueries', () => {
       expect(chapter?.timeSpent).toBe(500);
     });
 
+    it('should accumulate the daily reading activity', async () => {
+      const testDb = getTestDb();
+
+      const novelId = await insertTestNovel(testDb, { inLibrary: true });
+      const chapterId = await insertTestChapter(testDb, novelId, {});
+
+      await increaseTimeSpent(chapterId, 300);
+      await increaseTimeSpent(chapterId, 1200);
+
+      const rows = testDb.sqlite.executeSync(
+        'SELECT day, milliseconds FROM ReadingSession',
+      ).rows as { day: string; milliseconds: number }[];
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0].milliseconds).toBe(1500);
+    });
+
     it('should add to a pre-existing non-zero timeSpent', async () => {
       const testDb = getTestDb();
 

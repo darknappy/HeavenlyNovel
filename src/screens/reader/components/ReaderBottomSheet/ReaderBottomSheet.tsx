@@ -69,6 +69,24 @@ const ReaderTab = React.memo(({ scrollRef }: TabProps) => {
           decimals={0}
           unit="px"
         />
+        <ReaderValueChange
+          label="Ancho de lectura (0 = pantalla)"
+          valueKey="maxWidth"
+          valueChange={20}
+          min={0}
+          max={900}
+          decimals={0}
+          unit="px"
+        />
+        <ReaderValueChange
+          label="Sangría de párrafo"
+          valueKey="paragraphIndent"
+          valueChange={0.25}
+          min={0}
+          max={3}
+          decimals={2}
+          unit="em"
+        />
         <ReaderFontPicker />
       </ScrollView>
     </Suspense>

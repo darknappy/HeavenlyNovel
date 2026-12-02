@@ -11,6 +11,10 @@ export {
   useChapterReaderSettings,
 } from './useSettings';
 export {
+  getTranslationSettings,
+  useTranslationSettings,
+} from './useTranslationSettings';
+export {
   useFailedRepositoryCount,
   useFilteredAvailablePlugins,
   useFilteredInstalledPlugins,

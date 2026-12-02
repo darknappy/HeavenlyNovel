@@ -153,6 +153,14 @@ window.reader = new (function () {
       settings.padding + 'px',
     );
     document.documentElement.style.setProperty(
+      '--readerSettings-maxWidth',
+      settings.maxWidth > 0 ? settings.maxWidth + 'px' : 'none',
+    );
+    document.documentElement.style.setProperty(
+      '--readerSettings-paragraphIndent',
+      (settings.paragraphIndent ?? 0) + 'em',
+    );
+    document.documentElement.style.setProperty(
       '--readerSettings-textSize',
       settings.textSize + 'px',
     );

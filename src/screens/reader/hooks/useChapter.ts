@@ -8,12 +8,15 @@ import {
 import { insertHistory } from '@database/queries/HistoryQueries';
 import { ChapterInfo, NovelInfo } from '@database/types';
 import {
+  getTranslationSettings,
   useAppSettings,
   useChapterGeneralSettings,
   useLibrarySettings,
   useTrackedNovel,
   useTracker,
+  useTranslationSettings,
 } from '@hooks/persisted';
+import { translateChapterHtml } from '@services/translation';
 import { fetchChapter, fetchPage } from '@services/plugin/fetch';
 import { NOVEL_STORAGE } from '@utils/Storages';
 import {
@@ -49,6 +52,9 @@ type AdjacentChapters = [
 /** Stable identity so resetting the adjacent chapters never renders twice. */
 const NO_ADJACENT_CHAPTERS: AdjacentChapters = [undefined, undefined];
 
+const translationErrorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 /**
  * The reader that turned the volume buttons on. A novel link leaves the reader
  * mounted under a second one, so a reader that goes away must not turn them
@@ -81,6 +87,22 @@ export default function useChapter(
   const [documentChapter, setDocumentChapter] = useState(initialChapter);
   const [loading, setLoading] = useState(true);
   const [chapterText, setChapterText] = useState('');
+  const { autoTranslate } = useTranslationSettings();
+  const [translating, setTranslating] = useState(false);
+  const [translatedChapterIds, setTranslatedChapterIds] = useState<
+    ReadonlySet<number>
+  >(() => new Set());
+  const translatedChapterIdsRef = useRef<ReadonlySet<number>>(new Set());
+  const translatingChaptersRef = useRef(new Set<number>());
+  const pendingTranslationsRef = useRef(0);
+  const originalHtmlRef = useRef(new Map<number, string>());
+  const autoTranslateRef = useRef(autoTranslate);
+  useEffect(() => {
+    autoTranslateRef.current = autoTranslate;
+  }, [autoTranslate]);
+  useEffect(() => {
+    translatedChapterIdsRef.current = translatedChapterIds;
+  }, [translatedChapterIds]);
 
   const [[nextChapter, prevChapter], setAdjacentChapter] =
     useState<AdjacentChapters>(NO_ADJACENT_CHAPTERS);
@@ -129,6 +151,103 @@ export default function useChapter(
   /** Every chapter in the reader document, by id. */
   const documentChaptersRef = useRef(new Map<number, ChapterInfo>());
   const documentHtmlRef = useRef(new Map<number, string>());
+
+  const markChapterTranslated = useCallback(
+    (chapterId: number, translated: boolean) => {
+      setTranslatedChapterIds(current => {
+        if (current.has(chapterId) === translated) {
+          return current;
+        }
+        const next = new Set(current);
+        if (translated) {
+          next.add(chapterId);
+        } else {
+          next.delete(chapterId);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const translateLoadedChapter = useCallback(
+    async (chap: ChapterInfo, html: string) => {
+      if (
+        translatedChapterIdsRef.current.has(chap.id) ||
+        translatingChaptersRef.current.has(chap.id)
+      ) {
+        return undefined;
+      }
+      translatingChaptersRef.current.add(chap.id);
+      pendingTranslationsRef.current += 1;
+      setTranslating(true);
+      try {
+        const translated = await translateChapterHtml(
+          chap.id,
+          html,
+          getTranslationSettings(),
+        );
+        originalHtmlRef.current.set(chap.id, html);
+        documentHtmlRef.current.set(chap.id, translated);
+        chapterTextCache.write(chap.id, translated);
+        markChapterTranslated(chap.id, true);
+        return translated;
+      } finally {
+        translatingChaptersRef.current.delete(chap.id);
+        pendingTranslationsRef.current -= 1;
+        if (pendingTranslationsRef.current === 0) {
+          setTranslating(false);
+        }
+      }
+    },
+    [chapterTextCache, markChapterTranslated],
+  );
+
+  const toggleTranslation = useCallback(async () => {
+    const chap = chapterRef.current;
+    if (translatedChapterIdsRef.current.has(chap.id)) {
+      const original = originalHtmlRef.current.get(chap.id);
+      if (!original) {
+        return;
+      }
+      documentHtmlRef.current.set(chap.id, original);
+      chapterTextCache.write(chap.id, original);
+      markChapterTranslated(chap.id, false);
+      setDocumentChapter(current =>
+        current.id === chap.id
+          ? { ...current, progress: chapterRef.current.progress }
+          : current,
+      );
+      setChapterText(original);
+      return;
+    }
+
+    const html = documentHtmlRef.current.get(chap.id);
+    if (!html) {
+      return;
+    }
+    try {
+      const translated = await translateLoadedChapter(chap, html);
+      if (!translated) {
+        if (translatingChaptersRef.current.has(chap.id)) {
+          showToast('La traducción de este capítulo ya está en curso');
+        }
+        return;
+      }
+      if (chapterRef.current.id === chap.id) {
+        setDocumentChapter(current =>
+          current.id === chap.id
+            ? { ...current, progress: chapterRef.current.progress }
+            : current,
+        );
+        setChapterText(translated);
+      }
+    } catch (err) {
+      showToast(
+        `No se pudo traducir el capítulo: ${translationErrorMessage(err)}`,
+      );
+    }
+  }, [chapterTextCache, markChapterTranslated, translateLoadedChapter]);
 
   useEffect(() => {
     // Progress saved since `chapter` was set lives only on the ref.
@@ -430,6 +549,28 @@ export default function useChapter(
         setLoading(false);
 
         void resolveAdjacentChapters(chap);
+
+        if (autoTranslateRef.current) {
+          void translateLoadedChapter(chap, html)
+            .then(translated => {
+              if (!translated || chapterRef.current.id !== chap.id) {
+                return;
+              }
+              setDocumentChapter(current =>
+                current.id === chap.id
+                  ? { ...current, progress: chapterRef.current.progress }
+                  : current,
+              );
+              setChapterText(translated);
+            })
+            .catch(err => {
+              showToast(
+                `No se pudo traducir el capítulo: ${translationErrorMessage(
+                  err,
+                )}`,
+              );
+            });
+        }
         return { chapter: chap, html };
       } catch (e: any) {
         if (isStale() || canCommit?.() === false) {
@@ -440,7 +581,7 @@ export default function useChapter(
         return undefined;
       }
     },
-    [loadChapterHtml, resolveAdjacentChapters],
+    [loadChapterHtml, resolveAdjacentChapters, translateLoadedChapter],
   );
 
   const searchChapterText = useCallback(
@@ -580,12 +721,21 @@ export default function useChapter(
       if (!next) {
         return null;
       }
-      const html = await loadChapterHtml(next);
+      let html = await loadChapterHtml(next);
+      if (autoTranslateRef.current) {
+        try {
+          html = (await translateLoadedChapter(next, html)) ?? html;
+        } catch (err) {
+          showToast(
+            `No se pudo traducir el capítulo: ${translationErrorMessage(err)}`,
+          );
+        }
+      }
       documentChapters.set(next.id, next);
       documentHtmlRef.current.set(next.id, html);
       return { chapter: next, html };
     },
-    [loadChapterHtml, loadNextPageChapter],
+    [loadChapterHtml, loadNextPageChapter, translateLoadedChapter],
   );
 
   /**
@@ -681,11 +831,14 @@ export default function useChapter(
   }, [getChapter]);
 
   const refetch = useCallback(() => {
-    chapterTextCache.remove(chapterRef.current.id);
+    const chapterId = chapterRef.current.id;
+    chapterTextCache.remove(chapterId);
+    originalHtmlRef.current.delete(chapterId);
+    markChapterTranslated(chapterId, false);
     setLoading(true);
     setError('');
     getChapter();
-  }, [chapterTextCache, getChapter]);
+  }, [chapterTextCache, getChapter, markChapterTranslated]);
 
   /**
    * Everything except `hidden`, which toggles on every tap on the page. Keeping
@@ -719,6 +872,9 @@ export default function useChapter(
       getChapter,
       onUserInteraction,
       isTTSReadingRef,
+      translating,
+      translatedChapterIds,
+      toggleTranslation,
     }),
     [
       chapter,
@@ -742,6 +898,9 @@ export default function useChapter(
       getChapter,
       onUserInteraction,
       isTTSReadingRef,
+      translating,
+      translatedChapterIds,
+      toggleTranslation,
     ],
   );
 

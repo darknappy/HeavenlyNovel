@@ -1,0 +1,132 @@
+name: Build Personal APK
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  CI: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  NODE_ENV: 'production'
+  PERSONAL_KEYSTORE_BASE64: ${{ secrets.PERSONAL_KEYSTORE_BASE64 }}
+  PERSONAL_KEYSTORE_PASSWORD: ${{ secrets.PERSONAL_KEYSTORE_PASSWORD }}
+  PERSONAL_KEY_ALIAS: ${{ secrets.PERSONAL_KEY_ALIAS }}
+  PERSONAL_KEY_PASSWORD: ${{ secrets.PERSONAL_KEY_PASSWORD }}
+
+jobs:
+  build-android:
+    name: Personal APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set Up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Set Up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Configure Release Environment
+        env:
+          MYANIMELIST_CLIENT_ID: ${{ vars.MYANIMELIST_CLIENT_ID }}
+          ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
+        run: |
+          pnpm generate:env:release \
+            --build-type "GitHub Action" \
+            --node-env "production"
+
+      - name: Generate Native Android Project
+        run: |
+          pnpm exec expo prebuild \
+            --platform android \
+            --clean \
+            --no-install \
+            --non-interactive
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: enhanced
+          cache-read-only: false
+          cache-cleanup: on-success
+          add-job-summary: always
+
+      - name: Generate Personal Metadata
+        run: |
+          short_sha="${GITHUB_SHA::8}"
+          base_version_name="$(node --print "require('./app.json').expo.version")"
+          base_version_code="$(node --print "require('./app.json').expo.android.versionCode")"
+
+          echo "PERSONAL_VERSION_CODE=$((base_version_code + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "PERSONAL_VERSION_NAME=${base_version_name}-personal.r${GITHUB_RUN_NUMBER}.${short_sha}" >> "$GITHUB_ENV"
+          echo "PERSONAL_ARTIFACT_NAME=LNReader-personal-${short_sha}" >> "$GITHUB_ENV"
+          echo "PERSONAL_APK_NAME=LNReader-personal-r${GITHUB_RUN_NUMBER}-${short_sha}.apk" >> "$GITHUB_ENV"
+
+      - name: Build Personal APK
+        working-directory: android
+        run: |
+          mkdir -p app/build/intermediates/sourcemaps/react/preRelease
+
+          ./gradlew :app:assemblePreRelease \
+            --build-cache \
+            --parallel \
+            -PpreReleaseVersionCode="$PERSONAL_VERSION_CODE" \
+            -PpreReleaseVersionName="$PERSONAL_VERSION_NAME" \
+            --stacktrace
+
+          mv \
+            app/build/outputs/apk/preRelease/app-preRelease.apk \
+            "app/build/outputs/apk/preRelease/$PERSONAL_APK_NAME"
+
+      - name: Sign Personal APK
+        if: env.PERSONAL_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$PERSONAL_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/personal.keystore"
+          build_tools="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          unsigned="android/app/build/outputs/apk/preRelease/$PERSONAL_APK_NAME"
+          signed="$RUNNER_TEMP/$PERSONAL_APK_NAME"
+
+          "$ANDROID_HOME/build-tools/$build_tools/apksigner" sign \
+            --ks "$RUNNER_TEMP/personal.keystore" \
+            --ks-key-alias "$PERSONAL_KEY_ALIAS" \
+            --ks-pass "pass:$PERSONAL_KEYSTORE_PASSWORD" \
+            --key-pass "pass:$PERSONAL_KEY_PASSWORD" \
+            --out "$signed" \
+            "$unsigned"
+
+          mv "$signed" "$unsigned"
+
+      - name: Upload Personal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PERSONAL_ARTIFACT_NAME }}
+          path: android/app/build/outputs/apk/preRelease/${{ env.PERSONAL_APK_NAME }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

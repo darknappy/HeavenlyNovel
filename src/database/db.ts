@@ -9,8 +9,10 @@ import migrations from '../../drizzle/migrations';
 import { createDbManager } from './manager/manager';
 import { open } from '@op-engineering/op-sqlite';
 import {
+  createAppMetaTableQuery,
   createCategoryDefaultQuery,
   repairDefaultCategoryNameQuery,
+  seedDefaultRepositoryQuery,
 } from './queryStrings/populate';
 import {
   createCategoryTriggerQuery,
@@ -336,6 +338,8 @@ const populateDatabase = (executor: SqlExecutor) => {
   console.log('Populating database');
   executor.executeSync(createCategoryDefaultQuery);
   executor.executeSync(repairDefaultCategoryNameQuery);
+  executor.executeSync(createAppMetaTableQuery);
+  executor.executeSync(seedDefaultRepositoryQuery);
 };
 
 const createDbTriggers = (executor: SqlExecutor) => {

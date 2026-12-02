@@ -56,6 +56,26 @@ const DisplayTab = ({ scrollRef }: DisplayTabProps) => {
             decimals={0}
             unit="px"
           />
+          <ReaderValueChange
+            labelStyle={labelStyle}
+            label="Ancho de lectura (0 = pantalla)"
+            valueKey="maxWidth"
+            valueChange={20}
+            min={0}
+            max={900}
+            decimals={0}
+            unit="px"
+          />
+          <ReaderValueChange
+            labelStyle={labelStyle}
+            label="Sangría de párrafo"
+            valueKey="paragraphIndent"
+            valueChange={0.25}
+            min={0}
+            max={3}
+            decimals={2}
+            unit="em"
+          />
           <ReaderTextAlignSelector labelStyle={labelStyle} />
           <List.Item
             title={getString('readerScreen.bottomSheet.fontStyle')}

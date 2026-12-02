@@ -52,9 +52,17 @@ const ReaderAppbar = ({
   openInBrowser,
   shareChapter,
 }: ReaderAppbarProps) => {
-  const { chapter, novel, refetch } = useChapterContext();
+  const {
+    chapter,
+    novel,
+    refetch,
+    translating,
+    translatedChapterIds,
+    toggleTranslation,
+  } = useChapterContext();
   const { statusBarHeight } = useNovelLayout();
   const [menuVisible, setMenuVisible] = useState(false);
+  const isTranslated = translatedChapterIds.has(chapter.id);
 
   const runMenuAction = useCallback((action: () => void) => {
     setMenuVisible(false);
@@ -140,6 +148,20 @@ const ReaderAppbar = ({
           padding={12}
           onPress={() => setSearchVisible(current => !current)}
           color={searchVisible ? theme.primary : theme.onSurface}
+          theme={theme}
+        />
+        <IconButtonV2
+          accessibilityLabel={
+            isTranslated ? 'Mostrar texto original' : 'Traducir capítulo'
+          }
+          name="translate"
+          size={24}
+          padding={12}
+          disabled={translating}
+          onPress={() => {
+            void toggleTranslation();
+          }}
+          color={isTranslated ? theme.primary : theme.onSurface}
           theme={theme}
         />
         <IconButtonV2
