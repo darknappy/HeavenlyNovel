@@ -1,6 +1,6 @@
 # Debugging Production Builds
 
-Symbolicate production stack traces from LNReader using uploaded sourcemaps.
+Symbolicate production stack traces from Heavenly Novel using uploaded sourcemaps.
 
 ## Prerequisites
 
@@ -15,20 +15,20 @@ Symbolicate production stack traces from LNReader using uploaded sourcemaps.
 Sourcemaps are uploaded as GitHub release assets. Download the one matching the crashing version:
 
 ```
-LNReader-v{version}-sourcemap.map
+HeavenlyNovel-v{version}-sourcemap.map
 ```
 
 Example for `v2.5.0`:
 
-1. Go to the [releases page](https://github.com/lnreader/lnreader/releases)
+1. Go to the [releases page](https://github.com/darknappy/HeavenlyNovel/releases)
 2. Find release `v2.5.0`
-3. Under **Assets**, download `LNReader-v2.5.0-sourcemap.map`
+3. Under **Assets**, download `HeavenlyNovel-v2.5.0-sourcemap.map`
 
 ### Preview / nightly builds
 
-Sourcemaps are uploaded as a separate artifact alongside the preview APK, named `LNReader-{sha}-sourcemap`.
+Sourcemaps are uploaded as a separate artifact alongside the preview APK, named `HeavenlyNovel-{sha}-sourcemap`.
 
-1. Go to the [Actions tab](https://github.com/lnreader/lnreader/actions) → **Build Preview**
+1. Go to the [Actions tab](https://github.com/darknappy/HeavenlyNovel/actions) → **Build Preview**
 2. Find the workflow run matching the build hash
 3. Under **Artifacts**, download the one with the `-sourcemap` suffix
 
@@ -51,7 +51,7 @@ adb logcat -d | npx metro-symbolicate <sourcemap.map>
 Before (Hermes-obfuscated):
 
 ```
-com.lnreader  E  Error: Unexpected token
+com.heavenly.novel  E  Error: Unexpected token
     at 93795 (address at index.js:1:729193)
     at 28471 (address at index.js:1:219482)
     at 10384 (address at index.js:1:81729)
@@ -60,7 +60,7 @@ com.lnreader  E  Error: Unexpected token
 After symbolication:
 
 ```
-com.lnreader  E  Error: Unexpected token
+com.heavenly.novel  E  Error: Unexpected token
     at handleResponse (src/api/plugins.ts:120:12)
     at fetchPlugin (src/hooks/usePlugins.ts:45:8)
     at getPluginList (src/screens/browse/BrowseScreen.tsx:89:20)

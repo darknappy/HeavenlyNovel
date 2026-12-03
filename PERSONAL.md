@@ -1,11 +1,29 @@
-# LNReader ES — fork personal
+# Heavenly Novel — fork personal
 
-Este repositorio es un fork personal de [LNReader](https://github.com/LNReader/lnreader)
-pensado para leer novelas ligeras en español. La app base ya incluye temas,
-lector, estadísticas, backup y repositorios de plugins; este fork añade lo que
-faltaba para el uso diario.
+Heavenly Novel es un fork personal de
+[LNReader](https://github.com/LNReader/lnreader) pensado para leer novelas
+ligeras en español. Conserva el motor de plugins, la biblioteca y las descargas
+del proyecto original, y añade una identidad propia, una interfaz AMOLED,
+importación local de ePub/PDF, traducción con precarga y un sistema de cultivo
+basado en la lectura.
+
+|                 |                                 |
+| --------------- | ------------------------------- |
+| Nombre          | Heavenly Novel                  |
+| Paquete Android | `com.heavenly.novel`            |
+| Build personal  | `com.heavenly.novel.preRelease` |
+| Versión         | `2.2.0`                         |
+| Repositorio     | `darknappy/HeavenlyNovel`       |
 
 ## Qué añade
+
+### Identidad y estética
+
+- Nombre, icono de arranque y paquete Android propios.
+- Tema **Heavenly AMOLED**: negro puro, acento dorado y detalles jade/violeta.
+- Tema claro **Heavenly Parchment** para leer de día.
+- Tema oscuro AMOLED activado por defecto en instalaciones nuevas.
+- Enlace profundo propio: `heavenlynovel://`.
 
 ### Traducción integrada
 
@@ -20,6 +38,42 @@ faltaba para el uso diario.
   capítulo se sustituye conservando la posición de lectura.
 - La caché de traducción es persistente (MMKV) y se puede borrar desde
   **Ajustes → Traducción**.
+- **Precarga de traducción**: al terminar el capítulo actual, el siguiente se
+  traduce en segundo plano y queda listo en caché. Avanzar de capítulo no
+  vuelve a esperar a la API.
+
+### Lectura local: ePub y PDF
+
+- Importa uno o varios `.epub` o `.pdf` desde **Biblioteca → Importar**.
+- Los ePub conservan portada, autor, sinopsis, CSS e imágenes.
+- Los PDF extraen su texto en el dispositivo y lo dividen en partes de unos
+  6000 caracteres (`Parte 1`, `Parte 2`, ...).
+- Los libros se guardan en el almacenamiento privado de la app y se leen sin
+  conexión.
+- Título, autor, sinopsis, portada, géneros y estado se pueden editar desde la
+  pantalla del libro.
+- Si un PDF es solo imágenes (escaneado), se avisa de que no hay texto
+  legible en lugar de crear un libro vacío.
+- La extracción de PDF usa un decodificador DEFLATE propio, sin dependencias
+  nativas adicionales.
+
+### Cultivo del lector
+
+- Pantalla **Más → Mi cultivo**.
+- Todo el progreso se calcula y se guarda localmente; no hay cuentas ni
+  servidores.
+- Fórmula:
+
+  ```text
+  XP = capítulos leídos × 250 + minutos leídos × 8 + novelas completadas × 120
+  Nivel = min(93, max(1, floor(XP / 1000) + 1))
+  ```
+
+- Reinos: Alma Naciente, Fundamento del Qi, Condensación del Núcleo,
+  Formación del Alma, Núcleo Dorado, Mar de la Conciencia, Cuerpo Inmortal,
+  Semi-Inmortal, Inmortal Verdadero y Gran Ascensión.
+- Logros por capítulos (1/25/100), novelas completadas (1/5), 600 minutos y
+  rachas de 7/30 días.
 
 ### Ajustes de lectura
 
@@ -30,9 +84,9 @@ faltaba para el uso diario.
 
 ### Estadísticas de actividad
 
-- Nueva pestaña **Actividad** en Estadísticas.
+- Pestaña **Actividad** en Estadísticas.
 - Racha actual, mejor racha, tiempo de hoy y de los últimos 7 días.
-- Mapa de calor de los últimos 30 días.
+- Mapa de calor de las últimas 12 semanas.
 - El tiempo se guarda por día en la tabla `ReadingSession`, en milisegundos,
   para no perder los fragmentos pequeños que se registran al tocar o hacer
   scroll.
@@ -47,23 +101,23 @@ faltaba para el uso diario.
 
 ## Compilar el APK con GitHub Actions
 
-1. Crea un repositorio vacío en GitHub (puede ser privado).
+1. Crea o renombra el repositorio en GitHub a `HeavenlyNovel`.
 2. Sube este proyecto:
 
    ```bash
-   git remote rename origin upstream
-   git remote add origin https://github.com/TU_USUARIO/TU_REPO.git
+   git remote set-url origin https://github.com/TU_USUARIO/HeavenlyNovel.git
    git push -u origin master
    ```
 
 3. En GitHub ve a **Actions → Build Personal APK → Run workflow**.
-4. Cuando termine, descarga el APK desde **Artifacts**.
+4. Cuando termine, descarga el APK desde **Artifacts**. Se llamará
+   `HeavenlyNovel-personal-*`.
 
 El APK usa el build type `preRelease`, por lo que:
 
-- Se instala como **LNReader ES**.
-- Tiene el paquete `com.rajarsheechatterjee.LNReader.preRelease`, así que puede
-  convivir con la app oficial.
+- Se instala como **Heavenly Novel**.
+- Tiene el paquete `com.heavenly.novel.preRelease` y puede convivir con la app
+  oficial de LNReader.
 
 ### Firma estable (recomendado)
 
@@ -108,10 +162,13 @@ variables → Actions → Variables**:
 
 - **Google Drive**: la copia de seguridad local funciona sin configuración. La
   copia en Google Drive necesita un `google-services.json` y un cliente OAuth
-  de Android configurado para el paquete
-  `com.rajarsheechatterjee.LNReader.preRelease`; no se incluye en este fork.
+  de Android configurado para el paquete `com.heavenly.novel`; no se incluye en
+  este fork. Las copias existentes en la carpeta `LNReader` de Drive se siguen
+  leyendo para no perderlas.
 - **Google Translate** usa endpoints no oficiales y puede limitar peticiones
   desde algunas redes. Si ocurre, configura LibreTranslate o Gemini.
+- **PDF**: la extracción funciona con texto incrustado. Los PDF escaneados o
+  con fuentes que usan mapas personalizados pueden no producir texto legible.
 - **Estadísticas**: la actividad diaria se guarda en la base de datos local y
   todavía no se incluye en los backups.
 - El proyecto no incluye Android SDK ni JDK; usa GitHub Actions para compilar.
@@ -123,8 +180,15 @@ pnpm install --frozen-lockfile
 pnpm run generate:env:debug
 pnpm run type-check
 pnpm run lint
-pnpm exec jest --runInBand
+pnpm test
 ```
 
 La app usa Expo + React Native. Los cambios de este fork están pensados para
 mantenerse pequeños y fáciles de rebasar sobre el repositorio original.
+
+## Créditos
+
+- Proyecto original: [LNReader](https://github.com/LNReader/lnreader).
+- Plugins: [lnreader-plugins](https://github.com/LNReader/lnreader-plugins).
+- Capa de lectura y sistema de cultivo inspirados en la app de referencia
+  _Heavenly Novel 2.1.1_.

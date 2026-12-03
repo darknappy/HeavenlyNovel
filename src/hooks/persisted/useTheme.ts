@@ -21,7 +21,7 @@ import { overlay } from 'react-native-paper';
 import Color from 'color';
 
 import { ThemeColors } from '@theme/types';
-import { darkThemes, lightThemes } from '@theme/md3';
+import { darkThemes, lightThemes, HEAVENLY_THEME_ID } from '@theme/md3';
 import { normalizeThemeSeed, supportsCustomThemeColor } from '@theme/custom';
 import {
   DYNAMIC_THEME_ID,
@@ -144,9 +144,9 @@ const getBaseTheme = (
 const ThemeContext = createContext<ThemeColors | null>(null);
 
 export const ThemeProvider = ({ children }: PropsWithChildren) => {
-  const [themeId] = useMMKVNumber('APP_THEME_ID');
-  const [themeMode = 'system'] = useMMKVString('THEME_MODE');
-  const [isAmoledBlack = false] = useMMKVBoolean('AMOLED_BLACK');
+  const [themeId = HEAVENLY_THEME_ID] = useMMKVNumber('APP_THEME_ID');
+  const [themeMode = 'dark'] = useMMKVString('THEME_MODE');
+  const [isAmoledBlack = true] = useMMKVBoolean('AMOLED_BLACK');
   const [savedThemeColor] = useMMKVString('CUSTOM_ACCENT_COLOR');
   const themeSeed = normalizeThemeSeed(savedThemeColor);
   const customTheme = useMemo(

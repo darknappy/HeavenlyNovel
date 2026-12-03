@@ -1,9 +1,9 @@
 {
   "expo": {
-    "version": "2.1.4",
-    "name": "LNReader",
-    "slug": "LNReader",
-    "scheme": "lnreader",
+    "version": "2.2.0",
+    "name": "Heavenly Novel",
+    "slug": "heavenly-novel",
+    "scheme": "heavenlynovel",
     "icon": "./assets/native/ic_launcher.png",
     "plugins": [
       "./plugins/withAndroidCustomizations",
@@ -11,7 +11,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/native/ic_launcher_round.png",
-          "backgroundColor": "#1D1B20",
+          "backgroundColor": "#000000",
           "resizeMode": "contain",
           "dark": {
             "image": "./assets/native/ic_launcher_round.png",
@@ -19,12 +19,12 @@
           },
           "android": {
             "image": "./assets/native/splash_icon.png",
-            "backgroundColor": "#132C33",
+            "backgroundColor": "#000000",
             "imageWidth": 288,
             "resizeMode": "native",
             "dark": {
               "image": "./assets/native/splash_icon.png",
-              "backgroundColor": "#132C33"
+              "backgroundColor": "#000000"
             }
           }
         }
@@ -55,8 +55,8 @@
       "expo-image"
     ],
     "android": {
-      "versionCode": 4196356,
-      "package": "com.rajarsheechatterjee.LNReader",
+      "versionCode": 4196357,
+      "package": "com.heavenly.novel",
       "adaptiveIcon": {
         "foregroundImage": "./assets/native/ic_launcher_foreground.png",
         "backgroundImage": "./assets/native/ic_launcher_background.png",
@@ -80,6 +80,9 @@
             },
             {
               "mimeType": "application/epub"
+            },
+            {
+              "mimeType": "application/pdf"
             }
           ]
         },
@@ -100,7 +103,7 @@
       }
     },
     "ios": {
-      "bundleIdentifier": "com.rajarsheechatterjee.LNReader",
+      "bundleIdentifier": "com.heavenly.novel",
       "infoPlist": {
         "UIBackgroundModes": ["audio"]
       }

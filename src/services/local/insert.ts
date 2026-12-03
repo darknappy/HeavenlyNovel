@@ -1,0 +1,112 @@
+import dayjs from 'dayjs';
+
+import {
+  updateNovelCategoryById,
+  updateNovelInfo,
+} from '@database/queries/NovelQueries';
+import { LOCAL_PLUGIN_ID } from '@plugins/pluginManager';
+import { getString } from '@i18n/translations';
+import { NOVEL_STORAGE } from '@utils/Storages';
+import { dbManager } from '@database/db';
+import { novelSchema, chapterSchema } from '@database/schema';
+import NativeFile from '@modules/native-file';
+
+const decodePath = (path: string) => {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+};
+
+export const insertLocalNovel = async (
+  name: string,
+  path: string,
+  cover?: string,
+  author?: string,
+  artist?: string,
+  summary?: string,
+) => {
+  const { insertId } = await dbManager.write(async tx => {
+    return tx
+      .insert(novelSchema)
+      .values({ name, path, pluginId: 'local', inLibrary: true, isLocal: true })
+      .run();
+  });
+
+  if (insertId !== undefined && insertId >= 0) {
+    await updateNovelCategoryById(insertId, [2]);
+    const novelDir = NOVEL_STORAGE + '/local/' + insertId;
+    await NativeFile.mkdir(novelDir);
+    const newCoverPath = `file://${novelDir}/${cover?.split(/[/\\]/).pop()}`;
+
+    if (cover) {
+      const decodedPath = decodePath(cover);
+      if (await NativeFile.exists(decodedPath)) {
+        await NativeFile.moveFile(decodedPath, newCoverPath);
+      }
+    }
+    await updateNovelInfo({
+      id: insertId,
+      pluginId: LOCAL_PLUGIN_ID,
+      author: author,
+      artist: artist,
+      summary: summary,
+      path: NOVEL_STORAGE + '/local/' + insertId,
+      cover: cover ? newCoverPath : undefined,
+      name: name,
+      inLibrary: true,
+      isLocal: true,
+      totalPages: 0,
+    });
+    return insertId;
+  }
+  throw new Error(getString('advancedSettingsScreen.novelInsertFailed'));
+};
+
+const textToHtml = (text: string): string =>
+  text
+    .split(/\n{2,}/)
+    .map(paragraph => `<p>${escapeHtml(paragraph.trim())}</p>`)
+    .join('\n');
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/**
+ * Creates a chapter whose content already lives in memory (PDF text, or any
+ * importer that does not have an HTML file to copy).
+ */
+export const insertLocalHtmlChapter = async (
+  novelId: number,
+  position: number,
+  name: string,
+  text: string,
+  releaseTime = dayjs().toISOString(),
+) => {
+  const { insertId } = await dbManager.write(async tx => {
+    return tx
+      .insert(chapterSchema)
+      .values({
+        novelId,
+        name,
+        path: `${NOVEL_STORAGE}/local/${novelId}/${position}`,
+        releaseTime,
+        position,
+        isDownloaded: true,
+      })
+      .run();
+  });
+
+  if (insertId === undefined || insertId < 0) {
+    throw new Error(getString('advancedSettingsScreen.chapterInsertFailed'));
+  }
+
+  const chapterDir = `${NOVEL_STORAGE}/local/${novelId}/${insertId}`;
+  await NativeFile.mkdir(chapterDir);
+  await NativeFile.writeFile(`${chapterDir}/index.html`, textToHtml(text));
+};

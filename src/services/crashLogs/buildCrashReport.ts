@@ -47,7 +47,7 @@ const formatPlugins = (plugins: readonly PluginDiagnostic[]) => {
 
 export const buildCrashReport = (data: CrashReportData): string => {
   const sections = [
-    'LNReader diagnostic report',
+    'Heavenly Novel diagnostic report',
     `Generated: ${data.generatedAt}`,
     '',
     '[Application]',

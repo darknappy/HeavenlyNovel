@@ -8,8 +8,10 @@ import { takoTheme } from './tako';
 import { catppuccinTheme } from './catppuccin';
 import { yinyangTheme } from './yinyang';
 import { ePaperTheme } from './ePaper';
+import { heavenlyAmoledTheme } from './heavenlyAmoled';
 
 export const E_PAPER_THEME_ID = 109;
+export const HEAVENLY_THEME_ID = 110;
 
 /**
  * Exports for MD3 theme system
@@ -29,6 +31,7 @@ export const lightThemes = [
   catppuccinTheme.light,
   yinyangTheme.light,
   ePaperTheme.light,
+  heavenlyAmoledTheme.light,
 ].map((theme, i) => ({ ...theme, id: 100 + i }));
 export const darkThemes = [
   defaultTheme.dark,
@@ -41,4 +44,5 @@ export const darkThemes = [
   catppuccinTheme.dark,
   yinyangTheme.dark,
   ePaperTheme.dark,
+  heavenlyAmoledTheme.dark,
 ].map((theme, i) => ({ ...theme, id: 100 + i }));

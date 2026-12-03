@@ -58,7 +58,9 @@ describe('createReaderLinkHandlers', () => {
   it('keeps the chapter refresh and non-web links working', () => {
     const handlers = setup();
 
-    expect(handlers.shouldStartLoad('lnreader://refresh-chapter')).toBe(false);
+    expect(handlers.shouldStartLoad('heavenlynovel://refresh-chapter')).toBe(
+      false,
+    );
     expect(handlers.actions.refresh).toHaveBeenCalledTimes(1);
     expect(handlers.shouldStartLoad('mailto:author@example.com')).toBe(true);
   });

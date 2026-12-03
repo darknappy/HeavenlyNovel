@@ -11,7 +11,7 @@ import { getRandomLibraryNovelFromDb } from '@database/queries/WidgetQueries';
 import { scheduleWidgetSync, syncWidgets } from '@services/widgets';
 import { navigationRef } from './ShareIntentHandler';
 
-const WIDGET_URL_PREFIX = 'lnreader://widget/';
+const WIDGET_URL_PREFIX = 'heavenlynovel://widget/';
 
 export const isWidgetUrl = (url: string) => url.startsWith(WIDGET_URL_PREFIX);
 
@@ -20,7 +20,7 @@ export interface WidgetLink {
   params: Record<string, string>;
 }
 
-/** Parses `lnreader://widget/<target>?a=1`. RN's URL polyfill lacks searchParams. */
+/** Parses `heavenlynovel://widget/<target>?a=1`. RN's URL polyfill lacks searchParams. */
 export const parseWidgetUrl = (url: string): WidgetLink | null => {
   if (!isWidgetUrl(url)) {
     return null;

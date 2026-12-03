@@ -92,8 +92,8 @@ jobs:
 
           echo "PERSONAL_VERSION_CODE=$((base_version_code + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "PERSONAL_VERSION_NAME=${base_version_name}-personal.r${GITHUB_RUN_NUMBER}.${short_sha}" >> "$GITHUB_ENV"
-          echo "PERSONAL_ARTIFACT_NAME=LNReader-personal-${short_sha}" >> "$GITHUB_ENV"
-          echo "PERSONAL_APK_NAME=LNReader-personal-r${GITHUB_RUN_NUMBER}-${short_sha}.apk" >> "$GITHUB_ENV"
+          echo "PERSONAL_ARTIFACT_NAME=HeavenlyNovel-personal-${short_sha}" >> "$GITHUB_ENV"
+          echo "PERSONAL_APK_NAME=HeavenlyNovel-personal-r${GITHUB_RUN_NUMBER}-${short_sha}.apk" >> "$GITHUB_ENV"
 
       - name: Build Personal APK
         working-directory: android

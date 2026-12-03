@@ -26,8 +26,8 @@
     "disabled": "Disabled",
     "dnsOverHttps": "DNS over HTTPS (DoH)",
     "dnsOverHttpsDescription": "Uses the selected resolver for app requests and downloads. WebView traffic is not affected.",
-    "importEpub": "Importar EPUB",
-    "importFailed": "Error importing EPUB:",
+    "importEpub": "Importar libro local (ePub/PDF)",
+    "importFailed": "Error al importar el libro:",
     "importNovel": "Importar novela",
     "importStaticFiles": "Importar archivos estáticos",
     "novelInsertFailed": "inserción de novela fallida",
@@ -519,7 +519,7 @@
     "empty": "Tu biblioteca está vacía. Añade series a tu biblioteca desde el navegador.",
     "emptyCategory": "This category is empty.",
     "extraMenu": {
-      "importEpub": "Import EPUB",
+      "importEpub": "Importar libro local (ePub/PDF)",
       "openRandom": "Open Random Entry",
       "updateCategory": "Update Category",
       "updateLibrary": "Actualizar biblioteca"
@@ -790,7 +790,7 @@
     "complete": "Complete"
   },
   "notifications": {
-    "IMPORT_EPUB": "Importing EPUB",
+    "IMPORT_EPUB": "Importando libro",
     "EXPORT_EPUB": "Exporting EPUB",
     "UPDATE_LIBRARY": "Updating Library",
     "DRIVE_BACKUP": "Google Drive Backup",

@@ -186,7 +186,7 @@ jobs:
       - name: Upload Sourcemaps
         run: |
           cp android/app/build/generated/sourcemaps/react/release/index.android.bundle.map \
-            "release-artifacts/LNReader-v${RELEASE_VERSION}-sourcemap.map"
+            "release-artifacts/HeavenlyNovel-v${RELEASE_VERSION}-sourcemap.map"
 
       - name: Verify APK Signatures
         run: |
@@ -206,7 +206,7 @@ jobs:
       - name: Upload Release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: LNReader-v${{ steps.version.outputs.version }}
+          name: HeavenlyNovel-v${{ steps.version.outputs.version }}
           path: release-artifacts/
           if-no-files-found: error
           retention-days: 30
@@ -227,6 +227,6 @@ jobs:
           gh release create "v$RELEASE_VERSION" \
             release-artifacts/* \
             --target "$RELEASE_SHA" \
-            --title "LNReader v$RELEASE_VERSION" \
+            --title "HeavenlyNovel v$RELEASE_VERSION" \
             --generate-notes \
             --draft

@@ -166,7 +166,7 @@ describe('reader link taps', () => {
   });
 
   it.each([
-    'lnreader://refresh-chapter',
+    'heavenlynovel://refresh-chapter',
     'mailto:author@example.com',
     'intent:example',
   ])('leaves %s to the WebView but stops a second tap', url => {
