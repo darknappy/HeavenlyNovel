@@ -168,9 +168,7 @@ jobs:
         run: |
           pnpm generate:env:release \
             --build-type "Release" \
-            --node-env "production" \
-            --myanimelist-client-id "$MYANIMELIST_CLIENT_ID" \
-            --anilist-client-id "$ANILIST_CLIENT_ID"
+            --node-env "production"
 
       - name: Generate Native Android Project
         run: |
