@@ -12,14 +12,14 @@ import androidx.glance.appwidget.action.actionStartActivity
 import expo.modules.nativebackgroundtasks.BackgroundTaskScheduler
 
 /**
- * Taps open `lnreader://widget/<target>`; src/navigators/WidgetIntentHandler.tsx
+ * Taps open `heavenlynovel://widget/<target>`; src/navigators/WidgetIntentHandler.tsx
  * turns those into navigation. Each target has a distinct URI, so the
  * PendingIntents Glance creates never collide.
  */
 internal object WidgetLinks {
     private fun open(context: Context, target: String, query: Map<String, Any> = emptyMap()): Action {
         val uri = Uri.Builder()
-            .scheme("lnreader")
+            .scheme("heavenlynovel")
             .authority("widget")
             .appendPath(target)
             .apply { query.forEach { (key, value) -> appendQueryParameter(key, value.toString()) } }

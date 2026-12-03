@@ -1,13 +1,8 @@
 import dayjs from 'dayjs';
-import {
-  updateNovelCategoryById,
-  updateNovelInfo,
-} from '@database/queries/NovelQueries';
-import { LOCAL_PLUGIN_ID } from '@plugins/pluginManager';
 import { getString } from '@i18n/translations';
 import { NOVEL_STORAGE } from '@utils/Storages';
 import { dbManager } from '@database/db';
-import { novelSchema, chapterSchema } from '@database/schema';
+import { chapterSchema } from '@database/schema';
 import type {
   BackgroundTaskMetadata,
   EpubImportFile,
@@ -17,6 +12,8 @@ import NativeFile from '@modules/native-file';
 import NativeZipArchive from '@modules/native-zip-archive';
 import { epub } from '@modules/nitro-epub';
 import { showToast } from '@utils/showToast';
+import { insertLocalNovel } from '@services/local/insert';
+import { importPdf } from '@services/pdf/import';
 import { createImportProgressReporter } from './importProgress';
 
 const decodePath = (path: string) => {
@@ -25,51 +22,6 @@ const decodePath = (path: string) => {
   } catch {
     return path;
   }
-};
-
-const insertLocalNovel = async (
-  name: string,
-  path: string,
-  cover?: string,
-  author?: string,
-  artist?: string,
-  summary?: string,
-) => {
-  const { insertId } = await dbManager.write(async tx => {
-    return tx
-      .insert(novelSchema)
-      .values({ name, path, pluginId: 'local', inLibrary: true, isLocal: true })
-      .run();
-  });
-
-  if (insertId !== undefined && insertId >= 0) {
-    await updateNovelCategoryById(insertId, [2]);
-    const novelDir = NOVEL_STORAGE + '/local/' + insertId;
-    await NativeFile.mkdir(novelDir);
-    const newCoverPath = `file://${novelDir}/${cover?.split(/[/\\]/).pop()}`;
-
-    if (cover) {
-      const decodedPath = decodePath(cover);
-      if (await NativeFile.exists(decodedPath)) {
-        await NativeFile.moveFile(decodedPath, newCoverPath);
-      }
-    }
-    await updateNovelInfo({
-      id: insertId,
-      pluginId: LOCAL_PLUGIN_ID,
-      author: author,
-      artist: artist,
-      summary: summary,
-      path: NOVEL_STORAGE + '/local/' + insertId,
-      cover: newCoverPath,
-      name: name,
-      inLibrary: true,
-      isLocal: true,
-      totalPages: 0,
-    });
-    return insertId;
-  }
-  throw new Error(getString('advancedSettingsScreen.novelInsertFailed'));
 };
 
 const insertLocalChapter = async (
@@ -238,7 +190,11 @@ export const importEpubBatch = async (
     };
 
     try {
-      await importEpub(file, updateFileProgress);
+      if (file.filename.toLowerCase().endsWith('.pdf')) {
+        await importPdf(file, updateFileProgress);
+      } else {
+        await importEpub(file, updateFileProgress);
+      }
     } catch (error) {
       if (error === progressError) throw error;
 
@@ -260,7 +216,7 @@ export const importEpubBatch = async (
     throw new Error(
       `${failures.length} of ${
         files.length
-      } EPUB imports failed: ${failures.join('; ')}`,
+      } local book imports failed: ${failures.join('; ')}`,
     );
   }
 };

@@ -205,7 +205,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
 
   const pickAndImport = useCallback(() => {
     DocumentPicker.getDocumentAsync({
-      type: 'application/epub+zip',
+      type: ['application/epub+zip', 'application/pdf'],
       copyToCacheDirectory: false,
       multiple: true,
     }).then(importNovel);

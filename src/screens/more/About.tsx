@@ -55,29 +55,25 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
             title={getString('aboutScreen.whatsNew')}
             onPress={() =>
               Linking.openURL(
-                `https://github.com/lnreader/lnreader/releases/tag/v${version}`,
+                `https://github.com/darknappy/HeavenlyNovel/releases/tag/v${version}`,
               )
             }
             theme={theme}
           />
           <List.Divider theme={theme} />
           <List.Item
-            title={getString('aboutScreen.website')}
-            description="https://lnreader.app"
-            onPress={() => Linking.openURL('https://lnreader.app')}
-            theme={theme}
-          />
-          <List.Item
-            title={getString('aboutScreen.discord')}
-            description="https://discord.gg/QdcWN4MD63"
-            onPress={() => Linking.openURL('https://discord.gg/QdcWN4MD63')}
+            title="Proyecto original"
+            description="https://github.com/lnreader/lnreader"
+            onPress={() =>
+              Linking.openURL('https://github.com/lnreader/lnreader')
+            }
             theme={theme}
           />
           <List.Item
             title={getString('aboutScreen.github')}
-            description="https://github.com/lnreader/lnreader"
+            description="https://github.com/darknappy/HeavenlyNovel"
             onPress={() =>
-              Linking.openURL('https://github.com/lnreader/lnreader')
+              Linking.openURL('https://github.com/darknappy/HeavenlyNovel')
             }
             theme={theme}
           />
@@ -86,14 +82,6 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
             description="https://github.com/lnreader/lnreader-plugins"
             onPress={() =>
               Linking.openURL('https://github.com/lnreader/lnreader-plugins')
-            }
-            theme={theme}
-          />
-          <List.Item
-            title={getString('aboutScreen.helpTranslate')}
-            description="https://crowdin.com/project/lnreader"
-            onPress={() =>
-              Linking.openURL('https://crowdin.com/project/lnreader')
             }
             theme={theme}
           />

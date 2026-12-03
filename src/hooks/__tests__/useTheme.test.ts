@@ -31,6 +31,10 @@ describe('custom theme color', () => {
   it('generates light and dark palettes from a saved color and restores the preset on reset', () => {
     jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
     const appearanceListener = jest.spyOn(Appearance, 'addChangeListener');
+    const view = renderHook(useMMKV);
+    view.result.current.set('THEME_MODE', 'system');
+    view.result.current.set('AMOLED_BLACK', false);
+    view.unmount();
     const { result } = renderTheme();
     const { storage } = result.current;
 

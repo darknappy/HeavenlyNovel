@@ -72,6 +72,7 @@ export type MoreStackParamList = {
   Downloads: undefined;
   Categories: undefined;
   Statistics: undefined;
+  Cultivation: undefined;
 };
 
 export type SettingsStackParamList = {

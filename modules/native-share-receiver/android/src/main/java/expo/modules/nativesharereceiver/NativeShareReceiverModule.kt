@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class NativeShareReceiverModule : Module() {
-  private val openedEpubs = mutableListOf<String>()
+  private val openedBooks = mutableListOf<String>()
 
   override fun definition() = ModuleDefinition {
     Name("NativeShareReceiver")
@@ -32,8 +32,8 @@ class NativeShareReceiverModule : Module() {
     }
 
     AsyncFunction("takeOpenedEpubs") {
-      takeEpubUri(appContext.currentActivity?.intent)?.let { openedEpubs.add(0, it) }
-      openedEpubs.toList().also { openedEpubs.clear() }
+      takeBookUri(appContext.currentActivity?.intent)?.let { openedBooks.add(0, it) }
+      openedBooks.toList().also { openedBooks.clear() }
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("stageOpenedEpub") Coroutine { source: String ->
@@ -47,10 +47,23 @@ class NativeShareReceiverModule : Module() {
         } else {
           null
         }
+        val isPdf = resolver.getType(uri) == "application/pdf" ||
+          filename?.endsWith(".pdf", ignoreCase = true) == true
+        val extension = if (isPdf) ".pdf" else ".epub"
+        val fallbackName = if (isPdf) "Untitled.pdf" else "Untitled.epub"
+        val displayName = filename
+          ?: uri.lastPathSegment?.substringAfterLast('/')
+          ?: fallbackName
+        val stagedFilename = if (displayName.endsWith(extension, ignoreCase = true)) {
+          displayName
+        } else {
+          displayName + extension
+        }
+
         // The Android URI grant can expire before a queued import starts.
-        val staged = File.createTempFile("opened-epub-", ".epub", context.cacheDir)
+        val staged = File.createTempFile("opened-book-", extension, context.cacheDir)
         try {
-          val input = resolver.openInputStream(uri) ?: throw IOException("Could not open EPUB")
+          val input = resolver.openInputStream(uri) ?: throw IOException("Could not open book")
           input.use { incoming ->
             staged.outputStream().use { output -> incoming.copyTo(output) }
           }
@@ -60,7 +73,7 @@ class NativeShareReceiverModule : Module() {
         }
         mapOf(
           "uri" to Uri.fromFile(staged).toString(),
-          "filename" to (filename ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Untitled.epub"),
+          "filename" to stagedFilename,
         )
       }
     }
@@ -69,8 +82,8 @@ class NativeShareReceiverModule : Module() {
       extractSharedText(intent)?.let { text ->
         sendEvent("SharedText", mapOf("text" to text))
       }
-      takeEpubUri(intent)?.let { uri ->
-        openedEpubs.add(uri)
+      takeBookUri(intent)?.let { uri ->
+        openedBooks.add(uri)
         sendEvent("EpubOpened", emptyMap<String, Any>())
       }
     }
@@ -83,12 +96,18 @@ class NativeShareReceiverModule : Module() {
     return intent.getStringExtra(Intent.EXTRA_TEXT)
   }
 
-  private fun takeEpubUri(intent: Intent?): String? {
+  private fun takeBookUri(intent: Intent?): String? {
     if (intent?.action != Intent.ACTION_VIEW) return null
     val uri = intent.data ?: return null
     if (uri.scheme != "content" && uri.scheme != "file") return null
     val type = intent.resolveType(requireNotNull(appContext.reactContext).contentResolver)
-    if (type != "application/epub+zip" && type != "application/epub") return null
+    val path = uri.lastPathSegment?.lowercase()
+    val isBook = type == "application/epub+zip" ||
+      type == "application/epub" ||
+      type == "application/pdf" ||
+      path?.endsWith(".epub") == true ||
+      path?.endsWith(".pdf") == true
+    if (!isBook) return null
     intent.data = null
     return uri.toString()
   }

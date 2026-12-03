@@ -38,7 +38,7 @@ jobs:
             }
 
             const shortSha = context.sha.slice(0, 8)
-            const artifactName = `LNReader-${shortSha}`
+            const artifactName = `HeavenlyNovel-${shortSha}`
             const { data: { artifacts } } = await github.rest.actions.listArtifactsForRepo(
               {
                 owner: context.repo.owner,
@@ -127,8 +127,8 @@ jobs:
 
           echo "PRERELEASE_VERSION_CODE=$((base_version_code + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "PRERELEASE_VERSION_NAME=${base_version_name}-pre.r${GITHUB_RUN_NUMBER}.${short_sha}" >> "$GITHUB_ENV"
-          echo "PRERELEASE_ARTIFACT_NAME=LNReader-${short_sha}" >> "$GITHUB_ENV"
-          echo "PRERELEASE_APK_NAME=LNReader-r${GITHUB_RUN_NUMBER}-${short_sha}.apk" >> "$GITHUB_ENV"
+          echo "PRERELEASE_ARTIFACT_NAME=HeavenlyNovel-${short_sha}" >> "$GITHUB_ENV"
+          echo "PRERELEASE_APK_NAME=HeavenlyNovel-r${GITHUB_RUN_NUMBER}-${short_sha}.apk" >> "$GITHUB_ENV"
 
       - name: Build Preview APK
         working-directory: android

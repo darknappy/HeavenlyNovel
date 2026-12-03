@@ -94,6 +94,8 @@ export default function useChapter(
   >(() => new Set());
   const translatedChapterIdsRef = useRef<ReadonlySet<number>>(new Set());
   const translatingChaptersRef = useRef(new Set<number>());
+  const prefetchedTranslationIdsRef = useRef(new Set<number>());
+  const translationPrefetchRequestedRef = useRef(false);
   const pendingTranslationsRef = useRef(0);
   const originalHtmlRef = useRef(new Map<number, string>());
   const autoTranslateRef = useRef(autoTranslate);
@@ -170,6 +172,21 @@ export default function useChapter(
     [],
   );
 
+  const translateChapterToCache = useCallback(
+    async (chap: ChapterInfo, html: string) => {
+      const translated = await translateChapterHtml(
+        chap.id,
+        html,
+        getTranslationSettings(),
+      );
+      originalHtmlRef.current.set(chap.id, html);
+      documentHtmlRef.current.set(chap.id, translated);
+      chapterTextCache.write(chap.id, translated);
+      return translated;
+    },
+    [chapterTextCache],
+  );
+
   const translateLoadedChapter = useCallback(
     async (chap: ChapterInfo, html: string) => {
       if (
@@ -182,14 +199,7 @@ export default function useChapter(
       pendingTranslationsRef.current += 1;
       setTranslating(true);
       try {
-        const translated = await translateChapterHtml(
-          chap.id,
-          html,
-          getTranslationSettings(),
-        );
-        originalHtmlRef.current.set(chap.id, html);
-        documentHtmlRef.current.set(chap.id, translated);
-        chapterTextCache.write(chap.id, translated);
+        const translated = await translateChapterToCache(chap, html);
         markChapterTranslated(chap.id, true);
         return translated;
       } finally {
@@ -200,7 +210,7 @@ export default function useChapter(
         }
       }
     },
-    [chapterTextCache, markChapterTranslated],
+    [markChapterTranslated, translateChapterToCache],
   );
 
   const toggleTranslation = useCallback(async () => {
@@ -394,6 +404,66 @@ export default function useChapter(
   );
 
   /**
+   * Warms the translation cache for a chapter the reader will likely open next.
+   * Deliberately separate from `translateLoadedChapter`: prefetching must not
+   * flip the global "translating" indicator, and the chapter stays untranslated
+   * from the UI's point of view so opening it still applies the translation.
+   */
+  const prefetchChapterTranslation = useCallback(
+    (chap?: ChapterInfo) => {
+      if (
+        !chap ||
+        !autoTranslateRef.current ||
+        translatedChapterIdsRef.current.has(chap.id) ||
+        translatingChaptersRef.current.has(chap.id) ||
+        prefetchedTranslationIdsRef.current.has(chap.id)
+      ) {
+        return;
+      }
+      prefetchedTranslationIdsRef.current.add(chap.id);
+      runWhenIdle(() => {
+        if (
+          !autoTranslateRef.current ||
+          translatedChapterIdsRef.current.has(chap.id)
+        ) {
+          prefetchedTranslationIdsRef.current.delete(chap.id);
+          return;
+        }
+        void (async () => {
+          try {
+            const html = await loadChapterHtml(chap);
+            if (typeof html === 'string') {
+              // Warm the provider-level cache only. `chapterTextCache` keeps
+              // the original text so opening the chapter still applies the
+              // translation through the normal path.
+              await translateChapterHtml(
+                chap.id,
+                html,
+                getTranslationSettings(),
+              );
+            }
+          } catch {
+            // A failed prefetch is invisible; navigation retries normally.
+            prefetchedTranslationIdsRef.current.delete(chap.id);
+          }
+        })();
+      });
+    },
+    [loadChapterHtml],
+  );
+
+  /**
+   * The current chapter's translation may finish before its neighbour lookup
+   * does. In that case the request is parked here and honoured as soon as the
+   * next chapter becomes known.
+   */
+  useEffect(() => {
+    if (translationPrefetchRequestedRef.current) {
+      prefetchChapterTranslation(nextChapter);
+    }
+  }, [nextChapter, prefetchChapterTranslation]);
+
+  /**
    * Materialises the first/last chapter of an adjacent source page, fetching
    * that page from the plugin when it is not in the database yet.
    */
@@ -525,6 +595,7 @@ export default function useChapter(
       const loadId = ++loadIdRef.current;
       const isStale = () => loadId !== loadIdRef.current;
       const requested = navChapter ?? chapterRef.current;
+      translationPrefetchRequestedRef.current = false;
       markChapterRequest();
 
       try {
@@ -562,6 +633,10 @@ export default function useChapter(
                   : current,
               );
               setChapterText(translated);
+              // The next chapter is the most likely destination; warming its
+              // translation keeps "next" instant even on slow providers.
+              translationPrefetchRequestedRef.current = true;
+              prefetchChapterTranslation(adjacentChapterRef.current[0]);
             })
             .catch(err => {
               showToast(
@@ -581,7 +656,12 @@ export default function useChapter(
         return undefined;
       }
     },
-    [loadChapterHtml, resolveAdjacentChapters, translateLoadedChapter],
+    [
+      loadChapterHtml,
+      prefetchChapterTranslation,
+      resolveAdjacentChapters,
+      translateLoadedChapter,
+    ],
   );
 
   const searchChapterText = useCallback(

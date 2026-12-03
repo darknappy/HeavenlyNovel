@@ -99,7 +99,7 @@ describe('WidgetIntentHandler', () => {
   describe('parseWidgetUrl', () => {
     it('parses the target and query parameters', () => {
       expect(
-        parseWidgetUrl('lnreader://widget/chapter?novelId=7&chapterId=88'),
+        parseWidgetUrl('heavenlynovel://widget/chapter?novelId=7&chapterId=88'),
       ).toEqual({
         target: 'chapter',
         params: { novelId: '7', chapterId: '88' },
@@ -109,11 +109,13 @@ describe('WidgetIntentHandler', () => {
     it('ignores URLs that did not come from a widget', () => {
       expect(isWidgetUrl('lnreader://repo/add?url=x')).toBe(false);
       expect(parseWidgetUrl('lnreader://repo/add?url=x')).toBeNull();
-      expect(parseWidgetUrl('lnreader://widget/')).toBeNull();
+      expect(parseWidgetUrl('heavenlynovel://widget/')).toBeNull();
     });
 
     it('ignores links with malformed escapes instead of throwing', () => {
-      expect(parseWidgetUrl('lnreader://widget/chapter?novelId=%')).toBeNull();
+      expect(
+        parseWidgetUrl('heavenlynovel://widget/chapter?novelId=%'),
+      ).toBeNull();
     });
   });
 
@@ -195,7 +197,7 @@ describe('WidgetIntentHandler', () => {
 
     render(<WidgetIntentHandler />);
     await waitFor(() => expect(onUrl).toBeDefined());
-    onUrl?.({ url: 'lnreader://widget/updates' });
+    onUrl?.({ url: 'heavenlynovel://widget/updates' });
     expect(navigate).not.toHaveBeenCalled();
 
     (navigationRef.isReady as jest.Mock).mockReturnValue(true);

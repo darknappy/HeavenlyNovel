@@ -24,7 +24,7 @@ const mockRelease = {
   body: 'Release notes',
   assets: [
     {
-      name: 'LNReader-v9.0.0-arm64-v8a.apk',
+      name: 'HeavenlyNovel-v9.0.0-arm64-v8a.apk',
       browser_download_url: 'https://example.com/lnreader.apk',
     },
   ],

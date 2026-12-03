@@ -8,7 +8,7 @@ jest.mock('react-native-device-info', () => ({
     getBrand: jest.fn(() => 'mock-brand'),
     getBuildId: jest.fn().mockResolvedValue('mock-build-id'),
     getBuildNumber: jest.fn(() => '1'),
-    getBundleId: jest.fn(() => 'com.lnreader'),
+    getBundleId: jest.fn(() => 'com.heavenly.novel'),
     getDeviceId: jest.fn(() => 'mock-device'),
     getManufacturer: jest.fn().mockResolvedValue('mock-manufacturer'),
     getModel: jest.fn(() => 'mock-model'),

@@ -1,7 +1,7 @@
 import { myAnimeListTracker } from '../myAnimeList';
 
 jest.mock('expo-linking', () => ({
-  createURL: jest.fn(() => 'lnreader://tracker/MAL'),
+  createURL: jest.fn(() => 'heavenlynovel://tracker/MAL'),
 }));
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn(),

@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { translateChapterHtml } from '@services/translation';
 import useChapter from '../useChapter';
 import NativeFile from '@modules/native-file';
 import NativeVolumeButtonListener from '@modules/native-volume-button-listener';
@@ -29,15 +30,17 @@ jest.mock('@screens/novel/NovelContext', () => ({
   useNovelValue: (key: string) => mockUseNovelValue(key),
 }));
 
+let mockAutoTranslate = false;
+
 jest.mock('@hooks/persisted', () => ({
   useChapterGeneralSettings: () => mockUseChapterGeneralSettings(),
   useLibrarySettings: () => mockUseLibrarySettings(),
   useAppSettings: () => mockUseAppSettings(),
   useTracker: () => mockUseTracker(),
   useTrackedNovel: (...args: unknown[]) => mockUseTrackedNovel(...args),
-  useTranslationSettings: () => ({ autoTranslate: false }),
+  useTranslationSettings: () => ({ autoTranslate: mockAutoTranslate }),
   getTranslationSettings: () => ({
-    autoTranslate: false,
+    autoTranslate: mockAutoTranslate,
     provider: 'google',
     targetLanguage: 'es',
     libreUrl: '',
@@ -181,6 +184,7 @@ describe('useChapter', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsFocused = true;
+    mockAutoTranslate = false;
     (NativeFile.exists as jest.Mock).mockReturnValue(false);
     // The native module rejects when the chapter is not downloaded.
     (NativeFile.readFile as jest.Mock).mockRejectedValue(
@@ -446,6 +450,32 @@ describe('useChapter', () => {
 
     expect(result.current.chapter.id).toBe(nextChapter.id);
     expect(result.current.chapterText).toBe('SANITIZED:next body');
+  });
+
+  it('prefetches the next chapter translation after the current one finishes', async () => {
+    mockAutoTranslate = true;
+    const store = createStore();
+    mockUseNovelActions.mockReturnValue(store.state);
+    mockGetNextChapter.mockResolvedValue(nextChapter);
+    (translateChapterHtml as jest.Mock).mockImplementation(
+      async (_chapterId: number, html: string) => `TRANSLATED:${html}`,
+    );
+
+    const { result } = renderHook(() => useFlatChapter(initialChapter));
+
+    await waitFor(() =>
+      expect(result.current.chapterText).toBe(
+        'TRANSLATED:SANITIZED:chapter body',
+      ),
+    );
+
+    await waitFor(() =>
+      expect(translateChapterHtml).toHaveBeenCalledWith(
+        nextChapter.id,
+        'SANITIZED:chapter body',
+        expect.objectContaining({ autoTranslate: true }),
+      ),
+    );
   });
 
   it('does not publish a chapter when a pending navigation is cancelled', async () => {
@@ -813,6 +843,14 @@ describe('useChapter', () => {
   });
 
   it('stops auto-scrolling while another screen covers the reader', async () => {
+    // jest-expo leaves timer globals unset after `useRealTimers`, so snapshot
+    // them to keep the tests that follow working.
+    const realTimers = {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    };
     jest.useFakeTimers();
     try {
       mockUseNovelActions.mockReturnValue(createStore().state);
@@ -844,6 +882,10 @@ describe('useChapter', () => {
       expect(mockInjectJavaScript).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
+      globalThis.setTimeout = realTimers.setTimeout;
+      globalThis.clearTimeout = realTimers.clearTimeout;
+      globalThis.setInterval = realTimers.setInterval;
+      globalThis.clearInterval = realTimers.clearInterval;
     }
   });
 
