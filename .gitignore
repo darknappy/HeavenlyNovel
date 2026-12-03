@@ -43,6 +43,8 @@ DerivedData
 
 # Android/IntelliJ
 #
+google-services.json
+**/google-services.json
 build/
 .idea
 .gradle
