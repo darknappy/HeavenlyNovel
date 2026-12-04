@@ -126,6 +126,25 @@ const PluginDetailsScreen = ({
           />
         </View>
 
+        {plugin.permissions?.length ? (
+          <View style={styles.permissions}>
+            <Text style={[styles.permissionsTitle, { color: theme.onSurface }]}>
+              Permisos
+            </Text>
+            {plugin.permissions.map(permission => (
+              <Text
+                key={permission}
+                style={[
+                  styles.permissionItem,
+                  { color: theme.onSurfaceVariant },
+                ]}
+              >
+                • {permission}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         <View style={styles.actions}>
           <Button
             mode="outlined"
@@ -253,6 +272,19 @@ const styles = StyleSheet.create({
   pluginId: {
     fontSize: 14,
     marginTop: 4,
+  },
+  permissions: {
+    marginTop: 16,
+    paddingHorizontal: 16,
+  },
+  permissionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  permissionItem: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   pluginName: {
     fontSize: 26,

@@ -108,6 +108,8 @@ const NovelAppbar = ({
   editCategories,
   showJumpToChapterModal,
   showGlossaryModal,
+  importAudiobook,
+  translateNovel,
   headerOpacity,
   hideActions = false,
 }: {
@@ -125,6 +127,8 @@ const NovelAppbar = ({
   editCategories: () => void;
   showJumpToChapterModal: (arg: boolean) => void;
   showGlossaryModal?: () => void;
+  importAudiobook?: () => void;
+  translateNovel?: () => void;
   headerOpacity: SharedValue<number>;
   hideActions?: boolean;
 }) => {
@@ -212,6 +216,20 @@ const NovelAppbar = ({
       });
     }
 
+    if (importAudiobook) {
+      items.push({
+        label: 'Importar audiolibro',
+        onPress: importAudiobook,
+      });
+    }
+
+    if (translateNovel) {
+      items.push({
+        label: 'Traducir novela completa',
+        onPress: translateNovel,
+      });
+    }
+
     items.push(
       {
         label: getString('webview.share'),
@@ -230,6 +248,7 @@ const NovelAppbar = ({
     return items;
   }, [
     editCategories,
+    importAudiobook,
     isLocal,
     novel?.inLibrary,
     refreshNovel,
@@ -237,6 +256,7 @@ const NovelAppbar = ({
     shareNovel,
     showEditInfoModal,
     showGlossaryModal,
+    translateNovel,
   ]);
 
   const openDlMenu = useCallback(() => showDownloadMenu(true), []);

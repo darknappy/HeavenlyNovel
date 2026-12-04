@@ -13,7 +13,6 @@ import NativeZipArchive from '@modules/native-zip-archive';
 import { epub } from '@modules/nitro-epub';
 import { showToast } from '@utils/showToast';
 import { insertLocalNovel } from '@services/local/insert';
-import { importPdf } from '@services/pdf/import';
 import { createImportProgressReporter } from './importProgress';
 
 const decodePath = (path: string) => {
@@ -190,11 +189,7 @@ export const importEpubBatch = async (
     };
 
     try {
-      if (file.filename.toLowerCase().endsWith('.pdf')) {
-        await importPdf(file, updateFileProgress);
-      } else {
-        await importEpub(file, updateFileProgress);
-      }
+      await importEpub(file, updateFileProgress);
     } catch (error) {
       if (error === progressError) throw error;
 

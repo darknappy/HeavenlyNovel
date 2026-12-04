@@ -91,8 +91,10 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
     deleteDownloadedChapters,
     downloadAvailableChapters,
     downloadChapters,
+    importAudiobook,
     selectionActions,
     shareNovel,
+    translateNovel,
   } = useNovelScreenActions({
     chapters,
     clearSelection,
@@ -155,6 +157,8 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
               refreshNovel={onRefresh}
               editCategories={showSetCategoriesModal}
               showGlossaryModal={() => showGlossaryModal(true)}
+              importAudiobook={importAudiobook}
+              translateNovel={translateNovel}
               theme={theme}
               isLocal={novel?.isLocal ?? route.params?.isLocal ?? false}
               goBack={navigation.goBack}

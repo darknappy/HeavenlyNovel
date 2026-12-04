@@ -250,10 +250,57 @@ const buildBatches = (texts: string[]): string[][] => {
   return batches;
 };
 
+const GOOGLE_NEW_BATCH_ENDPOINT =
+  'https://translate-pa.googleapis.com/v1/translateHtml';
+const GOOGLE_NEW_BATCH_API_KEY = 'AIzaSyATBXajvzQLTDHEQbcpq0Ihe0vWDHmO520';
+
+const requestNewBatch = async (
+  texts: string[],
+  targetLanguage: string,
+): Promise<string[]> => {
+  const response = await fetchWithRetry(GOOGLE_NEW_BATCH_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json+protobuf',
+      'X-Goog-Api-Key': GOOGLE_NEW_BATCH_API_KEY,
+      'User-Agent': USER_AGENT,
+    },
+    body: JSON.stringify([[texts.map(text => text.trim()), 'auto', targetLanguage], 'wt_lib']),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Google Translate (nuevo) respondió ${response.status}`);
+  }
+
+  const data = (await response.json()) as unknown;
+  if (!Array.isArray(data) || !Array.isArray(data[0])) {
+    throw new Error('Google Translate (nuevo) devolvió una respuesta inesperada');
+  }
+
+  const translations = (data[0] as unknown[]).map(item =>
+    typeof item === 'string' ? item : '',
+  );
+
+  if (
+    translations.length !== texts.length ||
+    translations.some(translation => !translation.trim())
+  ) {
+    throw new Error('Google Translate (nuevo) devolvió una respuesta incompleta');
+  }
+
+  return translations;
+};
+
 const translateBatch = async (
   texts: string[],
   targetLanguage: string,
 ): Promise<string[]> => {
+  try {
+    return await requestNewBatch(texts, targetLanguage);
+  } catch {
+    // Fall back to the classic endpoints when the new method is unavailable.
+  }
+
   try {
     return await requestPost(texts, targetLanguage);
   } catch (postError) {

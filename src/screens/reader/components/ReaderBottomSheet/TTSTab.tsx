@@ -381,6 +381,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
           provider: next,
           kokoroVoice: tts?.kokoroVoice ?? DEFAULT_KOKORO_VOICE,
           supertonicVoice: tts?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE,
+          supertonicSteps: tts?.supertonicSteps ?? 6,
           kittenVoice: tts?.kittenVoice ?? DEFAULT_KITTEN_VOICE,
         },
       });
@@ -712,6 +713,25 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                         </Chip>
                       );
                     })}
+                  </View>
+                  <View style={styles.sliderSection}>
+                    <Text
+                      style={[styles.sliderLabel, { color: theme.onSurface }]}
+                    >
+                      Calidad (pasos): {tts?.supertonicSteps ?? 6}
+                    </Text>
+                    <Slider
+                      value={tts?.supertonicSteps ?? 6}
+                      min={2}
+                      max={12}
+                      step={1}
+                      accessibilityLabel="Supertonic quality steps"
+                      onSlidingComplete={value =>
+                        setChapterReaderSettings({
+                          tts: { ...tts, supertonicSteps: value },
+                        })
+                      }
+                    />
                   </View>
                 </View>
               ) : null}

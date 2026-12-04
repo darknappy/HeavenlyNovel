@@ -23,6 +23,7 @@ import {
 } from '@database/queries/CultivationQueries';
 import {
   getCultivationProgress,
+  getDailyMissions,
   type CultivationAchievement,
 } from '@services/cultivation';
 import type { MaterialDesignIconName } from '@type/icon';
@@ -34,6 +35,8 @@ const DEFAULT_STATS: CultivationDbStats = {
   minutesRead: 0,
   currentStreak: 0,
   bestStreak: 0,
+  todayChapters: 0,
+  todayMinutes: 0,
 };
 
 const formatNumber = (value: number): string => value.toLocaleString('es-ES');
@@ -199,6 +202,10 @@ const CultivationScreen = ({
   }, []);
 
   const progress = useMemo(() => getCultivationProgress(stats), [stats]);
+  const missions = useMemo(
+    () => getDailyMissions(stats.todayChapters, stats.todayMinutes),
+    [stats.todayChapters, stats.todayMinutes],
+  );
   const unlocked = progress.achievements.filter(
     achievement => achievement.unlocked,
   ).length;
@@ -353,6 +360,66 @@ const CultivationScreen = ({
             value={`${stats.currentStreak} días`}
             theme={theme}
           />
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+            Misiones diarias
+          </Text>
+        </View>
+        <View style={styles.achievements}>
+          {missions.map(mission => (
+            <View
+              key={mission.id}
+              style={[
+                styles.achievement,
+                {
+                  borderColor: mission.completed
+                    ? Color(theme.primary).alpha(0.45).string()
+                    : theme.outlineVariant,
+                },
+              ]}
+            >
+              <View style={styles.achievementText}>
+                <View style={styles.achievementTitleRow}>
+                  <Text
+                    style={[
+                      styles.achievementTitle,
+                      { color: theme.onSurface },
+                    ]}
+                  >
+                    {mission.title}
+                  </Text>
+                  <Text style={[styles.achievementCount, { color: theme.outline }]}>
+                    {mission.current}/{mission.target}
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.achievementDescription, { color: theme.outline }]}
+                >
+                  {mission.description}
+                </Text>
+                <View
+                  style={[
+                    styles.achievementBar,
+                    { backgroundColor: theme.surfaceVariant },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.achievementBarFill,
+                      {
+                        backgroundColor: mission.completed
+                          ? theme.primary
+                          : theme.outline,
+                        width: `${Math.min(1, mission.current / mission.target) * 100}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            </View>
+          ))}
         </View>
 
         <View style={styles.sectionHeader}>
