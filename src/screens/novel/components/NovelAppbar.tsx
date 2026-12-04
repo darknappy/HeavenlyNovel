@@ -107,6 +107,7 @@ const NovelAppbar = ({
   refreshNovel,
   editCategories,
   showJumpToChapterModal,
+  showGlossaryModal,
   headerOpacity,
   hideActions = false,
 }: {
@@ -123,6 +124,7 @@ const NovelAppbar = ({
   refreshNovel: () => void;
   editCategories: () => void;
   showJumpToChapterModal: (arg: boolean) => void;
+  showGlossaryModal?: () => void;
   headerOpacity: SharedValue<number>;
   hideActions?: boolean;
 }) => {
@@ -203,6 +205,13 @@ const NovelAppbar = ({
       });
     }
 
+    if (showGlossaryModal) {
+      items.push({
+        label: 'Glosario',
+        onPress: showGlossaryModal,
+      });
+    }
+
     items.push(
       {
         label: getString('webview.share'),
@@ -227,6 +236,7 @@ const NovelAppbar = ({
     setCustomNovelCover,
     shareNovel,
     showEditInfoModal,
+    showGlossaryModal,
   ]);
 
   const openDlMenu = useCallback(() => showDownloadMenu(true), []);

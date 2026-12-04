@@ -122,7 +122,8 @@ export const loadSupertonicPipeline = (
 
   pipelinePromise = (async () => {
     const model = await executorch.download(
-      (executorch.models.textToSpeech.SUPERTONIC as { DEFAULT: unknown }).DEFAULT,
+      (executorch.models.textToSpeech.SUPERTONIC as { DEFAULT: unknown })
+        .DEFAULT,
       {
         onProgress: progress => {
           setModelState({ status: 'downloading', progress });

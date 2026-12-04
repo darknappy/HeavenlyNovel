@@ -9,6 +9,7 @@ export interface TranslationSettings {
   geminiApiKey: string;
   geminiModel: string;
   microsoftApiKey: string;
+  glossary?: { source: string; target: string }[];
 }
 
 export interface TranslationTargetLanguage {

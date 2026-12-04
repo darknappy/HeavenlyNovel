@@ -18,9 +18,22 @@ export const KITTEN_MODEL_PAGE = 'https://github.com/KittenML/KittenTTS';
 export const KITTEN_MODEL_SIZE_LABEL = '≈ 30 MB';
 export const KITTEN_SAMPLE_RATE = OUTPUT_SAMPLE_RATE;
 
+// Kitten TTS (Nano model) ships English voices only; expose the supported
+// language codes so callers can fall back to another provider for other
+// languages instead of producing garbled audio.
+export const KITTEN_SUPPORTED_LANGUAGES = ['en'] as const;
+
+export const isKittenLanguageSupported = (language?: string): boolean =>
+  !language ||
+  KITTEN_SUPPORTED_LANGUAGES.includes(
+    language.toLowerCase().split('-')[0] as 'en',
+  );
+
 export const KITTEN_VOICES = ALL_VOICES.map(id => ({
   id,
-  name: `${voiceDisplayName(id)} (${isFemaleVoice(id) ? 'voz femenina' : 'voz masculina'})`,
+  name: `${voiceDisplayName(id)} (${
+    isFemaleVoice(id) ? 'voz femenina' : 'voz masculina'
+  })`,
 }));
 
 export type KittenVoiceId = KittenVoice;
@@ -42,7 +55,10 @@ interface KittenModuleLike {
       onProgress?: (progress: number) => void,
     ): Promise<any>;
     isModelCached(config?: Record<string, unknown>): Promise<boolean>;
-    predownload(config?: Record<string, unknown>, onProgress?: (progress: number) => void): Promise<void>;
+    predownload(
+      config?: Record<string, unknown>,
+      onProgress?: (progress: number) => void,
+    ): Promise<void>;
   };
   KittenModel: typeof KittenModel;
   KittenVoice: typeof KittenVoice;
@@ -59,9 +75,11 @@ const getKittenModule = (): KittenModuleLike | null => {
     return kittenModule;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const mod = require('@kittentts/react-native') as KittenModuleLike;
-    if (mod && (mod as { KittenTTS?: { create?: unknown } }).KittenTTS?.create) {
+    if (
+      mod &&
+      (mod as { KittenTTS?: { create?: unknown } }).KittenTTS?.create
+    ) {
       kittenModule = mod;
     } else {
       kittenModule = null;

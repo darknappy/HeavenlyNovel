@@ -34,7 +34,11 @@ interface BufferSourceLike {
 interface AudioContextLike {
   currentTime: number;
   destination: unknown;
-  createBuffer(channels: number, length: number, sampleRate: number): AudioBufferLike;
+  createBuffer(
+    channels: number,
+    length: number,
+    sampleRate: number,
+  ): AudioBufferLike;
   createBufferSource(): BufferSourceLike;
   resume?(): Promise<void>;
   close?(): Promise<void>;
@@ -57,7 +61,8 @@ const getAudioApi = (): AudioApiLike | null => {
 const clampSpeed = (rate?: number): number =>
   Math.min(1.2, Math.max(0.8, rate && rate > 0 ? rate : 1));
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise<void>(resolve => setTimeout(resolve, ms));
 
 export const createSupertonicSession = (): TtsSessionLike => {
   const stateListeners = new Set<(state: TtsPlaybackState) => void>();
@@ -83,14 +88,23 @@ export const createSupertonicSession = (): TtsSessionLike => {
   const emitState = (s: TtsPlaybackState) => stateListeners.forEach(l => l(s));
   const emitProgress = () =>
     progressListeners.forEach(l =>
-      l({ index, total: paragraphs.length, paragraphId: paragraphs[index]?.id ?? '' }),
+      l({
+        index,
+        total: paragraphs.length,
+        paragraphId: paragraphs[index]?.id ?? '',
+      }),
     );
   const emitError = (e: unknown) =>
     errorListeners.forEach(l => l(e instanceof Error ? e.message : String(e)));
-  const emitSleepTimer = () => sleepListeners.forEach(l => l({ ...sleepTimerState }));
+  const emitSleepTimer = () =>
+    sleepListeners.forEach(l => l({ ...sleepTimerState }));
 
   const stopSources = () => {
-    activeSources.forEach(s => { try { s.stop(); } catch {} });
+    activeSources.forEach(s => {
+      try {
+        s.stop();
+      } catch {}
+    });
     activeSources.clear();
   };
 
@@ -105,7 +119,10 @@ export const createSupertonicSession = (): TtsSessionLike => {
 
   const ensurePipeline = (): Promise<SupertonicPipeline> => {
     if (!pipeline) {
-      pipeline = loadSupertonicPipeline().catch(e => { pipeline = null; throw e; });
+      pipeline = loadSupertonicPipeline().catch(e => {
+        pipeline = null;
+        throw e;
+      });
     }
     return pipeline;
   };
@@ -113,7 +130,8 @@ export const createSupertonicSession = (): TtsSessionLike => {
   const waitUntil = async (time: number, token: number) => {
     const ctx = context;
     if (!ctx) return;
-    while (token === generation && playing && ctx.currentTime < time) await sleep(120);
+    while (token === generation && playing && ctx.currentTime < time)
+      await sleep(120);
     if (ctx.currentTime < time) stopSources();
   };
 
@@ -123,9 +141,15 @@ export const createSupertonicSession = (): TtsSessionLike => {
     token: number,
   ): Promise<boolean> => {
     const ctx = ensureContext();
-    if (!ctx) throw new Error('El reproductor de audio no está disponible en esta compilación de la app.');
+    if (!ctx)
+      throw new Error(
+        'El reproductor de audio no está disponible en esta compilación de la app.',
+      );
     let cursor = Math.max(ctx.currentTime + 0.08, scheduledUntil);
-    for await (const chunk of runner.synthesize(text, { voiceStyle: voice, speed })) {
+    for await (const chunk of runner.synthesize(text, {
+      voiceStyle: voice,
+      speed,
+    })) {
       if (token !== generation || !playing) break;
       const length = chunk.audio.length;
       if (length === 0) continue;
@@ -161,14 +185,25 @@ export const createSupertonicSession = (): TtsSessionLike => {
       if (token !== generation || !playing) return;
       emitState('playing');
       while (token === generation && playing) {
-        if (index >= paragraphs.length) { finishQueue(); return; }
+        if (index >= paragraphs.length) {
+          finishQueue();
+          return;
+        }
         emitProgress();
-        const keepGoing = await speakParagraph(runner, paragraphs[index]?.text ?? '', token);
+        const keepGoing = await speakParagraph(
+          runner,
+          paragraphs[index]?.text ?? '',
+          token,
+        );
         if (!keepGoing) return;
         index += 1;
       }
     } catch (error) {
-      if (token === generation) { playing = false; emitState('error'); emitError(error); }
+      if (token === generation) {
+        playing = false;
+        emitState('error');
+        emitError(error);
+      }
     }
   };
 
@@ -179,7 +214,10 @@ export const createSupertonicSession = (): TtsSessionLike => {
   };
 
   const clearSleepTimer = (expired = false) => {
-    if (sleepHandle) { clearInterval(sleepHandle); sleepHandle = null; }
+    if (sleepHandle) {
+      clearInterval(sleepHandle);
+      sleepHandle = null;
+    }
     remainingSeconds = 0;
     remainingChapters = 0;
     sleepTimerState = { active: false, expired };
@@ -198,9 +236,14 @@ export const createSupertonicSession = (): TtsSessionLike => {
       stopSources();
       playing = false;
       paragraphs = nextParagraphs;
-      index = Math.min(Math.max(0, initialIndex), Math.max(0, nextParagraphs.length - 1));
+      index = Math.min(
+        Math.max(0, initialIndex),
+        Math.max(0, nextParagraphs.length - 1),
+      );
       scheduledUntil = 0;
-      voice = isSupertonicVoice(settings.voiceIdentifier) ? settings.voiceIdentifier : voice;
+      voice = isSupertonicVoice(settings.voiceIdentifier)
+        ? settings.voiceIdentifier
+        : voice;
       speed = clampSpeed(settings.rate);
       emitProgress();
       emitState('idle');
@@ -229,23 +272,43 @@ export const createSupertonicSession = (): TtsSessionLike => {
       clearSleepTimer();
       emitState('idle');
     },
-    async skipPrevious() { index = Math.max(0, index - 1); restart(); emitProgress(); },
-    async skipNext() { index = Math.min(paragraphs.length - 1, index + 1); restart(); emitProgress(); },
-    async replayCurrent() { restart(); emitProgress(); },
+    async skipPrevious() {
+      index = Math.max(0, index - 1);
+      restart();
+      emitProgress();
+    },
+    async skipNext() {
+      index = Math.min(paragraphs.length - 1, index + 1);
+      restart();
+      emitProgress();
+    },
+    async replayCurrent() {
+      restart();
+      emitProgress();
+    },
     async seekTo(nextIndex: number) {
-      index = Math.min(Math.max(0, nextIndex), Math.max(0, paragraphs.length - 1));
+      index = Math.min(
+        Math.max(0, nextIndex),
+        Math.max(0, paragraphs.length - 1),
+      );
       restart();
       emitProgress();
     },
     async updateSettings(settings: TtsSettings) {
-      if (isSupertonicVoice(settings.voiceIdentifier)) voice = settings.voiceIdentifier;
+      if (isSupertonicVoice(settings.voiceIdentifier))
+        voice = settings.voiceIdentifier;
       speed = clampSpeed(settings.rate);
     },
     async setSleepTimer(config: TtsSleepTimerConfig) {
       clearSleepTimer();
       if (config.mode === 'duration' && config.durationSeconds) {
         remainingSeconds = Math.max(1, Math.round(config.durationSeconds));
-        sleepTimerState = { active: true, expired: false, mode: 'duration', remainingSeconds };
+        sleepTimerState = {
+          active: true,
+          expired: false,
+          mode: 'duration',
+          remainingSeconds,
+        };
         sleepHandle = setInterval(() => {
           remainingSeconds -= 1;
           if (remainingSeconds <= 0) {
@@ -261,14 +324,33 @@ export const createSupertonicSession = (): TtsSessionLike => {
         }, 1000);
       } else {
         remainingChapters = Math.max(1, config.chapterCount ?? 1);
-        sleepTimerState = { active: true, expired: false, mode: 'chapters', remainingChapters };
+        sleepTimerState = {
+          active: true,
+          expired: false,
+          mode: 'chapters',
+          remainingChapters,
+        };
       }
       emitSleepTimer();
     },
-    async cancelSleepTimer() { clearSleepTimer(); },
-    addOnStateChangedListener(l: (state: TtsPlaybackState) => void) { stateListeners.add(l); return { remove: () => stateListeners.delete(l) }; },
-    addOnProgressChangedListener(l: (progress: TtsProgress) => void) { progressListeners.add(l); return { remove: () => progressListeners.delete(l) }; },
-    addOnErrorListener(l: (message: string) => void) { errorListeners.add(l); return { remove: () => errorListeners.delete(l) }; },
-    addOnSleepTimerChangedListener(l: (state: TtsSleepTimerState) => void) { sleepListeners.add(l); return { remove: () => sleepListeners.delete(l) }; },
+    async cancelSleepTimer() {
+      clearSleepTimer();
+    },
+    addOnStateChangedListener(l: (state: TtsPlaybackState) => void) {
+      stateListeners.add(l);
+      return { remove: () => stateListeners.delete(l) };
+    },
+    addOnProgressChangedListener(l: (progress: TtsProgress) => void) {
+      progressListeners.add(l);
+      return { remove: () => progressListeners.delete(l) };
+    },
+    addOnErrorListener(l: (message: string) => void) {
+      errorListeners.add(l);
+      return { remove: () => errorListeners.delete(l) };
+    },
+    addOnSleepTimerChangedListener(l: (state: TtsSleepTimerState) => void) {
+      sleepListeners.add(l);
+      return { remove: () => sleepListeners.delete(l) };
+    },
   } as unknown as TtsSessionLike;
 };

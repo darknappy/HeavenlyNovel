@@ -11,7 +11,6 @@ import {
 import { Dialog, List, Slider } from '@components';
 import { getLocales } from 'expo-localization';
 import { Tts, TtsEngine, TtsVoice } from '@modules/nitro-tts';
-import type { TtsProvider } from '@services/tts/kokoro';
 import {
   useTheme,
   useChapterGeneralSettings,
@@ -22,6 +21,7 @@ import { Chip } from 'react-native-paper';
 import ReaderSheetPreferenceItem from './ReaderSheetPreferenceItem';
 import {
   DEFAULT_KOKORO_VOICE,
+  type TtsProvider,
   KOKORO_MODEL_PAGE,
   KOKORO_MODEL_SIZE_LABEL,
   KOKORO_VOICES,
@@ -474,7 +474,9 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 description="Voz neuronal multilingüe en el dispositivo (Supertonic)."
                 value={provider === 'supertonic'}
                 onPress={() =>
-                  setProvider(provider === 'supertonic' ? 'system' : 'supertonic')
+                  setProvider(
+                    provider === 'supertonic' ? 'system' : 'supertonic',
+                  )
                 }
                 theme={theme}
               />
@@ -628,7 +630,9 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     },
                   ]}
                 >
-                  <Text style={[styles.kokoroTitle, { color: theme.onSurface }]}>
+                  <Text
+                    style={[styles.kokoroTitle, { color: theme.onSurface }]}
+                  >
                     Modelo Supertonic {'\u00b7'} {SUPERTONIC_MODEL_SIZE_LABEL}
                   </Text>
                   <Text
@@ -647,7 +651,9 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       : supertonicModelState.status === 'ready'
                       ? 'Modelo listo.'
                       : supertonicModelState.status === 'downloading'
-                      ? `Descargando ${Math.round(supertonicModelState.progress * 100)}%`
+                      ? `Descargando ${Math.round(
+                          supertonicModelState.progress * 100,
+                        )}%`
                       : supertonicModelState.error
                       ? `Error: ${supertonicModelState.error}`
                       : 'Modelo pendiente de descarga.'}
@@ -720,7 +726,9 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     },
                   ]}
                 >
-                  <Text style={[styles.kokoroTitle, { color: theme.onSurface }]}>
+                  <Text
+                    style={[styles.kokoroTitle, { color: theme.onSurface }]}
+                  >
                     Modelo Kitten {'\u00b7'} {KITTEN_MODEL_SIZE_LABEL}
                   </Text>
                   <Text
@@ -739,7 +747,9 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       : kittenModelState.status === 'ready'
                       ? 'Modelo listo.'
                       : kittenModelState.status === 'downloading'
-                      ? `Descargando ${Math.round(kittenModelState.progress * 100)}%`
+                      ? `Descargando ${Math.round(
+                          kittenModelState.progress * 100,
+                        )}%`
                       : kittenModelState.error
                       ? `Error: ${kittenModelState.error}`
                       : 'Modelo pendiente de descarga.'}
@@ -772,8 +782,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   <View style={styles.kokoroVoices}>
                     {KITTEN_VOICES.map(voice => {
                       const active =
-                        (tts?.kittenVoice ?? DEFAULT_KITTEN_VOICE) ===
-                        voice.id;
+                        (tts?.kittenVoice ?? DEFAULT_KITTEN_VOICE) === voice.id;
                       return (
                         <Chip
                           key={voice.id}

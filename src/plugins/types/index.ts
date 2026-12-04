@@ -119,6 +119,7 @@ export interface PluginItem {
   customCSS?: string;
   hasUpdate?: boolean;
   hasSettings?: boolean;
+  permissions?: string[];
 }
 
 export interface ImageRequestInit {
