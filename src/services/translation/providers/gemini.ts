@@ -12,8 +12,15 @@ interface GeminiResponse {
 const buildPrompt = (
   texts: string[],
   targetLanguage: string,
-) => `You are a professional literary translator.
-
+  glossary?: { source: string; target: string }[],
+) => {
+  const glossaryBlock = glossary?.length
+    ? `\nGlossary (keep these translations exactly):\n${glossary
+        .map(entry => `- ${entry.source} => ${entry.target}`)
+        .join('\n')}\n`
+    : '';
+  return `You are a professional literary translator.
+${glossaryBlock}
 Translate every string in the JSON array below into the language with ISO code "${targetLanguage}".
 Rules:
 - Preserve the original meaning, tone, names, and formatting.
@@ -24,12 +31,14 @@ Rules:
 
 Input:
 ${JSON.stringify(texts)}`;
+};
 
 export const translateWithGemini = async (
   texts: string[],
   targetLanguage: string,
   apiKey: string,
   model: string,
+  glossary?: { source: string; target: string }[],
 ): Promise<string[]> => {
   if (!apiKey.trim()) {
     throw new Error('Falta la clave de API de Gemini');
@@ -49,7 +58,7 @@ export const translateWithGemini = async (
         contents: [
           {
             role: 'user',
-            parts: [{ text: buildPrompt(texts, targetLanguage) }],
+            parts: [{ text: buildPrompt(texts, targetLanguage, glossary) }],
           },
         ],
         generationConfig: {

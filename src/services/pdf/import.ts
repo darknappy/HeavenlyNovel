@@ -25,7 +25,9 @@ const readPdfBook = async (uri: string): Promise<PdfBook> => {
   // Native path: copy the source into the cache and extract there.
   try {
     if (NativeFile && typeof NativeFile.copyFile === 'function') {
-      const cachePath = `${NativeFile.ExternalCachesDirectoryPath}/import-${Date.now()}.pdf`;
+      const cachePath = `${
+        NativeFile.ExternalCachesDirectoryPath
+      }/import-${Date.now()}.pdf`;
       await NativeFile.copyFile(uri, cachePath);
       try {
         const native = await NativeFile.extractPdfText(cachePath);

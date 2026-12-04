@@ -24,7 +24,12 @@ type TranslationSettingsScreenProps = NativeStackScreenProps<
   'TranslationSettings'
 >;
 
-const PROVIDERS: TranslationProvider[] = ['google', 'libre', 'gemini', 'microsoft'];
+const PROVIDERS: TranslationProvider[] = [
+  'google',
+  'libre',
+  'gemini',
+  'microsoft',
+];
 
 const SettingsTranslationScreen = ({
   navigation,

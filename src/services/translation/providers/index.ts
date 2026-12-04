@@ -123,6 +123,7 @@ const translateOne = async (
         settings.targetLanguage,
         settings.geminiApiKey,
         settings.geminiModel,
+        settings.glossary,
       );
       return translated;
     }
@@ -162,6 +163,7 @@ const translateBatch = async (
       settings.targetLanguage,
       settings.geminiApiKey,
       settings.geminiModel,
+      settings.glossary,
     );
   }
 

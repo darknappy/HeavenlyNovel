@@ -4,6 +4,9 @@ import { chapter } from './chapter';
 import { novelCategory } from './novelCategory';
 import { repository } from './repository';
 import { readingSession } from './readingSession';
+import { glossary } from './glossary';
+import { chapterTranslation } from './chapterTranslation';
+import { audiobook } from './audiobook';
 
 export {
   category as categorySchema,
@@ -31,6 +34,21 @@ export {
   type ReadingSessionRow,
   type ReadingSessionInsert,
 } from './readingSession';
+export {
+  glossary as glossarySchema,
+  type GlossaryRow,
+  type GlossaryInsert,
+} from './glossary';
+export {
+  chapterTranslation as chapterTranslationSchema,
+  type ChapterTranslationRow,
+  type ChapterTranslationInsert,
+} from './chapterTranslation';
+export {
+  audiobook as audiobookSchema,
+  type AudiobookRow,
+  type AudiobookInsert,
+} from './audiobook';
 
 /**
  * Unified schema object containing all database tables
@@ -43,6 +61,9 @@ export const schema = {
   novelCategory,
   repository,
   readingSession,
+  glossary,
+  chapterTranslation,
+  audiobook,
 } as const;
 
 export type Schema = typeof schema;

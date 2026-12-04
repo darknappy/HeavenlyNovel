@@ -9,7 +9,8 @@ interface MicrosoftResponseItem {
 }
 
 const AUTH_ENDPOINT = 'https://edge.microsoft.com/translate/auth';
-const TRANSLATE_ENDPOINT = 'https://api-edge.cognitive.microsofttranslator.com/translate';
+const TRANSLATE_ENDPOINT =
+  'https://api-edge.cognitive.microsofttranslator.com/translate';
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 

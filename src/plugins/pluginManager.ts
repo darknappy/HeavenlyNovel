@@ -366,6 +366,24 @@ const reloadInstalledPlugins = async (): Promise<string[]> => {
 
 const LOCAL_PLUGIN_ID = 'local';
 
+/**
+ * Compares the installed plugins against the enabled repositories and returns
+ * the ones whose remote version is newer, so callers can surface an update
+ * prompt without re-downloading everything.
+ */
+const checkPluginUpdates = async (): Promise<PluginItem[]> => {
+  const { plugins: remote } = await fetchPlugins();
+  const installed = getMMKVObject<PluginItem[]>(INSTALLED_PLUGINS_KEY) || [];
+  const remoteById = new Map(remote.map(plugin => [plugin.id, plugin]));
+  return installed.filter(plugin => {
+    const candidate = remoteById.get(plugin.id);
+    if (!candidate) {
+      return false;
+    }
+    return newer(candidate.version, plugin.version);
+  });
+};
+
 export {
   getPlugin,
   loadPlugin,
@@ -376,5 +394,6 @@ export {
   updatePlugin,
   fetchPlugins,
   getFilterSuggestions,
+  checkPluginUpdates,
   LOCAL_PLUGIN_ID,
 };

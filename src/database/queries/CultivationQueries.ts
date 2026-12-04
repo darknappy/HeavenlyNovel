@@ -12,6 +12,10 @@ export interface CultivationDbStats {
   bestStreak: number;
 }
 
+// Only chapters that were actually opened (readTime set) count towards
+// cultivation, and only up to a daily cap, so marking a whole novel as read
+// in one click or farming thousands of chapters in a day cannot inflate XP.
+const DAILY_CHAPTER_XP_CAP = 40;
 const MS_PER_MINUTE = 60_000;
 
 export const getCultivationStatsFromDb =
@@ -19,14 +23,24 @@ export const getCultivationStatsFromDb =
     const [library, timeSpent, activity] = await Promise.all([
       dbManager
         .select({
-          chaptersRead: sql<number>`COALESCE(SUM(
-            CASE WHEN ${novelSchema.totalChapters} > 0
-              THEN MAX(${novelSchema.totalChapters} - ${novelSchema.chaptersUnread}, 0)
-              ELSE 0 END
+          chaptersRead: sql<number>`COALESCE((
+            SELECT SUM(daily_capped) FROM (
+              SELECT MIN(COUNT(*), ${DAILY_CHAPTER_XP_CAP}) AS daily_capped
+              FROM Chapter
+              INNER JOIN Novel ON Chapter.novelId = Novel.id
+              WHERE Novel.inLibrary = 1
+                AND Chapter.readTime IS NOT NULL
+              GROUP BY DATE(Chapter.readTime)
+            )
           ), 0)`,
           completedNovels: sql<number>`COALESCE(SUM(
             CASE WHEN ${novelSchema.totalChapters} > 0
-              AND ${novelSchema.chaptersUnread} = 0 THEN 1 ELSE 0 END
+              AND (
+                SELECT COUNT(*) FROM Chapter
+                WHERE Chapter.novelId = Novel.id
+                  AND Chapter.readTime IS NOT NULL
+              ) >= Novel.totalChapters
+            THEN 1 ELSE 0 END
           ), 0)`,
         })
         .from(novelSchema)

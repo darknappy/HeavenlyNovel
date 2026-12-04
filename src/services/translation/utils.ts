@@ -47,9 +47,7 @@ export const fetchWithRetry = async (
       await sleep(Math.min(8000, 1000 * 2 ** attempt));
     }
   }
-  throw lastError instanceof Error
-    ? lastError
-    : new Error(String(lastError));
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 };
 
 export const splitIntoChunks = <T>(

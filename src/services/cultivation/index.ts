@@ -36,6 +36,50 @@ export interface CultivationProgress {
 }
 
 export const MAX_LEVEL = 93;
+export const DAILY_CHAPTER_XP_CAP = 40;
+
+export interface CultivationMission {
+  id: string;
+  title: string;
+  description: string;
+  current: number;
+  target: number;
+  rewardXp: number;
+  completed: boolean;
+}
+
+export const getDailyMissions = (
+  todayChapters: number,
+  todayMinutes: number,
+): CultivationMission[] => [
+  {
+    id: 'daily-chapters',
+    title: 'Lectura diaria',
+    description: 'Lee 5 capítulos hoy.',
+    current: Math.min(todayChapters, 5),
+    target: 5,
+    rewardXp: 5 * 120,
+    completed: todayChapters >= 5,
+  },
+  {
+    id: 'daily-minutes',
+    title: 'Meditación',
+    description: 'Lee durante 20 minutos hoy.',
+    current: Math.min(todayMinutes, 20),
+    target: 20,
+    rewardXp: 20 * 4,
+    completed: todayMinutes >= 20,
+  },
+  {
+    id: 'daily-streak',
+    title: 'Constancia',
+    description: 'Mantén tu racha de lectura.',
+    current: todayChapters > 0 ? 1 : 0,
+    target: 1,
+    rewardXp: 50,
+    completed: todayChapters > 0,
+  },
+];
 export const XP_PER_CHAPTER = 120;
 export const XP_PER_MINUTE = 4;
 export const XP_PER_COMPLETED_NOVEL = 600;

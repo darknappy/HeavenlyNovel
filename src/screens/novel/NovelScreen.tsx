@@ -9,6 +9,7 @@ import Animated, {
 import { Portal, Appbar, Snackbar } from 'react-native-paper';
 import { useAppSettings, useTheme } from '@hooks/persisted';
 import JumpToChapterModal from './components/JumpToChapterModal';
+import GlossaryModal from './components/GlossaryModal';
 import { Actionbar } from '../../components/Actionbar/Actionbar';
 import EditInfoModal from './components/EditInfoModal';
 import DownloadCustomChapterModal from './components/DownloadCustomChapterModal';
@@ -79,6 +80,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
   const headerOpacity = useSharedValue(0);
 
   const [jumpToChapterModal, showJumpToChapterModal] = useState(false);
+  const [glossaryModal, showGlossaryModal] = useState(false);
   const {
     value: dlChapterModalVisible,
     setTrue: openDlChapterModal,
@@ -152,6 +154,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
               shareNovel={shareNovel}
               refreshNovel={onRefresh}
               editCategories={showSetCategoriesModal}
+              showGlossaryModal={() => showGlossaryModal(true)}
               theme={theme}
               isLocal={novel?.isLocal ?? route.params?.isLocal ?? false}
               goBack={navigation.goBack}
@@ -249,6 +252,14 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
                 setNovel={setNovel}
                 theme={theme}
               />
+              {novel ? (
+                <GlossaryModal
+                  visible={glossaryModal}
+                  onDismiss={() => showGlossaryModal(false)}
+                  novelId={novel.id}
+                  theme={theme}
+                />
+              ) : null}
               <DownloadCustomChapterModal
                 modalVisible={dlChapterModalVisible}
                 hideModal={closeDlChapterModal}
