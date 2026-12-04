@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
-import { getString } from '@i18n/translations';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { TextInput } from 'react-native-paper';
+
+import { Dialog } from '@components';
+
 import { ThemeColors } from '@theme/types';
 import {
   getGlossary,
@@ -20,7 +22,6 @@ const GlossaryModal = ({
   visible,
   onDismiss,
   novelId,
-  theme,
 }: GlossaryModalProps) => {
   const [entries, setEntries] = useState<
     { id: number; source: string; target: string }[]
@@ -66,56 +67,48 @@ const GlossaryModal = ({
   };
 
   return (
-    <Portal>
-      <Dialog
-        visible={visible}
-        onDismiss={onDismiss}
-        style={{ backgroundColor: theme.surface }}
-      >
-        <Dialog.Title style={{ color: theme.onSurface }}>
-          {'Glosario'}
-        </Dialog.Title>
-        <Dialog.Content>
-          <View style={styles.row}>
-            <TextInput
-              mode="outlined"
-              label="Origen"
-              value={source}
-              onChangeText={setSource}
-              style={styles.input}
-            />
-            <TextInput
-              mode="outlined"
-              label="Traducción"
-              value={target}
-              onChangeText={setTarget}
-              style={styles.input}
-            />
-            <Button mode="contained" onPress={add}>
-              +
-            </Button>
-          </View>
-          <FlatList
-            data={entries}
-            keyExtractor={item => String(item.id)}
-            style={styles.list}
-            renderItem={({ item }) => (
-              <View style={styles.entry}>
-                <Text style={{ color: theme.onSurface, flex: 1 }}>
-                  {item.source} → {item.target}
-                </Text>
-                <Button onPress={() => remove(item.id)}>✕</Button>
-              </View>
-            )}
+    <Dialog.Root visible={visible} onDismiss={onDismiss}>
+      <Dialog.Title>Glosario</Dialog.Title>
+      <Dialog.Content>
+        <View style={styles.row}>
+          <TextInput
+            mode="outlined"
+            label="Origen"
+            value={source}
+            onChangeText={setSource}
+            style={styles.input}
           />
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>
-            {getString('common.close') ?? 'Cerrar'}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+          <TextInput
+            mode="outlined"
+            label="Traducción"
+            value={target}
+            onChangeText={setTarget}
+            style={styles.input}
+          />
+          <Pressable onPress={() => void add()}>
+            <Text>+</Text>
+          </Pressable>
+        </View>
+        <FlatList
+          data={entries}
+          keyExtractor={item => String(item.id)}
+          style={styles.list}
+          renderItem={({ item }) => (
+            <View style={styles.entry}>
+              <Text style={{ flex: 1 }}>
+                {item.source} → {item.target}
+              </Text>
+              <Pressable onPress={() => void remove(item.id)}>
+                <Text>✕</Text>
+              </Pressable>
+            </View>
+          )}
+        />
+      </Dialog.Content>
+      <Dialog.Actions>
+        <Dialog.Action onPress={onDismiss}>Cerrar</Dialog.Action>
+      </Dialog.Actions>
+    </Dialog.Root>
   );
 };
 

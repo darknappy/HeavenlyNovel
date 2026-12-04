@@ -5,18 +5,9 @@
  * but runs fully offline once the model is cached.
  */
 
-import {
-  KittenVoice,
-  ALL_VOICES,
-  voiceDisplayName,
-  isFemaleVoice,
-  KittenModel,
-  OUTPUT_SAMPLE_RATE,
-} from '@kittentts/react-native';
-
 export const KITTEN_MODEL_PAGE = 'https://github.com/KittenML/KittenTTS';
 export const KITTEN_MODEL_SIZE_LABEL = '≈ 30 MB';
-export const KITTEN_SAMPLE_RATE = OUTPUT_SAMPLE_RATE;
+export const KITTEN_SAMPLE_RATE = 24000;
 
 // Kitten TTS (Nano model) ships English voices only; expose the supported
 // language codes so callers can fall back to another provider for other
@@ -29,19 +20,49 @@ export const isKittenLanguageSupported = (language?: string): boolean =>
     language.toLowerCase().split('-')[0] as 'en',
   );
 
-export const KITTEN_VOICES = ALL_VOICES.map(id => ({
-  id,
-  name: `${voiceDisplayName(id)} (${
-    isFemaleVoice(id) ? 'voz femenina' : 'voz masculina'
-  })`,
-}));
+export type KittenVoiceId = string;
 
-export type KittenVoiceId = KittenVoice;
+export const DEFAULT_KITTEN_VOICE: KittenVoiceId = 'Bella';
 
-export const DEFAULT_KITTEN_VOICE: KittenVoiceId = KittenVoice.Bella;
+const getKittenModuleForVoices = ():
+  | {
+      ALL_VOICES: string[];
+      voiceDisplayName: (voice: string) => string;
+      isFemaleVoice: (voice: string) => boolean;
+    }
+  | null => {
+  try {
+    const mod = require('@kittentts/react-native') as {
+      ALL_VOICES?: string[];
+      voiceDisplayName?: (voice: string) => string;
+      isFemaleVoice?: (voice: string) => boolean;
+    };
+    if (mod?.ALL_VOICES && mod.voiceDisplayName && mod.isFemaleVoice) {
+      return mod as {
+        ALL_VOICES: string[];
+        voiceDisplayName: (voice: string) => string;
+        isFemaleVoice: (voice: string) => boolean;
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const kittenVoicesModule = getKittenModuleForVoices();
+
+export const KITTEN_VOICES = kittenVoicesModule
+  ? kittenVoicesModule.ALL_VOICES.map(id => ({
+      id,
+      name: `${kittenVoicesModule.voiceDisplayName(id)} (${
+        kittenVoicesModule.isFemaleVoice(id) ? 'voz femenina' : 'voz masculina'
+      })`,
+    }))
+  : [];
 
 export const isKittenVoice = (value?: string): value is KittenVoiceId =>
-  ALL_VOICES.includes(value as KittenVoiceId);
+  kittenVoicesModule?.ALL_VOICES?.includes(value as string) ?? false;
 
 export interface KittenAudioResult {
   samples: Float32Array;
@@ -60,11 +81,11 @@ interface KittenModuleLike {
       onProgress?: (progress: number) => void,
     ): Promise<void>;
   };
-  KittenModel: typeof KittenModel;
-  KittenVoice: typeof KittenVoice;
-  ALL_VOICES: KittenVoice[];
-  voiceDisplayName: (voice: KittenVoice) => string;
-  isFemaleVoice: (voice: KittenVoice) => boolean;
+  KittenModel: any;
+  KittenVoice: any;
+  ALL_VOICES: string[];
+  voiceDisplayName: (voice: string) => string;
+  isFemaleVoice: (voice: string) => boolean;
   OUTPUT_SAMPLE_RATE: number;
 }
 
