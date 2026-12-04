@@ -14,6 +14,44 @@ export const fetchWithTimeout = async (
   }
 };
 
+const sleep = (ms: number) =>
+  new Promise<void>(resolve => {
+    setTimeout(resolve, ms);
+  });
+
+const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+/**
+ * Wraps `fetchWithTimeout` with a small number of retries for transient
+ * failures (rate limits, gateway errors, timeouts). Non-retryable HTTP
+ * responses are returned untouched so callers can react to them.
+ */
+export const fetchWithRetry = async (
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  retries = 3,
+): Promise<Response> => {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetchWithTimeout(url, init, timeoutMs);
+      if (response.ok || !RETRYABLE_STATUSES.has(response.status)) {
+        return response;
+      }
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < retries) {
+      await sleep(Math.min(8000, 1000 * 2 ** attempt));
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(String(lastError));
+};
+
 export const splitIntoChunks = <T>(
   items: T[],
   maxChars: number,

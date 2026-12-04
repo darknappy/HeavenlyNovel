@@ -151,17 +151,6 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
             theme={theme}
           />
           <List.Item
-            title="Mi cultivo"
-            description="Nivel, reinos y logros de lectura"
-            icon="meditation"
-            onPress={() =>
-              navigation.navigate('MoreStack', {
-                screen: 'Cultivation',
-              })
-            }
-            theme={theme}
-          />
-          <List.Item
             title={getString('statsScreen.title')}
             icon="chart-line"
             onPress={() =>

@@ -15,29 +15,40 @@ import NativeFile from '@modules/native-file';
 import { extractPdfBook, type PdfBook } from './extract';
 
 /**
- * Reads the text of a PDF the same way the previous native app did: the
- * platform extractor inflates the content streams and decodes the drawn
- * strings. The JavaScript extractor stays as a fallback for the documents the
- * native parser refuses.
+ * Reads the text of a PDF. The platform extractor inflates the content
+ * streams and decodes the drawn strings; it runs on a cached copy of the
+ * document. The JavaScript extractor stays as a fallback for the documents the
+ * native parser refuses (or when the native module is unavailable), so a
+ * failure of either path never aborts the import on its own.
  */
-const readPdfBook = async (path: string): Promise<PdfBook> => {
+const readPdfBook = async (uri: string): Promise<PdfBook> => {
+  // Native path: copy the source into the cache and extract there.
   try {
-    const native = await NativeFile.extractPdfText(path);
-    if (native?.chapters?.length) {
-      return {
-        title: native.title ?? '',
-        author: native.author ?? '',
-        pages: native.pages ?? 0,
-        chapters: native.chapters.map(chapter => ({
-          name: chapter.name,
-          text: chapter.text,
-        })),
-      };
+    if (NativeFile && typeof NativeFile.copyFile === 'function') {
+      const cachePath = `${NativeFile.ExternalCachesDirectoryPath}/import-${Date.now()}.pdf`;
+      await NativeFile.copyFile(uri, cachePath);
+      try {
+        const native = await NativeFile.extractPdfText(cachePath);
+        if (native?.chapters?.length) {
+          return {
+            title: native.title ?? '',
+            author: native.author ?? '',
+            pages: native.pages ?? 0,
+            chapters: native.chapters.map(chapter => ({
+              name: chapter.name,
+              text: chapter.text,
+            })),
+          };
+        }
+      } finally {
+        await NativeFile.unlink(cachePath).catch(() => {});
+      }
     }
   } catch {
     // Fall through to the JavaScript extractor below.
   }
-  const bytes = new Uint8Array(await new File(path).arrayBuffer());
+
+  const bytes = new Uint8Array(await new File(uri).arrayBuffer());
   return extractPdfBook(bytes);
 };
 
@@ -47,12 +58,8 @@ export const importPdf = async (
 ) => {
   setMeta(meta => ({ ...meta, isRunning: true, progress: 0 }));
 
-  const cachePath = `${
-    NativeFile.ExternalCachesDirectoryPath
-  }/import-${Date.now()}.pdf`;
   try {
-    await NativeFile.copyFile(uri, cachePath);
-    const book = await readPdfBook(cachePath);
+    const book = await readPdfBook(uri);
     const title =
       book.title.trim() ||
       filename.replace(/\.pdf$/i, '').trim() ||
@@ -86,9 +93,5 @@ export const importPdf = async (
     );
     setMeta(meta => ({ ...meta, progress: 1, isRunning: false }));
     throw error;
-  } finally {
-    if (await NativeFile.exists(cachePath)) {
-      await NativeFile.unlink(cachePath).catch(() => {});
-    }
   }
 };

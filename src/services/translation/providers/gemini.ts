@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../utils';
+import { fetchWithRetry } from '../utils';
 
 interface GeminiResponse {
   candidates?: {
@@ -40,7 +40,7 @@ export const translateWithGemini = async (
     modelId,
   )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
-  const response = await fetchWithTimeout(
+  const response = await fetchWithRetry(
     endpoint,
     {
       method: 'POST',

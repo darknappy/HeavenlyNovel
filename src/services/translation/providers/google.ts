@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../utils';
+import { fetchWithRetry } from '../utils';
 
 /**
  * Google's classic `translate_a/single` endpoint takes a POST form with one
@@ -102,7 +102,7 @@ const requestPost = async (
   });
   texts.forEach(text => form.append('q', text));
 
-  const response = await fetchWithTimeout(POST_ENDPOINT, {
+  const response = await fetchWithRetry(POST_ENDPOINT, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
@@ -154,7 +154,7 @@ const requestClients5 = async (
   });
   texts.forEach(text => params.append('q', text));
 
-  const response = await fetchWithTimeout(
+  const response = await fetchWithRetry(
     `${CLIENTS5_ENDPOINT}?${params.toString()}`,
     { headers: { 'User-Agent': USER_AGENT } },
   );
@@ -189,7 +189,7 @@ const requestGoogleApi = async (
   });
   params.append('q', text);
 
-  const response = await fetchWithTimeout(POST_ENDPOINT, {
+  const response = await fetchWithRetry(POST_ENDPOINT, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',

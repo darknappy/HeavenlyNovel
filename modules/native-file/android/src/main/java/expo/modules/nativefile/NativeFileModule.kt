@@ -202,8 +202,10 @@ class NativeFileModule : Module() {
                 }
             } else {
                 getInputStream(filepath).use { inputStream ->
-                    getOutputStream(destPath).use { outputStream ->
-                        copyStreams(inputStream, outputStream)
+                    val outputStream = destinationFile?.let { FileOutputStream(it) }
+                        ?: getOutputStream(destPath)
+                    outputStream.use { output ->
+                        copyStreams(inputStream, output)
                     }
                 }
             }
