@@ -16,6 +16,7 @@ import { useTtsSession } from '@screens/reader/hooks/useTtsSession';
 import type { TtsSettings } from '@modules/nitro-tts';
 import { DEFAULT_KOKORO_VOICE } from '@services/tts/kokoro';
 import { DEFAULT_SUPERTONIC_VOICE } from '@services/tts/supertonic';
+import { DEFAULT_KITTEN_VOICE } from '@services/tts/kitten';
 import { dummyHTML } from '@screens/settings/SettingsCustomCodeScreen/Components/dummies';
 
 type WebViewPostEvent = {
@@ -38,6 +39,8 @@ const toNativeTtsSettings = (
       ? settings?.kokoroVoice ?? DEFAULT_KOKORO_VOICE
       : settings?.provider === 'supertonic'
       ? settings?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE
+      : settings?.provider === 'kitten'
+      ? settings?.kittenVoice ?? DEFAULT_KITTEN_VOICE
       : settings?.voice?.identifier,
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,
