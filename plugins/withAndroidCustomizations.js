@@ -160,6 +160,37 @@ const withSystemBarStyles = config =>
     return config;
   });
 
+const withGradleJvmArgs = config =>
+  withDangerousMod(config, [
+    'android',
+    config => {
+      const gradlePropertiesPath = path.join(
+        config.modRequest.platformProjectRoot,
+        'gradle.properties',
+      );
+
+      const jvmArgsLine =
+        'org.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError';
+
+      let contents = '';
+      if (fs.existsSync(gradlePropertiesPath)) {
+        contents = fs.readFileSync(gradlePropertiesPath, 'utf8');
+      }
+
+      if (/^org\.gradle\.jvmargs=/m.test(contents)) {
+        contents = contents.replace(
+          /^org\.gradle\.jvmargs=.*/m,
+          jvmArgsLine,
+        );
+      } else {
+        contents = `${contents.trimEnd()}\n${jvmArgsLine}\n`;
+      }
+
+      fs.writeFileSync(gradlePropertiesPath, contents);
+      return config;
+    },
+  ]);
+
 const withBuildGradleCustomizations = config =>
   withAppBuildGradle(config, config => {
     const { contents } = config.modResults;
@@ -301,6 +332,7 @@ const withFontWeightAdjustmentDisabled = config =>
   });
 
 module.exports = config => {
+  config = withGradleJvmArgs(config);
   config = withBuildGradleCustomizations(config);
   config = withFontWeightAdjustmentDisabled(config);
   config = withWindowBackgroundColors(config);
