@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../utils';
+import { fetchWithRetry } from '../utils';
 
 interface LibreResponse {
   translatedText?: string;
@@ -17,7 +17,7 @@ export const translateWithLibre = async (
   }
 
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/translate`;
-  const response = await fetchWithTimeout(
+  const response = await fetchWithRetry(
     endpoint,
     {
       method: 'POST',
