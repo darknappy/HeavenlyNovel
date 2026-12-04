@@ -14,6 +14,7 @@ import color from 'color';
 import { useBatteryLevel } from 'react-native-device-info';
 import { useTtsSession } from '@screens/reader/hooks/useTtsSession';
 import type { TtsSettings } from '@modules/nitro-tts';
+import { DEFAULT_KOKORO_VOICE } from '@services/tts/kokoro';
 import { dummyHTML } from '@screens/settings/SettingsCustomCodeScreen/Components/dummies';
 
 type WebViewPostEvent = {
@@ -31,7 +32,10 @@ const toNativeTtsSettings = (
   settings: ChapterReaderSettings['tts'],
 ): TtsSettings => ({
   engineName: settings?.engine?.name,
-  voiceIdentifier: settings?.voice?.identifier,
+  voiceIdentifier:
+    settings?.provider === 'kokoro'
+      ? settings?.kokoroVoice ?? DEFAULT_KOKORO_VOICE
+      : settings?.voice?.identifier,
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,
 });
@@ -86,7 +90,7 @@ const SettingsReaderWebView = ({
     seekTo: seekTts,
     state: ttsState,
     updateSettings: updateTtsSettings,
-  } = useTtsSession();
+  } = useTtsSession({ provider: readerSettings.tts?.provider ?? 'system' });
 
   const assetsUriPrefix = useMemo(
     () => (__DEV__ ? 'http://localhost:8081/assets' : 'file:///android_asset'),

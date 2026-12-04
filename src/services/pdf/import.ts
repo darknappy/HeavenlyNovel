@@ -12,7 +12,34 @@ import {
 import { showToast } from '@utils/showToast';
 import NativeFile from '@modules/native-file';
 
-import { extractPdfBook } from './extract';
+import { extractPdfBook, type PdfBook } from './extract';
+
+/**
+ * Reads the text of a PDF the same way the previous native app did: the
+ * platform extractor inflates the content streams and decodes the drawn
+ * strings. The JavaScript extractor stays as a fallback for the documents the
+ * native parser refuses.
+ */
+const readPdfBook = async (path: string): Promise<PdfBook> => {
+  try {
+    const native = await NativeFile.extractPdfText(path);
+    if (native?.chapters?.length) {
+      return {
+        title: native.title ?? '',
+        author: native.author ?? '',
+        pages: native.pages ?? 0,
+        chapters: native.chapters.map(chapter => ({
+          name: chapter.name,
+          text: chapter.text,
+        })),
+      };
+    }
+  } catch {
+    // Fall through to the JavaScript extractor below.
+  }
+  const bytes = new Uint8Array(await new File(path).arrayBuffer());
+  return extractPdfBook(bytes);
+};
 
 export const importPdf = async (
   { uri, filename }: EpubImportFile,
@@ -25,8 +52,7 @@ export const importPdf = async (
   }/import-${Date.now()}.pdf`;
   try {
     await NativeFile.copyFile(uri, cachePath);
-    const bytes = new Uint8Array(await new File(cachePath).arrayBuffer());
-    const book = extractPdfBook(bytes);
+    const book = await readPdfBook(cachePath);
     const title =
       book.title.trim() ||
       filename.replace(/\.pdf$/i, '').trim() ||

@@ -4,6 +4,7 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   protobufjs: true
+  react-native-executorch: true
   unrs-resolver: true
 
 nodeLinker: hoisted
@@ -15,3 +16,4 @@ onlyBuiltDependencies:
   - better-sqlite3
   - esbuild
   - protobufjs
+  - react-native-executorch

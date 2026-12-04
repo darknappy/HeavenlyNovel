@@ -31,10 +31,12 @@ import {
   initialChapterReaderSettings,
 } from '@hooks/persisted/useSettings';
 import { getBatteryLevel } from 'react-native-device-info';
+import { showToast } from '@utils/showToast';
 import { PLUGIN_STORAGE } from '@utils/Storages';
 import { useChapterContext } from '../ChapterContext';
 import { ReaderSearchResult } from '../types';
 import { useTtsSession } from '../hooks/useTtsSession';
+import { DEFAULT_KOKORO_VOICE } from '@services/tts/kokoro';
 import useNovelLinkNavigation from '../hooks/useNovelLinkNavigation';
 import type { TtsSettings } from '@modules/nitro-tts';
 import { ChapterInfo } from '@database/types';
@@ -113,7 +115,10 @@ const toNativeTtsSettings = (
   settings: ChapterReaderSettings['tts'],
 ): TtsSettings => ({
   engineName: settings?.engine?.name,
-  voiceIdentifier: settings?.voice?.identifier,
+  voiceIdentifier:
+    settings?.provider === 'kokoro'
+      ? settings?.kokoroVoice ?? DEFAULT_KOKORO_VOICE
+      : settings?.voice?.identifier,
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,
 });
@@ -252,13 +257,16 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     cancelSleepTimer,
     loadQueue,
     loadAndPlay,
+    error: ttsError,
     progress: ttsProgress,
     seekTo: seekTts,
     state: ttsState,
     setSleepTimer,
     sleepTimer,
     updateSettings: updateTtsSettings,
-  } = useTtsSession();
+  } = useTtsSession({
+    provider: readReaderSettings().tts?.provider ?? 'system',
+  });
 
   const cancelTtsTransition = useCallback(() => {
     ttsTransitionGenerationRef.current += 1;
@@ -344,6 +352,14 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       true;
     `);
   }, [sleepTimer, webViewRef]);
+
+  // A native failure used to end playback silently, which looks exactly like
+  // speech stopping on its own; tell the reader why it stopped.
+  useEffect(() => {
+    if (ttsError) {
+      showToast(ttsError);
+    }
+  }, [ttsError]);
 
   useEffect(() => {
     if (ttsState !== 'loading') {

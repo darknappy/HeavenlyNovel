@@ -1,7 +1,6 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, View, StyleSheet } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemeColors } from '@theme/types';
 import Animated from 'react-native-reanimated';
 import Color from 'color';
@@ -9,7 +8,6 @@ import { useAppSettings } from '@hooks/persisted/useSettings';
 
 interface CustomBottomTabBarProps extends BottomTabBarProps {
   theme: ThemeColors;
-  showLabelsInNav: boolean;
   renderIcon: ({
     color,
     route,
@@ -25,7 +23,6 @@ function CustomBottomTabBar({
   descriptors,
   insets,
   theme,
-  showLabelsInNav,
   renderIcon,
 }: CustomBottomTabBarProps) {
   const { reduceAppAnimations = false } = useAppSettings();
@@ -33,24 +30,6 @@ function CustomBottomTabBar({
     .fade(1)
     .rgb()
     .toString();
-  const getLabelText = useCallback(
-    (route: any) => {
-      if (!showLabelsInNav && route.name !== state.routeNames[state.index]) {
-        return '';
-      }
-
-      const { options } = descriptors[route.key];
-      const label =
-        typeof options.tabBarLabel === 'string'
-          ? options.tabBarLabel
-          : typeof options.title === 'string'
-          ? options.title
-          : route.name;
-
-      return label;
-    },
-    [descriptors, showLabelsInNav, state.index, state.routeNames],
-  );
 
   return (
     <View
@@ -58,14 +37,13 @@ function CustomBottomTabBar({
         styles.container,
         {
           backgroundColor: theme.surface2 || theme.surface,
-          paddingBottom: 16 + (insets?.bottom || 0),
+          paddingBottom: 12 + (insets?.bottom || 0),
         },
       ]}
     >
       {state.routes.map((route, index) => {
-        const label = getLabelText(route);
         const isFocused = state.index === index;
-        const showLabel = (showLabelsInNav || isFocused) && label;
+        const { options } = descriptors[route.key];
 
         const onPress = () => {
           const event = navigation.emit({
@@ -96,18 +74,21 @@ function CustomBottomTabBar({
             onPress={onPress}
             onLongPress={onLongPress}
             style={styles.pressable}
+            accessibilityRole="button"
+            accessibilityLabel={
+              typeof options.tabBarAccessibilityLabel === 'string'
+                ? options.tabBarAccessibilityLabel
+                : typeof options.title === 'string'
+                ? options.title
+                : route.name
+            }
+            accessibilityState={{ selected: isFocused }}
           >
-            {/* Icon */}
-            <View
-              style={[
-                styles.iconContainer,
-                { marginBottom: showLabel ? 4 : 20 },
-              ]}
-            >
+            <View style={styles.iconContainer}>
               {/* The indicator is absolutely positioned and animated with a
                   transform so that growing it never re-runs layout, which
-                  would otherwise make the icon and label tremble sideways as
-                  their rounded pixel positions shift on every frame. */}
+                  would otherwise make the icon tremble sideways as its
+                  rounded pixel position shifts on every frame. */}
               <Animated.View
                 style={[
                   styles.indicator,
@@ -124,22 +105,6 @@ function CustomBottomTabBar({
               />
               {renderIcon({ color: iconColor, route })}
             </View>
-
-            {/* Label */}
-            {showLabel ? (
-              <Text
-                style={[
-                  styles.label,
-                  {
-                    color: isFocused ? theme.onSurface : theme.onSurfaceVariant,
-                    fontWeight: '500',
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {label}
-              </Text>
-            ) : null}
           </Pressable>
         );
       })}
@@ -154,9 +119,9 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     paddingTop: 12,
-    paddingBottom: 16,
+    paddingBottom: 12,
     paddingHorizontal: 0,
-    minHeight: 80,
+    minHeight: 64,
   },
   pressable: {
     flex: 1,
@@ -179,10 +144,5 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: 16,
-  },
-  label: {
-    height: 16,
-    fontSize: 12,
-    textAlign: 'center',
   },
 });

@@ -1,5 +1,6 @@
 import React, { Ref, useEffect, useState, useCallback, useMemo } from 'react';
 import {
+  Linking,
   Pressable,
   View,
   StyleSheet,
@@ -18,6 +19,17 @@ import {
 import { getString } from '@i18n/translations';
 import { Chip } from 'react-native-paper';
 import ReaderSheetPreferenceItem from './ReaderSheetPreferenceItem';
+import {
+  DEFAULT_KOKORO_VOICE,
+  KOKORO_MODEL_PAGE,
+  KOKORO_MODEL_SIZE_LABEL,
+  KOKORO_VOICES,
+  downloadKokoroModel,
+  getKokoroModelState,
+  isKokoroSupported,
+  subscribeKokoroModelState,
+  type KokoroModelState,
+} from '@services/tts/kokoro';
 
 interface VoicePickerModalProps {
   visible: boolean;
@@ -311,6 +323,37 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
   const [voiceModalVisible, setVoiceModalVisible] = useState(false);
   const [dragRate, setDragRate] = useState<number>();
   const [dragPitch, setDragPitch] = useState<number>();
+  const [modelState, setModelState] =
+    useState<KokoroModelState>(getKokoroModelState);
+  const provider = tts?.provider ?? 'system';
+
+  useEffect(() => {
+    const subscription = subscribeKokoroModelState(setModelState);
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  const setProvider = useCallback(
+    (next: 'system' | 'kokoro') => {
+      setChapterReaderSettings({
+        tts: {
+          ...tts,
+          provider: next,
+          kokoroVoice: tts?.kokoroVoice ?? DEFAULT_KOKORO_VOICE,
+        },
+      });
+    },
+    [tts, setChapterReaderSettings],
+  );
+
+  const handleKokoroDownload = useCallback(() => {
+    void downloadKokoroModel().catch(() => undefined);
+  }, []);
+
+  const openKokoroPage = useCallback(() => {
+    void Linking.openURL(KOKORO_MODEL_PAGE).catch(() => undefined);
+  }, []);
 
   // Android only; resolves empty on iOS, which hides the Engine row below.
   useEffect(() => {
@@ -365,7 +408,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
 
           {TTSEnable ? (
             <>
-              {engines.length > 0 ? (
+              {engines.length > 0 && provider === 'system' ? (
                 <List.Item
                   title="Engine"
                   description={tts?.engine?.label || 'System default'}
@@ -375,13 +418,144 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 />
               ) : null}
 
-              <List.Item
-                title="Voice"
-                description={tts?.voice?.name || 'System default'}
-                onPress={() => setVoiceModalVisible(true)}
-                right="chevron-right"
+              <ReaderSheetPreferenceItem
+                label="Kokoro local"
+                description="Voz neuronal en el dispositivo, sin conexión ni voces del sistema."
+                value={provider === 'kokoro'}
+                onPress={() =>
+                  setProvider(provider === 'kokoro' ? 'system' : 'kokoro')
+                }
                 theme={theme}
               />
+
+              {provider === 'system' ? (
+                <List.Item
+                  title="Voice"
+                  description={tts?.voice?.name || 'System default'}
+                  onPress={() => setVoiceModalVisible(true)}
+                  right="chevron-right"
+                  theme={theme}
+                />
+              ) : null}
+
+              {provider === 'kokoro' ? (
+                <View
+                  style={[
+                    styles.kokoroCard,
+                    {
+                      backgroundColor: theme.surfaceVariant,
+                      borderColor: theme.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.kokoroTitle, { color: theme.onSurface }]}
+                  >
+                    Modelo Kokoro {'\u00b7'} {KOKORO_MODEL_SIZE_LABEL}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.kokoroText,
+                      { color: theme.onSurfaceVariant },
+                    ]}
+                  >
+                    Se descarga una sola vez y queda guardado en el dispositivo.
+                    Sin él, Kokoro no puede leer en voz alta.
+                  </Text>
+                  <Text
+                    style={[
+                      styles.kokoroStatus,
+                      {
+                        color:
+                          modelState.status === 'ready'
+                            ? theme.primary
+                            : theme.onSurfaceVariant,
+                      },
+                    ]}
+                  >
+                    {!isKokoroSupported()
+                      ? 'Esta compilación no incluye el motor local.'
+                      : modelState.status === 'ready'
+                      ? 'Modelo listo.'
+                      : modelState.status === 'downloading'
+                      ? `Descargando ${Math.round(modelState.progress * 100)}%`
+                      : modelState.error
+                      ? `Error: ${modelState.error}`
+                      : 'Modelo pendiente de descarga.'}
+                  </Text>
+                  <View style={styles.kokoroActions}>
+                    <Pressable
+                      onPress={handleKokoroDownload}
+                      disabled={!isKokoroSupported()}
+                      style={[
+                        styles.kokoroButton,
+                        {
+                          backgroundColor: theme.primary,
+                          opacity: isKokoroSupported() ? 1 : 0.5,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.kokoroButtonText,
+                          { color: theme.onPrimary },
+                        ]}
+                      >
+                        Descargar modelo
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={openKokoroPage}
+                      style={[
+                        styles.kokoroButton,
+                        styles.kokoroLinkButton,
+                        { borderColor: theme.outline },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.kokoroButtonText,
+                          { color: theme.onSurface },
+                        ]}
+                      >
+                        Abrir enlace
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text style={[styles.kokoroHint, { color: theme.outline }]}>
+                    Voz
+                  </Text>
+                  <View style={styles.kokoroVoices}>
+                    {KOKORO_VOICES.map(voice => {
+                      const active =
+                        (tts?.kokoroVoice ?? DEFAULT_KOKORO_VOICE) === voice.id;
+                      return (
+                        <Chip
+                          key={voice.id}
+                          selected={active}
+                          onPress={() =>
+                            setChapterReaderSettings({
+                              tts: { ...tts, kokoroVoice: voice.id },
+                            })
+                          }
+                          style={[
+                            styles.languageChip,
+                            active && { backgroundColor: theme.primary },
+                          ]}
+                          textStyle={[
+                            styles.languageChipText,
+                            {
+                              color: active ? theme.onPrimary : theme.onSurface,
+                            },
+                          ]}
+                        >
+                          {voice.name}
+                        </Chip>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
 
               <View style={styles.sliderSection}>
                 <Text style={[styles.sliderLabel, { color: theme.onSurface }]}>
@@ -401,23 +575,29 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 />
               </View>
 
-              <View style={styles.sliderSection}>
-                <Text style={[styles.sliderLabel, { color: theme.onSurface }]}>
-                  Pitch: {(dragPitch ?? tts?.pitch ?? 1).toFixed(1)}
-                </Text>
-                <Slider
-                  value={tts?.pitch || 1}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  accessibilityLabel="Text to speech pitch"
-                  onValueChange={setDragPitch}
-                  onSlidingComplete={value => {
-                    setDragPitch(undefined);
-                    setChapterReaderSettings({ tts: { ...tts, pitch: value } });
-                  }}
-                />
-              </View>
+              {provider === 'system' ? (
+                <View style={styles.sliderSection}>
+                  <Text
+                    style={[styles.sliderLabel, { color: theme.onSurface }]}
+                  >
+                    Pitch: {(dragPitch ?? tts?.pitch ?? 1).toFixed(1)}
+                  </Text>
+                  <Slider
+                    value={tts?.pitch || 1}
+                    min={0.1}
+                    max={5}
+                    step={0.1}
+                    accessibilityLabel="Text to speech pitch"
+                    onValueChange={setDragPitch}
+                    onSlidingComplete={value => {
+                      setDragPitch(undefined);
+                      setChapterReaderSettings({
+                        tts: { ...tts, pitch: value },
+                      });
+                    }}
+                  />
+                </View>
+              ) : null}
 
               <ReaderSheetPreferenceItem
                 description={getString(
@@ -547,5 +727,55 @@ const styles = StyleSheet.create({
   },
   checkIcon: {
     fontSize: 16,
+  },
+  kokoroCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 4,
+    padding: 14,
+  },
+  kokoroTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  kokoroText: {
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  kokoroStatus: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 8,
+  },
+  kokoroActions: {
+    flexDirection: 'row',
+    marginTop: 12,
+  },
+  kokoroButton: {
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginEnd: 10,
+  },
+  kokoroLinkButton: {
+    borderWidth: 1,
+  },
+  kokoroButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  kokoroHint: {
+    fontSize: 11,
+    marginTop: 14,
+    marginBottom: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  kokoroVoices: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
 });

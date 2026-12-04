@@ -181,9 +181,14 @@ internal object TtsPlaybackStore {
 
         generation += 1
         engine?.stop()
+        // Dropping blank paragraphs shifts every index, so the requested
+        // paragraph is located by id rather than by its position.
+        val requestedId = nextParagraphs.getOrNull(initialIndex)?.id
         paragraphs = nextParagraphs.filter { it.text.isNotBlank() }
         require(paragraphs.isNotEmpty()) { "The TTS queue contains no readable paragraphs." }
-        currentIndex = initialIndex.coerceIn(paragraphs.indices)
+        currentIndex = paragraphs.indexOfFirst { it.id == requestedId }
+            .takeIf { it >= 0 }
+            ?: initialIndex.coerceIn(paragraphs.indices)
         metadata = nextMetadata
         settings = nextSettings
         expectContinuation = options.expectContinuation
@@ -192,7 +197,13 @@ internal object TtsPlaybackStore {
         emitState()
 
         val context = checkNotNull(applicationContext)
-        TtsPlaybackService.start(context)
+        try {
+            TtsPlaybackService.start(context)
+        } catch (error: Throwable) {
+            // Android 12+ refuses to start a foreground service from the
+            // background. Speech still works while the app is in front, so
+            // this must not abort playback.
+        }
     }
 
     fun play() {
@@ -436,12 +447,25 @@ internal object TtsPlaybackStore {
         activeEngine.setPitch(settings.pitch.toFloat().coerceIn(0.1f, 2.0f))
         applyVoice(activeEngine)
 
-        val result = activeEngine.speak(
+        var result = activeEngine.speak(
             paragraph.text,
             TextToSpeech.QUEUE_FLUSH,
             Bundle(),
             utteranceId,
         )
+        if (result == TextToSpeech.ERROR) {
+            // A stale voice, or a language the engine has no data for, makes
+            // speak() fail without a reason. Retry once on the engine defaults
+            // instead of giving up on the whole chapter.
+            activeEngine.voice = activeEngine.defaultVoice
+            activeEngine.setLanguage(Locale.getDefault())
+            result = activeEngine.speak(
+                paragraph.text,
+                TextToSpeech.QUEUE_FLUSH,
+                Bundle(),
+                utteranceId,
+            )
+        }
         if (result == TextToSpeech.ERROR) {
             fail("The text-to-speech engine rejected the current paragraph.")
             return
@@ -457,6 +481,7 @@ internal object TtsPlaybackStore {
     private fun applyVoice(activeEngine: TextToSpeech) {
         val voiceIdentifier = settings.voiceIdentifier
         if (voiceIdentifier.isNullOrBlank()) {
+            activeEngine.voice = activeEngine.defaultVoice
             activeEngine.setLanguage(Locale.getDefault())
             return
         }
@@ -464,9 +489,15 @@ internal object TtsPlaybackStore {
         val selectedVoice = activeEngine.voices?.firstOrNull {
             it.name == voiceIdentifier
         }
-        if (selectedVoice != null) {
-            activeEngine.voice = selectedVoice
+        // Voice identifiers belong to one engine: after switching engines the
+        // saved id no longer exists, and keeping it would leave the engine on a
+        // language it cannot speak.
+        if (selectedVoice == null) {
+            activeEngine.voice = activeEngine.defaultVoice
+            activeEngine.setLanguage(Locale.getDefault())
+            return
         }
+        activeEngine.voice = selectedVoice
     }
 
     private fun advance(utteranceId: String) {
@@ -647,7 +678,20 @@ internal object TtsPlaybackStore {
         override fun onError(utteranceId: String, errorCode: Int) {
             runOnOwner {
                 if (utteranceId == utteranceId(generation, currentIndex)) {
-                    fail("The text-to-speech engine failed with error code $errorCode.")
+                    // -3 means the voice has no data installed, which is the
+                    // usual reason a device stays silent right after starting.
+                    val reason = when (errorCode) {
+                        TextToSpeech.ERROR_NOT_INSTALLED_YET ->
+                            "The selected voice has no data installed on this device."
+                        TextToSpeech.ERROR_SYNTHESIS ->
+                            "The engine could not synthesize the text; the selected voice may be missing its data."
+                        TextToSpeech.ERROR_SERVICE ->
+                            "The text-to-speech engine could not be reached."
+                        TextToSpeech.ERROR_NETWORK, TextToSpeech.ERROR_NETWORK_TIMEOUT ->
+                            "The voice needs a network connection to synthesize speech."
+                        else -> "The text-to-speech engine failed with error code $errorCode."
+                    }
+                    fail(reason)
                 }
             }
         }

@@ -16,14 +16,22 @@ internal class TtsPlaybackService : Service() {
         super.onCreate()
         mediaNotification = TtsMediaNotification(this)
         val snapshot = TtsPlaybackStore.snapshot()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                mediaNotification.build(snapshot),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, mediaNotification.build(snapshot))
+        // Some devices refuse the promotion (missing media-playback type or a
+        // restricted notification channel). The service is not required for
+        // speech, so it must never take the process down with it.
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    mediaNotification.build(snapshot),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, mediaNotification.build(snapshot))
+            }
+        } catch (error: RuntimeException) {
+            stopSelf()
+            return
         }
         removeSnapshotListener = TtsPlaybackStore.addSnapshotListener(
             mediaNotification::notify,

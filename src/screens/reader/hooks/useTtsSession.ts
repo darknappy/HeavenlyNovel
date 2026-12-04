@@ -5,11 +5,15 @@ import {
   TtsMetadata,
   TtsPlaybackState,
   TtsProgress,
-  TtsSession,
   TtsSettings,
   TtsSleepTimerConfig,
   TtsSleepTimerState,
 } from '@modules/nitro-tts';
+import {
+  createKokoroSession,
+  type TtsSessionLike,
+} from '@services/tts/kokoro/session';
+import type { TtsProvider } from '@services/tts/kokoro';
 
 type TtsCommand = 'next' | 'pause' | 'play' | 'previous' | 'replay' | 'stop';
 
@@ -43,9 +47,18 @@ const takeSpeech = (owner: object) => {
   }
 };
 
-export const useTtsSession = () => {
-  const sessionRef = useRef<TtsSession | null>(null);
-  const sessionPromiseRef = useRef<Promise<TtsSession> | null>(null);
+export const useTtsSession = ({
+  provider = 'system',
+}: { provider?: TtsProvider } = {}) => {
+  const sessionRef = useRef<TtsSessionLike | null>(null);
+  const sessionPromiseRef = useRef<Promise<TtsSessionLike> | null>(null);
+  const requestedProviderRef = useRef<TtsProvider>(provider);
+  const sessionProviderRef = useRef<TtsProvider | null>(null);
+  const pendingProviderRef = useRef<TtsProvider | null>(null);
+
+  useEffect(() => {
+    requestedProviderRef.current = provider;
+  }, [provider]);
   const subscriptionsRef = useRef<{ remove(): void }[]>([]);
   const mountedRef = useRef(true);
   const ownerRef = useRef({});
@@ -56,12 +69,37 @@ export const useTtsSession = () => {
   const [sleepTimer, setSleepTimerState] =
     useState<TtsSleepTimerState>(initialSleepTimer);
 
+  const releaseSession = useCallback(() => {
+    const session = sessionRef.current;
+    subscriptionsRef.current.forEach(subscription => subscription.remove());
+    subscriptionsRef.current = [];
+    sessionRef.current = null;
+    sessionProviderRef.current = null;
+    if (session) {
+      void session.stop().catch(() => undefined);
+    }
+  }, []);
+
   const ensureSession = useCallback(async () => {
-    if (sessionRef.current) {
+    const desired = requestedProviderRef.current;
+    if (sessionRef.current && sessionProviderRef.current === desired) {
       return sessionRef.current;
     }
-    if (!sessionPromiseRef.current) {
-      sessionPromiseRef.current = Tts.createSession()
+    if (sessionRef.current) {
+      // The reader switched engines, and the two sessions cannot share one.
+      releaseSession();
+      sessionPromiseRef.current = null;
+    }
+    if (!sessionPromiseRef.current || pendingProviderRef.current !== desired) {
+      pendingProviderRef.current = desired;
+      sessionProviderRef.current = desired;
+      sessionPromiseRef.current = (
+        desired === 'kokoro'
+          ? Promise.resolve(createKokoroSession())
+          : Tts.createSession().then(
+              session => session as unknown as TtsSessionLike,
+            )
+      )
         .then(session => {
           if (!mountedRef.current) {
             void session.stop();
@@ -90,10 +128,10 @@ export const useTtsSession = () => {
         });
     }
     return sessionPromiseRef.current;
-  }, []);
+  }, [releaseSession]);
 
   const run = useCallback(
-    async (operation: (session: TtsSession) => Promise<void>) => {
+    async (operation: (session: TtsSessionLike) => Promise<void>) => {
       if (!ownsSpeech(ownerRef.current)) {
         return false;
       }
@@ -222,6 +260,10 @@ export const useTtsSession = () => {
   }, [run]);
 
   useEffect(() => {
+    // Effects run twice in development (mount, cleanup, mount), and the
+    // cleanup below flips this flag: restore it before creating the session
+    // again, or the second mount treats every result as unmounted.
+    mountedRef.current = true;
     const owner = ownerRef.current;
     const onSpeechOwnerChange = () => {
       if (speechOwner !== owner) {

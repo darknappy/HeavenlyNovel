@@ -36,10 +36,29 @@ export interface CultivationProgress {
 }
 
 export const MAX_LEVEL = 93;
-export const XP_PER_LEVEL = 1000;
-export const XP_PER_CHAPTER = 250;
-export const XP_PER_MINUTE = 8;
-export const XP_PER_COMPLETED_NOVEL = 120;
+export const XP_PER_CHAPTER = 120;
+export const XP_PER_MINUTE = 4;
+export const XP_PER_COMPLETED_NOVEL = 600;
+
+/**
+ * Qi needed to leave `level` and reach the next one.
+ *
+ * The cost grows with the square of the level. It is tuned for a reader who
+ * mixes long serials (3000+ chapters) with short ones (50-200): a long novel
+ * lands around level 48, a hundred short novels around level 83, and the last
+ * realm needs roughly 21,000 chapters, about one to two years of daily reading
+ * at 30-45 chapters a day.
+ */
+export const xpForLevel = (level: number): number => 400 + 12 * level * level;
+
+/** Qi accumulated from level 1 up to the start of `level`. */
+export const totalXpForLevel = (level: number): number => {
+  let total = 0;
+  for (let current = 1; current < level; current++) {
+    total += xpForLevel(current);
+  }
+  return total;
+};
 
 export const CULTIVATION_REALMS: CultivationRealm[] = [
   {
@@ -109,8 +128,18 @@ export const calculateXp = (stats: CultivationStats): number =>
   stats.minutesRead * XP_PER_MINUTE +
   stats.completedNovels * XP_PER_COMPLETED_NOVEL;
 
-export const levelFromXp = (xp: number): number =>
-  Math.min(MAX_LEVEL, Math.max(1, Math.floor(xp / XP_PER_LEVEL) + 1));
+export const levelFromXp = (xp: number): number => {
+  if (!Number.isFinite(xp) || xp <= 0) {
+    return 1;
+  }
+  let level = 1;
+  let remaining = xp;
+  while (level < MAX_LEVEL && remaining >= xpForLevel(level)) {
+    remaining -= xpForLevel(level);
+    level += 1;
+  }
+  return level;
+};
 
 export const getRealmForLevel = (level: number): CultivationRealm =>
   CULTIVATION_REALMS.find(
@@ -205,7 +234,10 @@ export const getCultivationProgress = (
     candidate => candidate.minLevel > realm.maxLevel,
   );
   const isMaxLevel = level >= MAX_LEVEL;
-  const xpIntoLevel = isMaxLevel ? XP_PER_LEVEL : xp % XP_PER_LEVEL;
+  const xpForNextLevel = xpForLevel(level);
+  const xpIntoLevel = isMaxLevel
+    ? xpForNextLevel
+    : Math.max(0, xp - totalXpForLevel(level));
 
   return {
     xp,
@@ -213,8 +245,8 @@ export const getCultivationProgress = (
     realm,
     nextRealm,
     xpIntoLevel,
-    xpForNextLevel: XP_PER_LEVEL,
-    progress: isMaxLevel ? 1 : xpIntoLevel / XP_PER_LEVEL,
+    xpForNextLevel,
+    progress: isMaxLevel ? 1 : Math.min(1, xpIntoLevel / xpForNextLevel),
     isMaxLevel,
     achievements: getAchievements(stats),
   };

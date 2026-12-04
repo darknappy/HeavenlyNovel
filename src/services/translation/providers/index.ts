@@ -8,9 +8,42 @@ const SENTINEL = '\n\n<<<LNREADER_TRANSLATION_SEPARATOR>>>\n\n';
 const SENTINEL_PATTERN = /\s*<<<LNREADER_TRANSLATION_SEPARATOR>>>\s*/g;
 
 const CHUNK_SIZES: Record<TranslationSettings['provider'], number> = {
-  google: 1200,
+  google: 3600,
   libre: 4000,
   gemini: 12000,
+};
+
+/**
+ * Requests kept in flight at once. A chapter is a few chunks, and translating
+ * them one after another is what made it feel slow; more than this starts
+ * tripping the providers' rate limits, which is slower than waiting.
+ */
+const CONCURRENCY: Record<TranslationSettings['provider'], number> = {
+  google: 3,
+  libre: 2,
+  gemini: 2,
+};
+
+const mapWithConcurrency = async <T, R>(
+  items: T[],
+  limit: number,
+  operation: (item: T) => Promise<R>,
+): Promise<R[]> => {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = nextIndex++;
+      if (index >= items.length) {
+        return;
+      }
+      results[index] = await operation(items[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  return results;
 };
 
 const splitLongText = (text: string, maxChars: number): string[] => {
@@ -162,15 +195,21 @@ export const translateTexts = async (
   );
 
   const translatedParts = new Map<string, string>();
-  for (const chunk of chunks) {
-    const chunkTranslations = await translateBatch(
-      chunk.map(item => item.part),
-      settings,
-    );
+  const chunkTranslations = await mapWithConcurrency(
+    chunks,
+    CONCURRENCY[settings.provider],
+    chunk =>
+      translateBatch(
+        chunk.map(item => item.part),
+        settings,
+      ),
+  );
+  chunks.forEach((chunk, chunkIndex) => {
+    const translations = chunkTranslations[chunkIndex] ?? [];
     chunk.forEach((item, i) => {
-      translatedParts.set(item.key, chunkTranslations[i] ?? '');
+      translatedParts.set(item.key, translations[i] ?? '');
     });
-  }
+  });
 
   return texts.map((_, index) =>
     expanded

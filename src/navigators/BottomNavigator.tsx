@@ -5,6 +5,7 @@ import Library from '../screens/library/LibraryScreen';
 import Updates from '../screens/updates/UpdatesScreen';
 import History from '../screens/history/HistoryScreen';
 import Browse from '../screens/browse/BrowseScreen';
+import Cultivation from '../screens/CultivationScreen/CultivationScreen';
 import More from '../screens/more/MoreScreen';
 
 import { getString } from '@i18n/translations';
@@ -20,13 +21,15 @@ import { BottomTabBar } from '@components';
 
 const Tab = createBottomTabNavigator<BottomNavigatorParamList>();
 
+// Mi cultivo is its own tab, so it never shows a back button there.
+const CultivationTab = () => <Cultivation showBackButton={false} />;
+
 const BottomNavigator = () => {
   const theme = useTheme();
 
   const {
     showHistoryTab = true,
     showUpdatesTab = true,
-    showLabelsInNav = false,
     reduceAppAnimations = false,
   } = useAppSettings();
 
@@ -41,10 +44,10 @@ const BottomNavigator = () => {
       let iconName: MaterialDesignIconName;
       switch (route.name) {
         case 'Library':
-          iconName = 'bookmark-box-multiple';
+          iconName = 'book-open-page-variant-outline';
           break;
         case 'Updates':
-          iconName = 'alert-decagram-outline';
+          iconName = 'bell-outline';
           break;
         case 'History':
           iconName = 'history';
@@ -52,11 +55,14 @@ const BottomNavigator = () => {
         case 'Browse':
           iconName = 'compass-outline';
           break;
+        case 'Cultivation':
+          iconName = 'meditation';
+          break;
         case 'More':
-          iconName = 'dots-horizontal';
+          iconName = 'menu';
           break;
         default:
-          iconName = 'circle';
+          iconName = 'circle-outline';
       }
 
       return <Icon name={iconName} color={color} size={24} />;
@@ -66,14 +72,9 @@ const BottomNavigator = () => {
 
   const renderTabBar = useCallback(
     (props: any) => (
-      <BottomTabBar
-        {...props}
-        theme={theme}
-        showLabelsInNav={showLabelsInNav}
-        renderIcon={renderIcon}
-      />
+      <BottomTabBar {...props} theme={theme} renderIcon={renderIcon} />
     ),
-    [theme, showLabelsInNav, renderIcon],
+    [theme, renderIcon],
   );
 
   return (
@@ -126,6 +127,13 @@ const BottomNavigator = () => {
           tabBarBadge: pluginsWithUpdate
             ? pluginsWithUpdate.toString()
             : undefined,
+        }}
+      />
+      <Tab.Screen
+        name="Cultivation"
+        component={CultivationTab}
+        options={{
+          title: 'Mi cultivo',
         }}
       />
       <Tab.Screen

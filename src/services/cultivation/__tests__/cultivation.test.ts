@@ -4,6 +4,7 @@ import {
   getRealmForLevel,
   levelFromXp,
   MAX_LEVEL,
+  xpForLevel,
 } from '../index';
 
 const stats = (overrides = {}) => ({
@@ -25,14 +26,48 @@ describe('cultivation', () => {
           completedNovels: 2,
         }),
       ),
-    ).toBe(10 * 250 + 120 * 8 + 2 * 120);
+    ).toBe(10 * 120 + 120 * 4 + 2 * 600);
   });
 
   it('turns XP into levels and clamps at the maximum', () => {
     expect(levelFromXp(0)).toBe(1);
-    expect(levelFromXp(999)).toBe(1);
-    expect(levelFromXp(1000)).toBe(2);
-    expect(levelFromXp(999_999)).toBe(MAX_LEVEL);
+    expect(levelFromXp(xpForLevel(1) - 1)).toBe(1);
+    expect(levelFromXp(xpForLevel(1))).toBe(2);
+    expect(levelFromXp(500_000_000)).toBe(MAX_LEVEL);
+  });
+
+  it('asks for more Qi on every level', () => {
+    expect(xpForLevel(2)).toBeGreaterThan(xpForLevel(1));
+    expect(xpForLevel(90)).toBeGreaterThan(xpForLevel(40));
+  });
+
+  it('needs one to two years of reading to reach the maximum level', () => {
+    // At 30-45 chapters a day, one to two years is roughly 15,000-30,000
+    // chapters; both long serials and short novels end up in that range.
+    const oneLongNovel = getCultivationProgress(
+      stats({ chaptersRead: 3000, minutesRead: 24_000, completedNovels: 1 }),
+    );
+    expect(oneLongNovel.level).toBeGreaterThan(40);
+    expect(oneLongNovel.isMaxLevel).toBe(false);
+
+    const hundredShortNovels = getCultivationProgress(
+      stats({
+        chaptersRead: 15_000,
+        minutesRead: 120_000,
+        completedNovels: 100,
+      }),
+    );
+    expect(hundredShortNovels.level).toBeGreaterThan(75);
+    expect(hundredShortNovels.isMaxLevel).toBe(false);
+
+    const thirtyThousandChapters = getCultivationProgress(
+      stats({
+        chaptersRead: 30_000,
+        minutesRead: 240_000,
+        completedNovels: 50,
+      }),
+    );
+    expect(thirtyThousandChapters.isMaxLevel).toBe(true);
   });
 
   it('maps levels to realms', () => {
@@ -62,10 +97,15 @@ describe('cultivation', () => {
   });
 
   it('keeps progress at 100% once the maximum level is reached', () => {
-    const progress = getCultivationProgress(stats({ chaptersRead: 1000 }));
+    const progress = getCultivationProgress(stats({ chaptersRead: 2_000_000 }));
 
     expect(progress.level).toBe(MAX_LEVEL);
     expect(progress.progress).toBe(1);
     expect(progress.isMaxLevel).toBe(true);
+  });
+
+  it('advances slowly: a single chapter no longer grants a level', () => {
+    expect(getCultivationProgress(stats({ chaptersRead: 1 })).level).toBe(1);
+    expect(getCultivationProgress(stats({ chaptersRead: 3 })).level).toBe(1);
   });
 });

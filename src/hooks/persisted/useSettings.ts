@@ -8,6 +8,7 @@ import {
 } from '@screens/library/constants/constants';
 import { TtsEngine, TtsVoice } from '@modules/nitro-tts';
 import type { TtsControllerPosition } from '@screens/reader/utils/ttsControllerPosition';
+import type { TtsProvider } from '@services/tts/kokoro';
 import { useMMKVObject } from 'react-native-mmkv';
 import { useEffect, useMemo } from 'react';
 import { getMMKVObject } from '@utils/mmkv/mmkv';
@@ -247,6 +248,10 @@ export interface ChapterReaderSettings {
   customJS: string;
   customThemes: ReaderTheme[];
   tts?: {
+    /** Speech engine used to read chapters aloud. */
+    provider?: TtsProvider;
+    /** Kokoro voice id, used while `provider` is `kokoro`. */
+    kokoroVoice?: string;
     /** Android only: the selected engine, or the system default when absent. */
     engine?: TtsEngine;
     voice?: TtsVoice;
