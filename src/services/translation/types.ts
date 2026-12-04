@@ -1,4 +1,4 @@
-export type TranslationProvider = 'google' | 'libre' | 'gemini';
+export type TranslationProvider = 'google' | 'libre' | 'gemini' | 'microsoft';
 
 export interface TranslationSettings {
   autoTranslate: boolean;
@@ -8,6 +8,7 @@ export interface TranslationSettings {
   libreApiKey: string;
   geminiApiKey: string;
   geminiModel: string;
+  microsoftApiKey: string;
 }
 
 export interface TranslationTargetLanguage {

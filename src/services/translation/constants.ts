@@ -11,6 +11,7 @@ export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = {
   libreApiKey: '',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
+  microsoftApiKey: '',
 };
 
 export const TARGET_LANGUAGES: TranslationTargetLanguage[] = [
@@ -32,4 +33,5 @@ export const PROVIDER_LABELS: Record<TranslationSettings['provider'], string> =
     google: 'Google Translate',
     libre: 'LibreTranslate',
     gemini: 'Google Gemini',
+    microsoft: 'Microsoft / Edge',
   };

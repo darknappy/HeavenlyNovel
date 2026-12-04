@@ -11,6 +11,7 @@ import {
 import { Dialog, List, Slider } from '@components';
 import { getLocales } from 'expo-localization';
 import { Tts, TtsEngine, TtsVoice } from '@modules/nitro-tts';
+import type { TtsProvider } from '@services/tts/kokoro';
 import {
   useTheme,
   useChapterGeneralSettings,
@@ -30,6 +31,16 @@ import {
   subscribeKokoroModelState,
   type KokoroModelState,
 } from '@services/tts/kokoro';
+import {
+  DEFAULT_SUPERTONIC_VOICE,
+  SUPERTONIC_MODEL_SIZE_LABEL,
+  SUPERTONIC_VOICES,
+  downloadSupertonicModel,
+  getSupertonicModelState,
+  isSupertonicSupported,
+  subscribeSupertonicModelState,
+  type SupertonicModelState,
+} from '@services/tts/supertonic';
 
 interface VoicePickerModalProps {
   visible: boolean;
@@ -325,6 +336,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
   const [dragPitch, setDragPitch] = useState<number>();
   const [modelState, setModelState] =
     useState<KokoroModelState>(getKokoroModelState);
+  const [supertonicModelState, setSupertonicModelState] =
+    useState<SupertonicModelState>(getSupertonicModelState);
   const provider = tts?.provider ?? 'system';
 
   useEffect(() => {
@@ -334,13 +347,21 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
     };
   }, []);
 
+  useEffect(() => {
+    const subscription = subscribeSupertonicModelState(setSupertonicModelState);
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
   const setProvider = useCallback(
-    (next: 'system' | 'kokoro') => {
+    (next: TtsProvider) => {
       setChapterReaderSettings({
         tts: {
           ...tts,
           provider: next,
           kokoroVoice: tts?.kokoroVoice ?? DEFAULT_KOKORO_VOICE,
+          supertonicVoice: tts?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE,
         },
       });
     },
@@ -424,6 +445,16 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 value={provider === 'kokoro'}
                 onPress={() =>
                   setProvider(provider === 'kokoro' ? 'system' : 'kokoro')
+                }
+                theme={theme}
+              />
+
+              <ReaderSheetPreferenceItem
+                label="Supertonic local"
+                description="Voz neuronal multilingüe en el dispositivo (Supertonic)."
+                value={provider === 'supertonic'}
+                onPress={() =>
+                  setProvider(provider === 'supertonic' ? 'system' : 'supertonic')
                 }
                 theme={theme}
               />
@@ -550,6 +581,98 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                           ]}
                         >
                           {voice.name}
+                        </Chip>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
+              {provider === 'supertonic' ? (
+                <View
+                  style={[
+                    styles.kokoroCard,
+                    {
+                      backgroundColor: theme.surfaceVariant,
+                      borderColor: theme.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.kokoroTitle, { color: theme.onSurface }]}>
+                    Modelo Supertonic {'\u00b7'} {SUPERTONIC_MODEL_SIZE_LABEL}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.kokoroStatus,
+                      {
+                        color:
+                          supertonicModelState.status === 'ready'
+                            ? theme.primary
+                            : theme.onSurfaceVariant,
+                      },
+                    ]}
+                  >
+                    {!isSupertonicSupported()
+                      ? 'Esta compilación no incluye el motor local.'
+                      : supertonicModelState.status === 'ready'
+                      ? 'Modelo listo.'
+                      : supertonicModelState.status === 'downloading'
+                      ? `Descargando ${Math.round(supertonicModelState.progress * 100)}%`
+                      : supertonicModelState.error
+                      ? `Error: ${supertonicModelState.error}`
+                      : 'Modelo pendiente de descarga.'}
+                  </Text>
+                  <View style={styles.kokoroActions}>
+                    <Pressable
+                      onPress={() => void downloadSupertonicModel()}
+                      disabled={!isSupertonicSupported()}
+                      style={[
+                        styles.kokoroButton,
+                        {
+                          backgroundColor: theme.primary,
+                          opacity: isSupertonicSupported() ? 1 : 0.5,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.kokoroButtonText,
+                          { color: theme.onPrimary },
+                        ]}
+                      >
+                        Descargar modelo
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text style={[styles.kokoroHint, { color: theme.outline }]}>
+                    Voz
+                  </Text>
+                  <View style={styles.kokoroVoices}>
+                    {SUPERTONIC_VOICES.map(voice => {
+                      const active =
+                        (tts?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE) ===
+                        voice.id;
+                      return (
+                        <Chip
+                          key={voice.id}
+                          selected={active}
+                          onPress={() =>
+                            setChapterReaderSettings({
+                              tts: { ...tts, supertonicVoice: voice.id },
+                            })
+                          }
+                          style={[
+                            styles.languageChip,
+                            active && { backgroundColor: theme.primary },
+                          ]}
+                          textStyle={[
+                            styles.languageChipText,
+                            {
+                              color: active ? theme.onPrimary : theme.onSurface,
+                            },
+                          ]}
+                        >
+                          {voice.id}
                         </Chip>
                       );
                     })}

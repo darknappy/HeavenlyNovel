@@ -9,7 +9,7 @@
  */
 
 /** Which engine reads chapters aloud. */
-export type TtsProvider = 'system' | 'kokoro';
+export type TtsProvider = 'system' | 'kokoro' | 'supertonic';
 
 export const KOKORO_MODEL_PAGE =
   'https://huggingface.co/hexgrad/Kokoro-82M/tree/main';

@@ -13,6 +13,7 @@ import {
   createKokoroSession,
   type TtsSessionLike,
 } from '@services/tts/kokoro/session';
+import { createSupertonicSession } from '@services/tts/supertonic/session';
 import type { TtsProvider } from '@services/tts/kokoro';
 
 type TtsCommand = 'next' | 'pause' | 'play' | 'previous' | 'replay' | 'stop';
@@ -96,6 +97,8 @@ export const useTtsSession = ({
       sessionPromiseRef.current = (
         desired === 'kokoro'
           ? Promise.resolve(createKokoroSession())
+          : desired === 'supertonic'
+          ? Promise.resolve(createSupertonicSession())
           : Tts.createSession().then(
               session => session as unknown as TtsSessionLike,
             )
