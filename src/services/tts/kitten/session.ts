@@ -129,8 +129,9 @@ export const createKittenSession = (): TtsSessionLike => {
   const waitUntil = async (time: number, token: number) => {
     const ctx = context;
     if (!ctx) return;
-    while (token === generation && playing && ctx.currentTime < time)
+    while (token === generation && playing && ctx.currentTime < time) {
       await sleep(120);
+    }
     if (ctx.currentTime < time) stopSources();
   };
 
@@ -140,10 +141,11 @@ export const createKittenSession = (): TtsSessionLike => {
     token: number,
   ): Promise<boolean> => {
     const ctx = ensureContext();
-    if (!ctx)
+    if (!ctx) {
       throw new Error(
         'El reproductor de audio no está disponible en esta compilación de la app.',
       );
+    }
     const result = await runner.generate(text, voice, speed);
     const samples = result.samples as Float32Array;
     const sampleRate = (result.sampleRate || KITTEN_SAMPLE_RATE) as number;
@@ -289,8 +291,9 @@ export const createKittenSession = (): TtsSessionLike => {
       emitProgress();
     },
     async updateSettings(settings: TtsSettings) {
-      if (isKittenVoice(settings.voiceIdentifier))
+      if (isKittenVoice(settings.voiceIdentifier)) {
         voice = settings.voiceIdentifier;
+      }
       speed = clampSpeed(settings.rate);
     },
     async setSleepTimer(config: TtsSleepTimerConfig) {

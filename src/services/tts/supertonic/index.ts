@@ -5,7 +5,18 @@
  * the F1-F5 / M1-M5 voice presets and 31 languages, including Spanish.
  */
 
-import { SUPERTONIC_DEFAULT_VOICE_NAMES } from 'react-native-executorch';
+const SUPERTONIC_DEFAULT_VOICE_NAMES = [
+  'F1',
+  'F2',
+  'F3',
+  'F4',
+  'F5',
+  'M1',
+  'M2',
+  'M3',
+  'M4',
+  'M5',
+] as const;
 
 export const SUPERTONIC_MODEL_PAGE =
   'https://huggingface.co/software-mansion/react-native-executorch';

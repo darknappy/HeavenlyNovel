@@ -833,6 +833,7 @@ describe('production migrations', () => {
         '20261122122157_open_dexter_bennett',
         '20261201101744_downloaded_chapter_index',
         '20261202120000_reading_sessions',
+        '20261204134256_black_professor_monster',
       ]);
       expect(
         sqlite
