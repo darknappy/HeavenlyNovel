@@ -3,6 +3,10 @@ import { splitIntoChunks } from '../utils';
 import { translateWithGemini } from './gemini';
 import { translateWithGoogle, translateWithGoogleBatch } from './google';
 import { translateWithLibre } from './libre';
+import {
+  translateWithMicrosoft,
+  translateWithMicrosoftBatch,
+} from './microsoft';
 
 const SENTINEL = '\n\n<<<LNREADER_TRANSLATION_SEPARATOR>>>\n\n';
 const SENTINEL_PATTERN = /\s*<<<LNREADER_TRANSLATION_SEPARATOR>>>\s*/g;
@@ -11,6 +15,7 @@ const CHUNK_SIZES: Record<TranslationSettings['provider'], number> = {
   google: 3600,
   libre: 4000,
   gemini: 12000,
+  microsoft: 4000,
 };
 
 /**
@@ -22,6 +27,7 @@ const CONCURRENCY: Record<TranslationSettings['provider'], number> = {
   google: 3,
   libre: 2,
   gemini: 2,
+  microsoft: 3,
 };
 
 const mapWithConcurrency = async <T, R>(
@@ -120,6 +126,12 @@ const translateOne = async (
       );
       return translated;
     }
+    case 'microsoft':
+      return translateWithMicrosoft(
+        text,
+        settings.targetLanguage,
+        settings.microsoftApiKey,
+      );
     default:
       return translateWithGoogle(text, settings.targetLanguage);
   }
@@ -155,6 +167,14 @@ const translateBatch = async (
 
   if (settings.provider === 'google') {
     return translateWithGoogleBatch(texts, settings.targetLanguage);
+  }
+
+  if (settings.provider === 'microsoft') {
+    return translateWithMicrosoftBatch(
+      texts,
+      settings.targetLanguage,
+      settings.microsoftApiKey,
+    );
   }
 
   const joined = texts.join(SENTINEL);

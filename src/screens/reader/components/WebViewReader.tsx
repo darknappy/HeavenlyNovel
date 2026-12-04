@@ -37,6 +37,7 @@ import { useChapterContext } from '../ChapterContext';
 import { ReaderSearchResult } from '../types';
 import { useTtsSession } from '../hooks/useTtsSession';
 import { DEFAULT_KOKORO_VOICE } from '@services/tts/kokoro';
+import { DEFAULT_SUPERTONIC_VOICE } from '@services/tts/supertonic';
 import useNovelLinkNavigation from '../hooks/useNovelLinkNavigation';
 import type { TtsSettings } from '@modules/nitro-tts';
 import { ChapterInfo } from '@database/types';
@@ -118,6 +119,8 @@ const toNativeTtsSettings = (
   voiceIdentifier:
     settings?.provider === 'kokoro'
       ? settings?.kokoroVoice ?? DEFAULT_KOKORO_VOICE
+      : settings?.provider === 'supertonic'
+      ? settings?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE
       : settings?.voice?.identifier,
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,

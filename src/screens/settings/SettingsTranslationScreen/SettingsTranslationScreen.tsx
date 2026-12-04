@@ -24,7 +24,7 @@ type TranslationSettingsScreenProps = NativeStackScreenProps<
   'TranslationSettings'
 >;
 
-const PROVIDERS: TranslationProvider[] = ['google', 'libre', 'gemini'];
+const PROVIDERS: TranslationProvider[] = ['google', 'libre', 'gemini', 'microsoft'];
 
 const SettingsTranslationScreen = ({
   navigation,
@@ -38,6 +38,7 @@ const SettingsTranslationScreen = ({
     libreApiKey,
     geminiApiKey,
     geminiModel,
+    microsoftApiKey,
     setTranslationSettings,
   } = useTranslationSettings();
 
@@ -180,6 +181,31 @@ const SettingsTranslationScreen = ({
             />
             <List.InfoItem
               title="Gemini traduce el capítulo completo de una vez y suele dar mejor calidad literaria. Necesitas una clave gratuita de Google AI Studio."
+              theme={theme}
+            />
+          </List.Section>
+        ) : null}
+
+        {provider === 'microsoft' ? (
+          <List.Section>
+            <List.SubHeader theme={theme}>Microsoft / Edge</List.SubHeader>
+            <TextInput
+              value={microsoftApiKey}
+              onChangeText={value =>
+                setTranslationSettings({ microsoftApiKey: value })
+              }
+              placeholder="Clave de Microsoft Translator (opcional, vacío = Edge)"
+              placeholderTextColor={theme.onSurfaceVariant}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              style={[
+                styles.input,
+                { color: theme.onSurface, borderColor: theme.outline },
+              ]}
+            />
+            <List.InfoItem
+              title="Si dejas la clave vacía se usa el endpoint gratuito de Edge (sin registro). Con una clave de Microsoft Translator se usa el servicio oficial."
               theme={theme}
             />
           </List.Section>

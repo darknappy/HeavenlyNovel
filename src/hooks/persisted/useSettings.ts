@@ -252,6 +252,8 @@ export interface ChapterReaderSettings {
     provider?: TtsProvider;
     /** Kokoro voice id, used while `provider` is `kokoro`. */
     kokoroVoice?: string;
+    /** Supertonic voice id, used while `provider` is `supertonic`. */
+    supertonicVoice?: string;
     /** Android only: the selected engine, or the system default when absent. */
     engine?: TtsEngine;
     voice?: TtsVoice;
