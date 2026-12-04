@@ -16,6 +16,18 @@ export type FileCopyResult = {
   size: number;
 };
 
+export type PdfTextChapter = {
+  name: string;
+  text: string;
+};
+
+export type PdfTextResult = {
+  title: string;
+  author: string;
+  pages: number;
+  chapters: PdfTextChapter[];
+};
+
 type NativeFileModule = {
   DocumentDirectoryPath: string;
   ExternalDirectoryPath: string;
@@ -26,6 +38,7 @@ type NativeFileModule = {
   writeFile(path: string, content: string): Promise<void>;
   readFile(path: string): Promise<string>;
   fileSize(path: string): Promise<number>;
+  extractPdfText(path: string): Promise<PdfTextResult>;
   copyFile(filepath: string, destPath: string): Promise<void>;
   copyFileToDirectory(
     sourcePath: string,

@@ -147,7 +147,11 @@ const AchievementRow = ({
   );
 };
 
-const CultivationScreen = () => {
+const CultivationScreen = ({
+  showBackButton = true,
+}: {
+  showBackButton?: boolean;
+}) => {
   const theme = useTheme();
   const navigation = useNavigation();
   const [stats, setStats] = useState<CultivationDbStats>(DEFAULT_STATS);
@@ -208,7 +212,7 @@ const CultivationScreen = () => {
       <SafeAreaView excludeBottom>
         <Appbar
           title="Mi cultivo"
-          handleGoBack={navigation.goBack}
+          handleGoBack={showBackButton ? navigation.goBack : undefined}
           theme={theme}
         />
         <ErrorScreenV2
@@ -229,7 +233,7 @@ const CultivationScreen = () => {
     <SafeAreaView excludeBottom>
       <Appbar
         title="Mi cultivo"
-        handleGoBack={navigation.goBack}
+        handleGoBack={showBackButton ? navigation.goBack : undefined}
         theme={theme}
       />
       <ScrollView

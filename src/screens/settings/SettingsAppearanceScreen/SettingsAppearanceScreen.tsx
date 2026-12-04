@@ -49,7 +49,6 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
   const {
     showHistoryTab,
     showUpdatesTab,
-    showLabelsInNav,
     hideBackdrop,
     useFabForContinueReading,
     dateFormat = 'default',
@@ -334,14 +333,6 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
             label={getString('appearanceScreen.showHistoryInTheNav')}
             value={showHistoryTab}
             onPress={() => setAppSettings({ showHistoryTab: !showHistoryTab })}
-            theme={theme}
-          />
-          <SettingSwitch
-            label={getString('appearanceScreen.alwaysShowNavLabels')}
-            value={showLabelsInNav}
-            onPress={() =>
-              setAppSettings({ showLabelsInNav: !showLabelsInNav })
-            }
             theme={theme}
           />
         </List.Section>

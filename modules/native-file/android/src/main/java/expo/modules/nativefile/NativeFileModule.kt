@@ -494,6 +494,21 @@ class NativeFileModule : Module() {
             }
         }
 
+        AsyncFunction("extractPdfText") { path: String, promise: Promise ->
+            coroutineScope.launch {
+                try {
+                    val file = File(path)
+                    if (!file.isFile) {
+                        promise.reject("ENOENT", "File not found: '$path'", null)
+                        return@launch
+                    }
+                    promise.resolve(PdfTextExtractor.parse(file).toMap())
+                } catch (e: Exception) {
+                    rejectFileOperation(promise, "extract text from", path, e)
+                }
+            }
+        }
+
         AsyncFunction("fileSize") { path: String, promise: Promise ->
             coroutineScope.launch {
                 try {
