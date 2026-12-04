@@ -20,7 +20,7 @@ sistema de cultivo que crece con cada capítulo leído.
 | Nombre          | Heavenly Novel                                                        |
 | Paquete Android | `com.heavenly.novel`                                                  |
 | Plataforma      | Android (React Native + Expo)                                         |
-| Versión actual  | `2.2.0`                                                               |
+| Versión actual  | `2.4.0`                                                               |
 | Repositorio     | [darknappy/HeavenlyNovel](https://github.com/darknappy/HeavenlyNovel) |
 
 ---
@@ -34,6 +34,8 @@ sistema de cultivo que crece con cada capítulo leído.
 - Tema claro de pergamino para quienes prefieren leer de día.
 - Tema AMOLED activado por defecto; se puede desactivar o cambiar de tema en
   **Ajustes → Apariencia**.
+- Barra inferior solo con iconos, sin etiquetas: más espacio para leer.
+- El cultivo tiene pestaña propia en la barra inferior.
 
 ### Lectura fluida con precarga
 
@@ -50,12 +52,27 @@ El lector no espera a que pidas el siguiente capítulo:
 Proveedores disponibles: Google Translate, LibreTranslate y Gemini. Se
 configuran en **Ajustes → Traducción**.
 
+### TTS local con Kokoro
+
+La app puede leerte los capítulos con [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M)
+ejecutándose en el dispositivo, sin enviar el texto a ningún servidor:
+
+- Se activa en **Lector → TTS → Kokoro local**.
+- Esa misma pestaña muestra el aviso del modelo (~325 MB), el estado de la
+  descarga y un botón para bajarlo con progreso; también hay un enlace para
+  descargarlo aparte con tu propio gestor.
+- Voces en español (`ef_dora`, `em_alex`), velocidad y temporizador funcionan
+  igual que con el TTS del sistema.
+- Sintetiza por fragmentos: empieza a sonar mientras prepara el siguiente.
+- Sin el modelo descargado la app sigue funcionando con el TTS de Android.
+
 ### Biblioteca local: ePub y PDF
 
 - Importa uno o varios `.epub` o `.pdf` desde el dispositivo.
 - Los ePub conservan portada, autor, sinopsis y capítulos.
-- Los PDF extraen su texto y lo dividen en partes legibles cuando no tienen
-  capítulos propios.
+- Los PDF extraen su texto con un extractor nativo (rápido y compatible con PDF
+  comprimidos) y lo dividen en partes legibles cuando no tienen capítulos
+  propios; si el nativo falla, se usa el lector en JavaScript como respaldo.
 - Los libros quedan en el almacenamiento privado de la app y se abren sin
   conexión.
 - Puedes editar título, autor, sinopsis, portada, géneros y estado desde la
@@ -79,9 +96,14 @@ Todo el progreso se calcula y se guarda localmente, sin cuentas ni servidores:
 Fórmula base:
 
 ```text
-XP = capítulosLeídos × 250 + minutosLeídos × 8 + novelasCompletadas × 120
-Nivel = min(93, max(1, floor(XP / 1000) + 1))
+Qi = capítulosLeídos × 120 + minutosLeídos × 4 + novelasCompletadas × 600
+Coste del nivel n = 400 + 12 × n² de Qi
 ```
+
+La curva está pensada para quien mezcla seriales de 3.000 capítulos con novelas
+de 50-200: una novela larga ronda el nivel 48, cien novelas cortas el 83, y el
+nivel máximo (93) pide unos 21.000 capítulos, entre uno y dos años leyendo
+30-45 capítulos al día.
 
 ### Todo lo bueno de LNReader
 
@@ -139,7 +161,7 @@ pnpm test
 3. Si lees en otro idioma, activa la traducción automática en
    **Ajustes → Traducción**.
 4. Para tus propios archivos, usa **Biblioteca → Importar ePub/PDF**.
-5. Abre **Más → Mi cultivo** para ver tu progreso.
+5. Abre la pestaña **Cultivo** (o **Más → Mi cultivo**) para ver tu progreso.
 
 ---
 
