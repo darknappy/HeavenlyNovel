@@ -9,6 +9,8 @@ import { version } from '../../../package.json';
 interface AppUpdate {
   isNewVersion: boolean;
   latestRelease?: AppRelease;
+  checking: boolean;
+  checkForUpdate: () => void;
   ignoreVersion: (versionTag: string) => void;
 }
 
@@ -92,8 +94,9 @@ export const useAppUpdateChecker = (): AppUpdate => {
     setIgnoredVersion(versionTag);
   }, []);
 
-  const checkForRelease = useCallback(async () => {
-    if (!shouldCheckForUpdate()) {
+  const checkForRelease = useCallback(async (force = false) => {
+    setChecking(true);
+    if (!force && !shouldCheckForUpdate()) {
       setChecking(false);
       return;
     }
@@ -139,9 +142,15 @@ export const useAppUpdateChecker = (): AppUpdate => {
     latestRelease.tag_name !== ignoredVersion &&
     isNewerVersion(latestRelease.tag_name);
 
+  const checkForUpdate = useCallback(() => {
+    void checkForRelease(true);
+  }, [checkForRelease]);
+
   return {
     latestRelease,
     isNewVersion,
+    checking,
+    checkForUpdate,
     ignoreVersion,
   };
 };

@@ -254,6 +254,8 @@ export interface ChapterReaderSettings {
     kokoroVoice?: string;
     /** Supertonic voice id, used while `provider` is `supertonic`. */
     supertonicVoice?: string;
+    /** Supertonic quality: number of flow-matching denoising steps. */
+    supertonicSteps?: number;
     /** Kitten voice id, used while `provider` is `kitten`. */
     kittenVoice?: string;
     /** Android only: the selected engine, or the system default when absent. */

@@ -78,6 +78,7 @@ export const createSupertonicSession = (): TtsSessionLike => {
   let generation = 0;
   let voice: SupertonicVoiceId = DEFAULT_SUPERTONIC_VOICE;
   let speed = 1;
+  let totalSteps = 6;
   let scheduledUntil = 0;
   const activeSources = new Set<BufferSourceLike>();
   let sleepTimerState: TtsSleepTimerState = { active: false, expired: false };
@@ -151,6 +152,7 @@ export const createSupertonicSession = (): TtsSessionLike => {
     for await (const chunk of runner.synthesize(text, {
       voiceStyle: voice,
       speed,
+      totalSteps,
     })) {
       if (token !== generation || !playing) break;
       const length = chunk.audio.length;
@@ -247,6 +249,12 @@ export const createSupertonicSession = (): TtsSessionLike => {
         ? settings.voiceIdentifier
         : voice;
       speed = clampSpeed(settings.rate);
+      if (typeof settings.supertonicSteps === 'number') {
+        totalSteps = Math.min(
+          12,
+          Math.max(2, Math.round(settings.supertonicSteps)),
+        );
+      }
       emitProgress();
       emitState('idle');
     },
@@ -301,6 +309,12 @@ export const createSupertonicSession = (): TtsSessionLike => {
         voice = settings.voiceIdentifier;
       }
       speed = clampSpeed(settings.rate);
+      if (typeof settings.supertonicSteps === 'number') {
+        totalSteps = Math.min(
+          12,
+          Math.max(2, Math.round(settings.supertonicSteps)),
+        );
+      }
     },
     async setSleepTimer(config: TtsSleepTimerConfig) {
       clearSleepTimer();

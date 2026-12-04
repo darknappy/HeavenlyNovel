@@ -37,6 +37,8 @@ describe('AppUpdateChecker', () => {
     jest.mocked(useAppUpdateChecker).mockReturnValue({
       ignoreVersion: mockIgnoreVersion,
       isNewVersion: true,
+      checking: false,
+      checkForUpdate: jest.fn(),
       latestRelease: mockAppRelease,
     });
   });
@@ -45,6 +47,8 @@ describe('AppUpdateChecker', () => {
     jest.mocked(useAppUpdateChecker).mockReturnValue({
       ignoreVersion: mockIgnoreVersion,
       isNewVersion: false,
+      checking: false,
+      checkForUpdate: jest.fn(),
       latestRelease: undefined,
     });
 

@@ -15,4 +15,6 @@ export interface TtsSettings {
   rate: number;
   /** Voice-pitch multiplier selected by the reader. */
   pitch: number;
+  /** Supertonic only: number of flow-matching denoising steps (quality). */
+  supertonicSteps?: number;
 }

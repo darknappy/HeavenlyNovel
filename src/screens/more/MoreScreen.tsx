@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View, Pressable, Text, ScrollView } from 'react-native';
 import { getString } from '@i18n/translations';
 
@@ -6,6 +6,8 @@ import { List, SafeAreaView } from '@components';
 
 import { MoreHeader } from './components/MoreHeader';
 import { useLibrarySettings, useTheme } from '@hooks/persisted';
+import { useAppUpdateChecker } from '@components/AppUpdateChecker/useAppUpdateChecker';
+import AppUpdateDialog from '@components/AppUpdateChecker/AppUpdateDialog';
 import { MoreStackScreenProps } from '@navigators/types';
 import Switch from '@components/Switch/Switch';
 import { QueuedBackgroundTask } from '@services/backgroundTasks';
@@ -16,6 +18,9 @@ const countTasks = (tasks: QueuedBackgroundTask[]) => tasks.length;
 const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
   const theme = useTheme();
   const taskCount = useBackgroundTasks(countTasks);
+  const { checkForUpdate, ignoreVersion, isNewVersion, latestRelease } =
+    useAppUpdateChecker();
+  const [dismissedVersion, setDismissedVersion] = useState<string>();
   const {
     incognitoMode = false,
     downloadedOnlyMode = false,
@@ -175,6 +180,12 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
             theme={theme}
           />
           <List.Item
+            title="Comprobar actualizaciones"
+            icon="update"
+            onPress={() => checkForUpdate()}
+            theme={theme}
+          />
+          <List.Item
             title={getString('common.about')}
             icon="information-outline"
             onPress={() =>
@@ -186,6 +197,19 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
           />
         </List.Section>
       </ScrollView>
+      {isNewVersion &&
+      latestRelease &&
+      dismissedVersion !== latestRelease.tag_name ? (
+        <AppUpdateDialog
+          release={latestRelease}
+          onDismiss={() => setDismissedVersion(latestRelease.tag_name)}
+          onIgnore={() => {
+            if (latestRelease.tag_name) {
+              ignoreVersion(latestRelease.tag_name);
+            }
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 };

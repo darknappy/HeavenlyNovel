@@ -109,7 +109,8 @@ const areTTSSettingsEqual = (
     a.autoPageAdvance === b.autoPageAdvance &&
     a.scrollToTop === b.scrollToTop &&
     a.voice?.identifier === b.voice?.identifier &&
-    a.engine?.name === b.engine?.name
+    a.engine?.name === b.engine?.name &&
+    a.supertonicSteps === b.supertonicSteps
   );
 };
 
@@ -127,6 +128,7 @@ const toNativeTtsSettings = (
       : settings?.voice?.identifier,
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,
+  supertonicSteps: settings?.supertonicSteps,
 });
 
 /**

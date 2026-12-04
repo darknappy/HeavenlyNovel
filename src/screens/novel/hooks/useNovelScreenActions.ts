@@ -3,6 +3,7 @@ import { Share } from 'react-native';
 import isNumber from 'lodash-es/isNumber';
 
 import {
+  getAllNovelChaptersForBackup,
   getAllUndownloadedAndUnreadChapters,
   getAllUndownloadedChapters,
   getChaptersByIds,
@@ -11,6 +12,16 @@ import {
 import { ChapterInfo, NovelInfo } from '@database/types';
 import { useDownload } from '@hooks/persisted';
 import { resolveUrl } from '@services/plugin/fetch';
+import { getPlugin } from '@plugins/pluginManager';
+import * as DocumentPicker from 'expo-document-picker';
+import { importAudiobook } from '@services/audiobooks';
+import {
+  bulkTranslateChapters,
+  DEFAULT_TRANSLATION_SETTINGS,
+  TRANSLATION_SETTINGS_KEY,
+} from '@services/translation';
+import { getMMKVObject } from '@utils/mmkv/mmkv';
+import type { TranslationSettings } from '@services/translation/types';
 import { getErrorMessage } from '@utils/error';
 import { showToast } from '@utils/showToast';
 import { MaterialDesignIconName } from '@type/icon';
@@ -86,6 +97,63 @@ export const useNovelScreenActions = ({
       })
       .catch(error => showToast(getErrorMessage(error)));
   }, [deleteChapters, novel]);
+
+  const importAudiobookForNovel = useCallback(async () => {
+    if (!novel) {
+      return;
+    }
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'audio/*',
+        copyToCacheDirectory: false,
+      });
+      if (result.canceled) {
+        return;
+      }
+      const asset = result.assets?.[0];
+      if (!asset) {
+        return;
+      }
+      await importAudiobook({
+        title: asset.name,
+        sourceUri: asset.uri,
+        novelId: novel.id,
+      });
+      showToast('Audiolibro importado');
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  }, [novel]);
+
+  const translateNovel = useCallback(async () => {
+    if (!novel) {
+      return;
+    }
+    const plugin = getPlugin(novel.pluginId);
+    if (!plugin) {
+      showToast('Plugin no disponible');
+      return;
+    }
+    const settings =
+      getMMKVObject<TranslationSettings>(TRANSLATION_SETTINGS_KEY) ??
+      DEFAULT_TRANSLATION_SETTINGS;
+    try {
+      const allChapters = await getAllNovelChaptersForBackup(novel.id);
+      const items: { chapterId: number; html: string }[] = [];
+      for (const chapter of allChapters) {
+        try {
+          const html = await plugin.parseChapter(chapter.path);
+          items.push({ chapterId: chapter.id, html });
+        } catch {
+          // Skip chapters that cannot be fetched.
+        }
+      }
+      await bulkTranslateChapters(items, settings);
+      showToast('Traducción completa finalizada');
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  }, [novel]);
 
   const shareNovel = useCallback(() => {
     if (novel) {
@@ -206,7 +274,9 @@ export const useNovelScreenActions = ({
     deleteDownloadedChapters,
     downloadAvailableChapters,
     downloadChapters,
+    importAudiobook: importAudiobookForNovel,
     selectionActions,
     shareNovel,
+    translateNovel,
   };
 };

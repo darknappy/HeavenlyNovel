@@ -10,6 +10,8 @@ export interface CultivationDbStats {
   minutesRead: number;
   currentStreak: number;
   bestStreak: number;
+  todayChapters: number;
+  todayMinutes: number;
 }
 
 // Only chapters that were actually opened (readTime set) count towards
@@ -20,7 +22,8 @@ const MS_PER_MINUTE = 60_000;
 
 export const getCultivationStatsFromDb =
   async (): Promise<CultivationDbStats> => {
-    const [library, timeSpent, activity] = await Promise.all([
+    const todayKey = new Date().toISOString().slice(0, 10);
+  const [library, timeSpent, activity] = await Promise.all([
       dbManager
         .select({
           chaptersRead: sql<number>`COALESCE((
@@ -41,6 +44,13 @@ export const getCultivationStatsFromDb =
                   AND Chapter.readTime IS NOT NULL
               ) >= Novel.totalChapters
             THEN 1 ELSE 0 END
+          ), 0)`,
+          todayChapters: sql<number>`COALESCE((
+            SELECT COUNT(*) FROM Chapter
+            INNER JOIN Novel ON Chapter.novelId = Novel.id
+            WHERE Novel.inLibrary = 1
+              AND Chapter.readTime IS NOT NULL
+              AND DATE(Chapter.readTime) = ${todayKey}
           ), 0)`,
         })
         .from(novelSchema)
@@ -70,5 +80,7 @@ export const getCultivationStatsFromDb =
       minutesRead: Math.max(minutesFromChapters, minutesFromSessions),
       currentStreak: activity.currentStreak,
       bestStreak: activity.bestStreak,
+      todayChapters: library?.todayChapters ?? 0,
+      todayMinutes: Math.floor(activity.todaySeconds / 60),
     };
   };

@@ -43,7 +43,12 @@ export interface SupertonicAudioChunk {
 export interface SupertonicPipeline {
   synthesize(
     text: string,
-    options: { voiceStyle: string; speed?: number; lang?: string },
+    options: {
+      voiceStyle: string;
+      speed?: number;
+      lang?: string;
+      totalSteps?: number;
+    },
   ): AsyncGenerator<SupertonicAudioChunk>;
   synthesizeStop(): void;
   dispose(): void;
