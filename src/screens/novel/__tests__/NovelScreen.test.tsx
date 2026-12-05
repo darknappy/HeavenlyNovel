@@ -55,6 +55,10 @@ jest.mock('@services/plugin/fetch', () => ({
   resolveUrl: jest.fn(() => 'https://example.com'),
 }));
 
+jest.mock('@plugins/pluginManager', () => ({
+  getPlugin: jest.fn(),
+}));
+
 jest.mock('@i18n/translations', () => ({
   getString: (key: string) => key,
 }));
