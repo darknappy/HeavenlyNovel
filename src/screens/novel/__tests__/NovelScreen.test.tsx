@@ -233,7 +233,8 @@ jest.mock('../components/DownloadCustomChapterModal', () => {
 jest.mock('../components/GlossaryModal', () => {
   const React = require('react');
   const { Text } = require('react-native');
-  return () => React.createElement(Text, { testID: 'glossary-modal' }, 'glossary');
+  return () =>
+    React.createElement(Text, { testID: 'glossary-modal' }, 'glossary');
 });
 
 jest.mock('../components/LoadingAnimation/NovelScreenLoading', () => {

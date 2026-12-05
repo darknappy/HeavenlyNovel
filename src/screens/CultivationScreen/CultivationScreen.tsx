@@ -390,12 +390,17 @@ const CultivationScreen = ({
                   >
                     {mission.title}
                   </Text>
-                  <Text style={[styles.achievementCount, { color: theme.outline }]}>
+                  <Text
+                    style={[styles.achievementCount, { color: theme.outline }]}
+                  >
                     {mission.current}/{mission.target}
                   </Text>
                 </View>
                 <Text
-                  style={[styles.achievementDescription, { color: theme.outline }]}
+                  style={[
+                    styles.achievementDescription,
+                    { color: theme.outline },
+                  ]}
                 >
                   {mission.description}
                 </Text>
@@ -412,7 +417,9 @@ const CultivationScreen = ({
                         backgroundColor: mission.completed
                           ? theme.primary
                           : theme.outline,
-                        width: `${Math.min(1, mission.current / mission.target) * 100}%`,
+                        width: `${
+                          Math.min(1, mission.current / mission.target) * 100
+                        }%`,
                       },
                     ]}
                   />

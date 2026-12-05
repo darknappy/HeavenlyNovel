@@ -41,33 +41,36 @@ describe('cultivation', () => {
     expect(xpForLevel(90)).toBeGreaterThan(xpForLevel(40));
   });
 
-  it('needs one to two years of reading to reach the maximum level', () => {
-    // At 30-45 chapters a day, one to two years is roughly 15,000-30,000
-    // chapters; both long serials and short novels end up in that range.
-    const oneLongNovel = getCultivationProgress(
-      stats({ chaptersRead: 3000, minutesRead: 24_000, completedNovels: 1 }),
-    );
-    expect(oneLongNovel.level).toBeGreaterThan(40);
-    expect(oneLongNovel.isMaxLevel).toBe(false);
-
-    const hundredShortNovels = getCultivationProgress(
+  it('needs around three years of reading 100-200 chapters a day', () => {
+    // The database only grants chapter XP for the first 40 chapters of each
+    // day, while minutes and completed novels keep counting for everything.
+    const afterDays = (
+      chaptersPerDay: number,
+      days: number,
+      novelLength: number,
+    ) =>
       stats({
-        chaptersRead: 15_000,
-        minutesRead: 120_000,
-        completedNovels: 100,
-      }),
-    );
-    expect(hundredShortNovels.level).toBeGreaterThan(75);
-    expect(hundredShortNovels.isMaxLevel).toBe(false);
+        chaptersRead: Math.min(chaptersPerDay, 40) * days,
+        minutesRead: chaptersPerDay * 3 * days,
+        completedNovels: Math.floor((chaptersPerDay * days) / novelLength),
+      });
 
-    const thirtyThousandChapters = getCultivationProgress(
-      stats({
-        chaptersRead: 30_000,
-        minutesRead: 240_000,
-        completedNovels: 50,
-      }),
-    );
-    expect(thirtyThousandChapters.isMaxLevel).toBe(true);
+    const oneYear = getCultivationProgress(afterDays(100, 365, 400));
+    expect(oneYear.isMaxLevel).toBe(false);
+    expect(oneYear.level).toBeGreaterThan(55);
+
+    const threeYearsAt100 = getCultivationProgress(afterDays(100, 1095, 400));
+    expect(threeYearsAt100.isMaxLevel).toBe(false);
+    expect(threeYearsAt100.level).toBeGreaterThanOrEqual(85);
+
+    const threeYearsAt200 = getCultivationProgress(afterDays(200, 1095, 400));
+    expect(threeYearsAt200.isMaxLevel).toBe(true);
+
+    const shortNovels = getCultivationProgress(afterDays(150, 1095, 100));
+    expect(shortNovels.isMaxLevel).toBe(true);
+
+    const longNovels = getCultivationProgress(afterDays(150, 1095, 3000));
+    expect(longNovels.level).toBeGreaterThanOrEqual(90);
   });
 
   it('maps levels to realms', () => {
