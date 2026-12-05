@@ -23,6 +23,10 @@ jest.mock('@hooks/persisted', () => ({
 
 jest.mock('@services/plugin/fetch', () => ({ resolveUrl: jest.fn() }));
 
+jest.mock('@plugins/pluginManager', () => ({
+  getPlugin: jest.fn(),
+}));
+
 jest.mock('../../NovelContext', () => ({
   useNovelActions: () => ({
     bookmarkChapters: jest.fn(),
