@@ -23,7 +23,7 @@ const MS_PER_MINUTE = 60_000;
 export const getCultivationStatsFromDb =
   async (): Promise<CultivationDbStats> => {
     const todayKey = new Date().toISOString().slice(0, 10);
-  const [library, timeSpent, activity] = await Promise.all([
+    const [library, timeSpent, activity] = await Promise.all([
       dbManager
         .select({
           chaptersRead: sql<number>`COALESCE((

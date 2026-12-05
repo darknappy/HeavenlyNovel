@@ -265,7 +265,10 @@ const requestNewBatch = async (
       'X-Goog-Api-Key': GOOGLE_NEW_BATCH_API_KEY,
       'User-Agent': USER_AGENT,
     },
-    body: JSON.stringify([[texts.map(text => text.trim()), 'auto', targetLanguage], 'wt_lib']),
+    body: JSON.stringify([
+      [texts.map(text => text.trim()), 'auto', targetLanguage],
+      'wt_lib',
+    ]),
   });
 
   if (!response.ok) {
@@ -274,7 +277,9 @@ const requestNewBatch = async (
 
   const data = (await response.json()) as unknown;
   if (!Array.isArray(data) || !Array.isArray(data[0])) {
-    throw new Error('Google Translate (nuevo) devolvió una respuesta inesperada');
+    throw new Error(
+      'Google Translate (nuevo) devolvió una respuesta inesperada',
+    );
   }
 
   const translations = (data[0] as unknown[]).map(item =>
@@ -285,7 +290,9 @@ const requestNewBatch = async (
     translations.length !== texts.length ||
     translations.some(translation => !translation.trim())
   ) {
-    throw new Error('Google Translate (nuevo) devolvió una respuesta incompleta');
+    throw new Error(
+      'Google Translate (nuevo) devolvió una respuesta incompleta',
+    );
   }
 
   return translations;

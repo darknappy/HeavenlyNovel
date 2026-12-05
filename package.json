@@ -181,5 +181,14 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "react-native-executorch": {
+    "backends": [
+      "xnnpack",
+      "vulkan"
+    ],
+    "libs": [
+      "phonemis"
+    ]
+  },
   "packageManager": "pnpm@11.20.0"
 }

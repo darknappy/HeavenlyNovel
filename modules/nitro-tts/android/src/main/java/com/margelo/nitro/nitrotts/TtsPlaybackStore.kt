@@ -13,9 +13,12 @@ import android.os.Looper
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import java.util.Locale
 
 internal object TtsPlaybackStore {
+    private const val TAG = "TtsPlaybackStore"
+
     private val ownerHandler = Handler(Looper.getMainLooper())
     private val stateListeners = TtsListenerRegistry<TtsPlaybackState>()
     private val progressListeners = TtsListenerRegistry<TtsProgress>()
@@ -121,7 +124,7 @@ internal object TtsPlaybackStore {
                         Result.success(voices)
                     } else {
                         Result.failure(
-                            IllegalStateException("The selected text-to-speech engine failed to initialize."),
+                            IllegalStateException("No se pudo iniciar el motor de texto a voz seleccionado."),
                         )
                     }
                     probe?.shutdown()
@@ -137,8 +140,12 @@ internal object TtsPlaybackStore {
         }
     }
 
-    /** (Re)binds [engine] to [engineName], shutting down any previously bound engine. */
-    private fun bindEngine(engineName: String?) {
+    /**
+     * (Re)binds [engine] to [engineName], shutting down any previously bound engine.
+     * A selected engine that is no longer installed falls back to the system
+     * default instead of leaving TTS mute.
+     */
+    private fun bindEngine(engineName: String?, allowDefaultFallback: Boolean = true) {
         val context = checkNotNull(applicationContext)
         isReady = false
         engine?.stop()
@@ -150,15 +157,32 @@ internal object TtsPlaybackStore {
                 if (status == TextToSpeech.SUCCESS) {
                     isReady = true
                     boundEngineName = engineName
+                    if (engineName == null) {
+                        // The fallback engine is now in charge; remember it so
+                        // speakCurrent() does not retry the broken selection.
+                        settings = settings.copy(engineName = null)
+                    }
                     engine?.setOnUtteranceProgressListener(progressListener)
                     completeInitialization(Result.success(Unit))
                 } else {
+                    engine?.shutdown()
                     engine = null
-                    completeInitialization(
-                        Result.failure(
-                            IllegalStateException("The selected text-to-speech engine failed to initialize."),
-                        ),
-                    )
+                    if (engineName != null && allowDefaultFallback) {
+                        Log.w(
+                            TAG,
+                            "TTS engine '$engineName' failed to initialize; falling back to the system default.",
+                        )
+                        bindEngine(null, allowDefaultFallback = false)
+                    } else {
+                        Log.e(TAG, "The text-to-speech engine failed to initialize.")
+                        completeInitialization(
+                            Result.failure(
+                                IllegalStateException(
+                                    "No se pudo iniciar el motor de texto a voz seleccionado.",
+                                ),
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -426,7 +450,9 @@ internal object TtsPlaybackStore {
             pendingInitialization.add { result ->
                 result.fold(
                     onSuccess = { speakCurrent() },
-                    onFailure = { fail("The selected text-to-speech engine failed to initialize.") },
+                    onFailure = {
+                        fail("No se pudo iniciar el motor de texto a voz seleccionado.")
+                    },
                 )
             }
             bindEngine(settings.engineName)
@@ -434,7 +460,9 @@ internal object TtsPlaybackStore {
         }
 
         if (!requestAudioFocus()) {
-            fail("Couldn't get audio focus - another app or call may be using audio.")
+            fail(
+                "No se pudo obtener el foco de audio; otra aplicación o una llamada puede estar usando el audio.",
+            )
             return
         }
 
@@ -445,7 +473,13 @@ internal object TtsPlaybackStore {
 
         activeEngine.setSpeechRate(settings.rate.toFloat().coerceIn(0.1f, 4.0f))
         activeEngine.setPitch(settings.pitch.toFloat().coerceIn(0.1f, 2.0f))
-        applyVoice(activeEngine)
+        if (!applyVoice(activeEngine)) {
+            fail(
+                "No hay ninguna voz de texto a voz disponible. " +
+                    "Instala los datos de voz en los ajustes de texto a voz de Android.",
+            )
+            return
+        }
 
         var result = activeEngine.speak(
             paragraph.text,
@@ -467,7 +501,7 @@ internal object TtsPlaybackStore {
             )
         }
         if (result == TextToSpeech.ERROR) {
-            fail("The text-to-speech engine rejected the current paragraph.")
+            fail("El motor de texto a voz rechazó el párrafo actual.")
             return
         }
 
@@ -478,26 +512,53 @@ internal object TtsPlaybackStore {
         emitState()
     }
 
-    private fun applyVoice(activeEngine: TextToSpeech) {
+    /**
+     * Applies the selected voice, falling back to whatever voice the engine
+     * already has. Forcing [Locale.getDefault] here used to leave engines
+     * without data for the device language speaking silently.
+     */
+    private fun applyVoice(activeEngine: TextToSpeech): Boolean {
         val voiceIdentifier = settings.voiceIdentifier
-        if (voiceIdentifier.isNullOrBlank()) {
-            activeEngine.voice = activeEngine.defaultVoice
-            activeEngine.setLanguage(Locale.getDefault())
-            return
+        if (!voiceIdentifier.isNullOrBlank()) {
+            val selectedVoice = activeEngine.voices?.firstOrNull {
+                it.name == voiceIdentifier
+            }
+            if (selectedVoice != null) {
+                if (activeEngine.setVoice(selectedVoice) == TextToSpeech.SUCCESS) {
+                    return true
+                }
+                Log.w(
+                    TAG,
+                    "The selected TTS voice '$voiceIdentifier' was rejected; using the engine default.",
+                )
+            } else {
+                Log.w(
+                    TAG,
+                    "The selected TTS voice '$voiceIdentifier' is not available; using the engine default.",
+                )
+            }
         }
 
-        val selectedVoice = activeEngine.voices?.firstOrNull {
-            it.name == voiceIdentifier
+        if (activeEngine.voice != null) {
+            return true
         }
-        // Voice identifiers belong to one engine: after switching engines the
-        // saved id no longer exists, and keeping it would leave the engine on a
-        // language it cannot speak.
-        if (selectedVoice == null) {
-            activeEngine.voice = activeEngine.defaultVoice
-            activeEngine.setLanguage(Locale.getDefault())
-            return
+
+        val fallbackLocales = listOf(Locale.getDefault(), Locale.US, Locale.ENGLISH)
+        for (locale in fallbackLocales) {
+            val result = activeEngine.setLanguage(locale)
+            if (
+                result == TextToSpeech.LANG_AVAILABLE ||
+                result == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
+                result == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
+            ) {
+                return true
+            }
         }
-        activeEngine.voice = selectedVoice
+        Log.e(
+            TAG,
+            "No TTS voice is available for ${Locale.getDefault()} or English.",
+        )
+        return false
     }
 
     private fun advance(utteranceId: String) {
@@ -533,7 +594,11 @@ internal object TtsPlaybackStore {
     }
 
     private fun fail(message: String) {
+        Log.e(TAG, message)
+        generation += 1
+        engine?.stop()
         freezeDurationTimer()
+        abandonAudioFocus()
         state = TtsPlaybackState.ERROR
         errorListeners.emit(message)
         emitState()
@@ -670,7 +735,7 @@ internal object TtsPlaybackStore {
         override fun onError(utteranceId: String) {
             runOnOwner {
                 if (utteranceId == utteranceId(generation, currentIndex)) {
-                    fail("The text-to-speech engine failed while speaking.")
+                    fail("El motor de texto a voz falló durante la reproducción.")
                 }
             }
         }
@@ -682,14 +747,14 @@ internal object TtsPlaybackStore {
                     // usual reason a device stays silent right after starting.
                     val reason = when (errorCode) {
                         TextToSpeech.ERROR_NOT_INSTALLED_YET ->
-                            "The selected voice has no data installed on this device."
+                            "La voz seleccionada no tiene datos instalados en este dispositivo."
                         TextToSpeech.ERROR_SYNTHESIS ->
-                            "The engine could not synthesize the text; the selected voice may be missing its data."
+                            "El motor no pudo sintetizar el texto; puede que falten los datos de la voz."
                         TextToSpeech.ERROR_SERVICE ->
-                            "The text-to-speech engine could not be reached."
+                            "No se pudo conectar con el motor de texto a voz."
                         TextToSpeech.ERROR_NETWORK, TextToSpeech.ERROR_NETWORK_TIMEOUT ->
-                            "The voice needs a network connection to synthesize speech."
-                        else -> "The text-to-speech engine failed with error code $errorCode."
+                            "La voz necesita conexión a internet para sintetizar el texto."
+                        else -> "El motor de texto a voz falló con el código de error $errorCode."
                     }
                     fail(reason)
                 }

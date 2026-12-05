@@ -87,13 +87,13 @@ export const XP_PER_COMPLETED_NOVEL = 600;
 /**
  * Qi needed to leave `level` and reach the next one.
  *
- * The cost grows with the square of the level. It is tuned for a reader who
- * mixes long serials (3000+ chapters) with short ones (50-200): a long novel
- * lands around level 48, a hundred short novels around level 83, and the last
- * realm needs roughly 21,000 chapters, about one to two years of daily reading
- * at 30-45 chapters a day.
+ * The cost grows with the square of the level. Together with the 40-chapter
+ * daily cap this puts the maximum around 7.5M Qi, which is roughly three years
+ * for someone reading 100-200 chapters a day: the capped chapters provide
+ * 4,800 Qi/day, reading time adds 1,200-2,400 and completed novels top it off.
+ * Short and 3000+ chapter serials land within a few months of each other.
  */
-export const xpForLevel = (level: number): number => 400 + 12 * level * level;
+export const xpForLevel = (level: number): number => 1000 + 28 * level * level;
 
 /** Qi accumulated from level 1 up to the start of `level`. */
 export const totalXpForLevel = (level: number): number => {

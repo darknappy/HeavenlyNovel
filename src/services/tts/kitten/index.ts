@@ -24,13 +24,11 @@ export type KittenVoiceId = string;
 
 export const DEFAULT_KITTEN_VOICE: KittenVoiceId = 'Bella';
 
-const getKittenModuleForVoices = ():
-  | {
-      ALL_VOICES: string[];
-      voiceDisplayName: (voice: string) => string;
-      isFemaleVoice: (voice: string) => boolean;
-    }
-  | null => {
+const getKittenModuleForVoices = (): {
+  ALL_VOICES: string[];
+  voiceDisplayName: (voice: string) => string;
+  isFemaleVoice: (voice: string) => boolean;
+} | null => {
   try {
     const mod = require('@kittentts/react-native') as {
       ALL_VOICES?: string[];
