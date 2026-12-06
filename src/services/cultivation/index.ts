@@ -4,6 +4,7 @@ export interface CultivationStats {
   minutesRead: number;
   currentStreak: number;
   bestStreak: number;
+  bonusXp?: number;
 }
 
 export interface CultivationRealm {
@@ -13,11 +14,19 @@ export interface CultivationRealm {
   maxLevel: number;
 }
 
+export type CultivationAchievementCategory =
+  | 'chapters'
+  | 'minutes'
+  | 'novels'
+  | 'streak'
+  | 'level';
+
 export interface CultivationAchievement {
   id: string;
   title: string;
   description: string;
   icon: string;
+  category: CultivationAchievementCategory;
   current: number;
   target: number;
   unlocked: boolean;
@@ -37,6 +46,13 @@ export interface CultivationProgress {
 
 export const MAX_LEVEL = 93;
 export const DAILY_CHAPTER_XP_CAP = 40;
+export const XP_PER_CHAPTER = 120;
+export const XP_PER_MINUTE = 4;
+export const XP_PER_COMPLETED_NOVEL = 600;
+
+export const DAILY_CHAPTER_TARGET = 10;
+export const DAILY_MINUTE_TARGET = 30;
+export const DAILY_STREAK_TARGET = 1;
 
 export interface CultivationMission {
   id: string;
@@ -54,46 +70,44 @@ export const getDailyMissions = (
 ): CultivationMission[] => [
   {
     id: 'daily-chapters',
-    title: 'Lectura diaria',
-    description: 'Lee 5 capítulos hoy.',
-    current: Math.min(todayChapters, 5),
-    target: 5,
-    rewardXp: 5 * 120,
-    completed: todayChapters >= 5,
+    title: 'Refinar el Qi',
+    description: `Lee ${DAILY_CHAPTER_TARGET} capítulos hoy para estabilizar tu núcleo.`,
+    current: Math.min(todayChapters, DAILY_CHAPTER_TARGET),
+    target: DAILY_CHAPTER_TARGET,
+    rewardXp: DAILY_CHAPTER_TARGET * XP_PER_CHAPTER,
+    completed: todayChapters >= DAILY_CHAPTER_TARGET,
   },
   {
     id: 'daily-minutes',
-    title: 'Meditación',
-    description: 'Lee durante 20 minutos hoy.',
-    current: Math.min(todayMinutes, 20),
-    target: 20,
-    rewardXp: 20 * 4,
-    completed: todayMinutes >= 20,
+    title: 'Meditación del alba',
+    description: `Acumula ${DAILY_MINUTE_TARGET} minutos de lectura consciente.`,
+    current: Math.min(todayMinutes, DAILY_MINUTE_TARGET),
+    target: DAILY_MINUTE_TARGET,
+    rewardXp: DAILY_MINUTE_TARGET * XP_PER_MINUTE,
+    completed: todayMinutes >= DAILY_MINUTE_TARGET,
   },
   {
     id: 'daily-streak',
-    title: 'Constancia',
-    description: 'Mantén tu racha de lectura.',
-    current: todayChapters > 0 ? 1 : 0,
-    target: 1,
-    rewardXp: 50,
-    completed: todayChapters > 0,
+    title: 'Sellar la constancia',
+    description: 'Lee al menos un capítulo y mantén viva tu racha.',
+    current: todayChapters > 0 ? DAILY_STREAK_TARGET : 0,
+    target: DAILY_STREAK_TARGET,
+    rewardXp: DAILY_STREAK_TARGET * XP_PER_CHAPTER,
+    completed: todayChapters >= DAILY_STREAK_TARGET,
   },
 ];
-export const XP_PER_CHAPTER = 120;
-export const XP_PER_MINUTE = 4;
-export const XP_PER_COMPLETED_NOVEL = 600;
 
 /**
  * Qi needed to leave `level` and reach the next one.
  *
- * The cost grows with the square of the level. Together with the 40-chapter
- * daily cap this puts the maximum around 7.5M Qi, which is roughly three years
- * for someone reading 100-200 chapters a day: the capped chapters provide
- * 4,800 Qi/day, reading time adds 1,200-2,400 and completed novels top it off.
- * Short and 3000+ chapter serials land within a few months of each other.
+ * The quadratic term carries the long climb and the linear term keeps early
+ * levels from being too cheap. Including the daily missions the maximum lands
+ * around 9.78M Qi: roughly three years for someone reading 100-200 chapters a
+ * day, while short and 3000+ chapter serials stay within a few months of each
+ * other.
  */
-export const xpForLevel = (level: number): number => 1000 + 28 * level * level;
+export const xpForLevel = (level: number): number =>
+  1000 + 36 * level * level + 45 * level;
 
 /** Qi accumulated from level 1 up to the start of `level`. */
 export const totalXpForLevel = (level: number): number => {
@@ -170,7 +184,8 @@ export const CULTIVATION_REALMS: CultivationRealm[] = [
 export const calculateXp = (stats: CultivationStats): number =>
   stats.chaptersRead * XP_PER_CHAPTER +
   stats.minutesRead * XP_PER_MINUTE +
-  stats.completedNovels * XP_PER_COMPLETED_NOVEL;
+  stats.completedNovels * XP_PER_COMPLETED_NOVEL +
+  (stats.bonusXp ?? 0);
 
 export const levelFromXp = (xp: number): number => {
   if (!Number.isFinite(xp) || xp <= 0) {
@@ -190,82 +205,129 @@ export const getRealmForLevel = (level: number): CultivationRealm =>
     realm => level >= realm.minLevel && level <= realm.maxLevel,
   ) ?? CULTIVATION_REALMS[CULTIVATION_REALMS.length - 1];
 
+const buildTargets = (values: number[]): number[] => {
+  const seen = new Set<number>();
+  return values.filter(value => {
+    if (!Number.isInteger(value) || value <= 0 || seen.has(value)) {
+      return false;
+    }
+    seen.add(value);
+    return true;
+  });
+};
+
+const range = (start: number, end: number, step: number): number[] => {
+  const values: number[] = [];
+  for (let value = start; value <= end; value += step) {
+    values.push(value);
+  }
+  return values;
+};
+
+// 560 milestones are generated from these five tracks. The thresholds grow
+// slowly at first and then in wider steps so a new achievement is always
+// within reach without flooding the early game with unlocks.
+const CHAPTER_TARGETS = buildTargets([
+  ...range(1, 10, 1),
+  ...range(15, 100, 10),
+  100,
+  ...range(125, 500, 25),
+  ...range(600, 1000, 100),
+  ...range(1250, 10000, 250),
+  ...range(11000, 50000, 1000),
+]);
+
+const MINUTE_TARGETS = buildTargets([
+  ...range(5, 60, 5),
+  ...range(75, 300, 15),
+  ...range(330, 600, 30),
+  ...range(660, 1800, 60),
+  ...range(1900, 5000, 100),
+  ...range(5250, 10000, 250),
+  ...range(11000, 15000, 500),
+]);
+
+const NOVEL_TARGETS = range(1, 116, 1);
+const STREAK_TARGETS = range(1, 116, 1);
+const LEVEL_TARGETS = range(1, MAX_LEVEL, 1);
+
 export const getAchievements = (
   stats: CultivationStats,
 ): CultivationAchievement[] => {
-  const definitions = [
+  const level = levelFromXp(calculateXp(stats));
+  const groups: {
+    category: CultivationAchievementCategory;
+    title: string;
+    suffix: string;
+    icon: string;
+    current: number;
+    targets: number[];
+    description: (target: number) => string;
+  }[] = [
     {
-      id: 'first-chapter',
-      title: 'Primer paso',
-      description: 'Lee tu primer capítulo.',
+      category: 'chapters',
+      title: 'Pergamino del Qi',
+      suffix: 'Tomo',
       icon: 'book-open-page-variant-outline',
       current: stats.chaptersRead,
-      target: 1,
+      targets: CHAPTER_TARGETS,
+      description: target =>
+        `Lee ${target} capítulos para refinar tu Qi y avanzar por los pergaminos.`,
     },
     {
-      id: 'twenty-five-chapters',
-      title: 'Camino del lector',
-      description: 'Lee 25 capítulos.',
-      icon: 'bookmark-multiple-outline',
-      current: stats.chaptersRead,
-      target: 25,
-    },
-    {
-      id: 'hundred-chapters',
-      title: 'Cien pergaminos',
-      description: 'Lee 100 capítulos.',
-      icon: 'bookshelf',
-      current: stats.chaptersRead,
-      target: 100,
-    },
-    {
-      id: 'first-novel',
-      title: 'Obra completada',
-      description: 'Termina una novela.',
-      icon: 'trophy-outline',
-      current: stats.completedNovels,
-      target: 1,
-    },
-    {
-      id: 'five-novels',
-      title: 'Bibliotecario celestial',
-      description: 'Termina 5 novelas.',
-      icon: 'library-shelves',
-      current: stats.completedNovels,
-      target: 5,
-    },
-    {
-      id: 'ten-hours',
-      title: 'Meditación profunda',
-      description: 'Acumula 600 minutos de lectura.',
+      category: 'minutes',
+      title: 'Meditación del alba',
+      suffix: 'Nivel',
       icon: 'timer-sand',
       current: stats.minutesRead,
-      target: 600,
+      targets: MINUTE_TARGETS,
+      description: target =>
+        `Acumula ${target} minutos de lectura consciente para templar tu espíritu.`,
     },
     {
-      id: 'seven-day-streak',
-      title: 'Ritmo constante',
-      description: 'Lee durante 7 días seguidos.',
+      category: 'novels',
+      title: 'Crónica sellada',
+      suffix: 'Tomo',
+      icon: 'bookshelf',
+      current: stats.completedNovels,
+      targets: NOVEL_TARGETS,
+      description: target =>
+        `Completa ${target} novelas para expandir tu biblioteca espiritual.`,
+    },
+    {
+      category: 'streak',
+      title: 'Voluntad celestial',
+      suffix: 'Nivel',
       icon: 'fire',
       current: stats.bestStreak,
-      target: 7,
+      targets: STREAK_TARGETS,
+      description: target =>
+        `Mantén una racha de ${target} días de cultivo sin romper la armonía.`,
     },
     {
-      id: 'thirty-day-streak',
-      title: 'Voluntad de hierro',
-      description: 'Lee durante 30 días seguidos.',
+      category: 'level',
+      title: 'Reino del cultivo',
+      suffix: 'Nivel',
       icon: 'meditation',
-      current: stats.bestStreak,
-      target: 30,
+      current: level,
+      targets: LEVEL_TARGETS,
+      description: target =>
+        `Alcanza el nivel ${target} de cultivo y asciende de reino.`,
     },
   ];
 
-  return definitions.map(({ current, target, ...achievement }) => ({
-    ...achievement,
-    current: Math.min(current, target),
-    target,
-    unlocked: current >= target,
-  }));
+  return groups.flatMap(group =>
+    group.targets.map(target => ({
+      id: `${group.category}-${target}`,
+      title: `${group.title} · ${group.suffix} ${target}`,
+      description: group.description(target),
+      icon: group.icon,
+      category: group.category,
+      current: Math.min(group.current, target),
+      target,
+      unlocked: group.current >= target,
+    })),
+  );
 };
 
 export const getCultivationProgress = (
