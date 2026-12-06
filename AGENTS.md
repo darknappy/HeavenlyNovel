@@ -4,11 +4,22 @@ Guidance for AI coding agents working in this repository.
 
 ## Project overview
 
-LNReader is a free, open-source light novel reader for Android, built with
-React Native (Expo) and TypeScript. Content is fetched at runtime by
-JavaScript "plugins" (per-source scrapers) rather than bundled with the app.
-Plugin _requests_ live in a separate repo, [lnreader-plugins](https://github.com/lnreader/lnreader-plugins);
-this repo is the reader app itself.
+Heavenly Novel is a personal fork of [LNReader](https://github.com/lnreader/lnreader)
+for Android, built with React Native (Expo) and TypeScript. It keeps LNReader's
+plugin engine and library, and adds an AMOLED theme, keyless translation with
+preloading, a local ePub/PDF library, on-device neural TTS and a cultivation
+system that grows with reading.
+
+- Android package: `com.heavenly.novel` (debug builds use
+  `com.heavenly.novel.debug`).
+- Content is fetched at runtime by JavaScript "plugins" (per-source scrapers)
+  rather than bundled with the app.
+- Plugin _requests_ live in a separate repo,
+  [lnreader-plugins](https://github.com/lnreader/lnreader-plugins); this repo is
+  the reader app itself.
+- Upstream LNReader is the reference for the shared reader/library code, but
+  fork-specific behavior (TTS, translation, cultivation, theming) takes
+  precedence here.
 
 ## Setup
 
@@ -16,13 +27,17 @@ this repo is the reader app itself.
 pnpm install
 ```
 
-- Node >= 22.13.0, pnpm (see `packageManager` in `package.json`, currently pnpm@11.20.0).
+- Node >= 22.13.0, pnpm (see `packageManager` in `package.json`, currently
+  pnpm@11.20.0).
 - This is a React Native/Expo app targeting Android; there is no web or iOS
   build target maintained here. Building/running the app requires an Android
   SDK and a device/emulator, which is generally not available in an agent
   sandbox — prefer running lint, type-check, and tests to verify changes.
 - See `CONTRIBUTING.md` (and `CONTRIBUTING-NIX.md` for a Nix-based dev shell)
   for full local Android setup instructions.
+- On Windows shells where `pnpm` is not on `PATH`, use the local binaries, e.g.
+  `node_modules\.bin\jest.cmd`, `node_modules\.bin\tsc.cmd`,
+  `node_modules\.bin\eslint.cmd` and `node_modules\.bin\prettier.cmd`.
 
 ## Commands
 
@@ -63,6 +78,21 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 - Don't add comments that just restate what the code does; only comment
   non-obvious "why" (workarounds, invariants, native/platform quirks).
 
+## Security and secrets
+
+- **Never commit API keys, tokens, keystores or signing passwords.** The app
+  must not ship a Google (or any other) API key.
+- Google Translate is keyless by design: it uses the public
+  `translate_a/single` endpoint with `clients5` and per-paragraph fallbacks.
+  Do not reintroduce the removed `translateHtml` endpoint or a bundled key.
+- Optional keys for Gemini, LibreTranslate and Microsoft are entered by the
+  user in **Ajustes → Traducción** and stored locally. Microsoft falls back to
+  the free Edge endpoint when its key is empty.
+- If a secret was exposed, revoke/rotate it and treat it as compromised:
+  deleting it from the code does not remove it from git history.
+- Release signing material comes from GitHub secrets
+  (`RELEASE_KEYSTORE_*`, `RELEASE_KEY_*`); never hardcode it.
+
 ## Localization (i18n)
 
 - `src/i18n/languages/en/strings.json` is the source-of-truth string file —
@@ -71,6 +101,65 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   (see `crowdin.yml`); don't edit or "fix" translated strings in those files.
 - After adding/changing keys in `en/strings.json`, run
   `pnpm run generate:string-types` to regenerate the associated TypeScript types.
+
+## Fork-specific architecture
+
+### Translation
+
+- Providers live in `src/services/translation/providers` and are exposed by
+  `src/services/translation`: `google`, `libre`, `gemini` and `microsoft`.
+- `translateChapterHtml` (`src/services/translation/index.ts`) injects the
+  novel's glossary, checks durable/MMKV caches, then translates and stores the
+  result per chapter, target language and provider.
+- The reader preloads the next chapter's translation when auto-translate is on.
+  Keep the cache key and preloading behavior intact when changing providers.
+- Translation batching respects per-provider character/batch limits; don't
+  send a whole chapter as one request for providers that expect paragraphs.
+
+### Local TTS
+
+- Providers are `system`, `kokoro`, `supertonic` and `kitten`. The on-device
+  engines live in `src/services/tts/{kokoro,supertonic,kitten}`.
+- **All local engines must use `createLocalTtsSession` from
+  `src/services/tts/localSession.ts`.** It owns the `AudioContext`, the
+  prebuffer, the lookahead limit, progress timers, the sleep timer and the
+  single synthesis pump. Do not schedule audio chunks directly from an engine.
+- The shared session prevents overlaps by scheduling chunks only after the
+  audio clock, never in the past. It also keeps a single producer so pause,
+  skip, stop and a new playback cannot synthesize twice at once.
+- `load()` emits `paused`, not `idle`: `idle` resets the reader's WebView queue
+  in `assets/reader/js/core.js`. Keep that behavior unless you also change the
+  WebView contract.
+- `synthesizeStop()` is optional because Kitten does not expose it. Pause/skip
+  waits for the in-flight `generate` to finish before synthesizing again.
+- `useTtsSession` keeps a module-level `speechOwner`; when another reader takes
+  over speech, the previous local session is stopped. Preserve that invariant
+  when adding engines or changing reader lifecycle.
+- Manual models are imported from a folder via `src/services/tts/manualModels.ts`.
+  File names may arrive URL-encoded (for example `voice_styles%2FF1.json`), so
+  matching uses the decoded basename. Keep that when adding model files.
+- Model loading must degrade gracefully when a native module is missing; do not
+  crash at import time. `loadKokoroPipeline`, `loadSupertonicPipeline` and
+  `loadKittenInstance` are the integration points.
+- Model downloads are cached in app storage; manual imports copy the selected
+  files into app storage and point the engines at them.
+
+### Cultivation
+
+- All progress is local; there are no accounts or servers.
+- The system has 500+ achievements, daily missions and realms up to the maximum
+  level (~93, roughly three years of daily reading). The XP formula and curve
+  are documented in `README.md`; don't change them casually.
+
+### Reader WebView
+
+- The reader renders chapters in a WebView. `assets/reader/js/core.js` owns the
+  page queue, chapter swaps, progress and playback state.
+- Native code communicates with it through the message contract in
+  `src/screens/reader/components/WebViewReader.tsx` and the reader assets.
+- Some sources (NOVA) require a browser challenge; the plugin manager resolves
+  it through a separate hidden WebView fallback. Keep that path when touching
+  `src/plugins/pluginManager.ts`.
 
 ## Repository layout
 
@@ -83,10 +172,15 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 - `src/navigators` – React Navigation stack/tab setup
 - `src/plugins` – plugin manager and plugin type definitions (not the plugin
   source scrapers themselves, which live in the separate lnreader-plugins repo)
-- `src/screens` – feature screens (library, browse, novel, reader, settings, etc.)
-- `src/services` – background tasks, downloads, backups, trackers, EPUB export, updates
-- `src/theme` – Material3 theming
+- `src/screens` – feature screens (library, browse, novel, reader, settings,
+  cultivation, stats, etc.)
+- `src/services` – background tasks, downloads, backups, trackers, EPUB export,
+  updates
+- `src/services/translation` – providers, batching, cache and glossary injection
+- `src/services/tts` – local engines, shared playback session and manual models
+- `src/theme` – Material3 theming, including Heavenly AMOLED
 - `src/utils` – general utilities
+- `assets/reader` – WebView reader HTML/CSS/JS
 - `drizzle/` – generated SQL migrations (see `pnpm run generate:db-migration`)
 - `modules/` – native modules (Nitro modules: epub, tts, file, zip-archive, etc.)
 - `test/` – Jest global mocks and the shared `test-utils.tsx` render helpers
@@ -113,6 +207,12 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   `mockReturnValue` failures, test isolation).
 - Global mocks for native modules and database queries live in `test/mocks/`;
   hook-specific mocks live in `src/hooks/__mocks__` and `src/hooks/__tests__/mocks.ts`.
+- When changing local TTS, run the TTS suites
+  (`src/services/tts/__tests__`, `src/screens/reader/hooks/__tests__/useTtsSession.test.ts`
+  and `src/screens/reader/utils/__tests__/ttsQueue.test.ts`) as well as
+  `type-check`. If the full `rn` suite reports environment failures in
+  unrelated suites, confirm with the targeted test file before changing shared
+  mocks or timers.
 
 ## Database changes
 
@@ -121,6 +221,24 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 - After changing the schema, generate a migration rather than hand-writing
   SQL: `pnpm run generate:db-migration`. Do not edit files under `drizzle/`
   by hand.
+
+## Releases
+
+- Releases are built in GitHub Actions, not locally.
+- `Release Android` (`.github/workflows/release.yml`) is manual
+  (`workflow_dispatch`) with a `Patch`/`Minor`/`Major` bump and is restricted to
+  the configured release actor. It runs `pnpm release:prepare <version>`, builds
+  split APKs with Gradle, signs them with the `RELEASE_*` secrets, packages
+  `HeavenlyNovel-v<version>-<abi>.apk` plus the sourcemap, pushes the release
+  commit, and creates a **draft** GitHub release.
+- The release script updates `package.json`, `app.json` and the issue templates.
+  The version shown in `README.md` is manual — update it when preparing release
+  docs.
+- `Build Personal APK` (`.github/workflows/build-personal.yml`) builds
+  `HeavenlyNovel-personal-*` artifacts for device testing; it is manual except
+  for changes to the workflow file itself.
+- Don't hand-edit generated Android files or commit `android/`; the workflow
+  runs `expo prebuild` from scratch.
 
 ## PR / commit conventions
 
