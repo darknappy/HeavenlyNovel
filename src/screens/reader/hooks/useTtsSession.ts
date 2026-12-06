@@ -49,6 +49,9 @@ const takeSpeech = (owner: object) => {
   }
 };
 
+const isLocalProvider = (provider: TtsProvider | null) =>
+  provider === 'kokoro' || provider === 'supertonic' || provider === 'kitten';
+
 export const useTtsSession = ({
   provider = 'system',
 }: { provider?: TtsProvider } = {}) => {
@@ -273,6 +276,11 @@ export const useTtsSession = ({
     const owner = ownerRef.current;
     const onSpeechOwnerChange = () => {
       if (speechOwner !== owner) {
+        // Local engines each own their audio context, so unlike the shared
+        // native player they keep sounding unless this hook stops them.
+        if (isLocalProvider(sessionProviderRef.current)) {
+          void sessionRef.current?.stop().catch(() => undefined);
+        }
         // Another hook loaded speech, so this one shows none.
         loadGenerationRef.current += 1;
         setState('idle');

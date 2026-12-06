@@ -78,7 +78,7 @@ export const getManualTtsModel = <T extends ManualTtsProvider>(
     : undefined;
 };
 
-type ScannedFile = {
+export type ScannedFile = {
   file: File;
   name: string;
   lowerName: string;
@@ -112,7 +112,10 @@ type KittenSelection = {
   voices: ScannedFile;
 };
 
-type ModelSelection = KokoroSelection | SupertonicSelection | KittenSelection;
+export type ModelSelection =
+  | KokoroSelection
+  | SupertonicSelection
+  | KittenSelection;
 
 const decodeName = (name: string): string => {
   try {
@@ -120,6 +123,21 @@ const decodeName = (name: string): string => {
   } catch {
     return name;
   }
+};
+
+/**
+ * Hugging Face's download links encode the folder separator, so a file under
+ * `voice_styles/` can arrive as `voice_styles%2FF1.json`. The encoded name is
+ * decoded here as well as while scanning, and matching always uses the final
+ * segment so a decoded slash never hides the file name.
+ */
+const baseName = (name: string): string => {
+  const decoded = decodeName(name);
+  const separator = Math.max(
+    decoded.lastIndexOf('/'),
+    decoded.lastIndexOf('\\'),
+  );
+  return separator >= 0 ? decoded.slice(separator + 1) : decoded;
 };
 
 const scanDirectory = (directory: Directory, depth = 0): ScannedFile[] => {
@@ -180,10 +198,16 @@ const detectKokoro = (files: ScannedFile[]): KokoroSelection | undefined => {
     return undefined;
   }
 
-  const phonemizers = files.filter(file => PHONEMIZER_PATTERN.test(file.name));
+  const phonemizers = files.filter(file =>
+    PHONEMIZER_PATTERN.test(baseName(file.name)),
+  );
   const phonemizer =
-    phonemizers.find(file => /^phonemizer_es\.pte$/i.test(file.name)) ??
-    phonemizers.find(file => /^phonemizer_en[-_]us\.pte$/i.test(file.name)) ??
+    phonemizers.find(file =>
+      /^phonemizer_es\.pte$/i.test(baseName(file.name)),
+    ) ??
+    phonemizers.find(file =>
+      /^phonemizer_en[-_]us\.pte$/i.test(baseName(file.name)),
+    ) ??
     phonemizers[0];
   if (!phonemizer) {
     return undefined;
@@ -191,7 +215,7 @@ const detectKokoro = (files: ScannedFile[]): KokoroSelection | undefined => {
 
   const voices: { id: string; file: ScannedFile }[] = [];
   for (const file of files) {
-    const match = file.name.match(KOKORO_VOICE_PATTERN);
+    const match = baseName(file.name).match(KOKORO_VOICE_PATTERN);
     if (match) {
       voices.push({ id: match[1], file });
     }
@@ -200,7 +224,7 @@ const detectKokoro = (files: ScannedFile[]): KokoroSelection | undefined => {
     return undefined;
   }
 
-  const langMatch = phonemizer.name.match(PHONEMIZER_PATTERN);
+  const langMatch = baseName(phonemizer.name).match(PHONEMIZER_PATTERN);
   const detectedLanguage = langMatch?.[1]?.toLowerCase().replace('_', '-');
   const language =
     detectedLanguage === 'en' ? 'en-us' : detectedLanguage ?? 'es';
@@ -230,12 +254,12 @@ const detectSupertonic = (
   const textEncoder = pickPreferredPte(files, 'text_encoder');
   const vocoder = pickPreferredPte(files, 'vocoder');
   const unicodeIndexer = files.find(
-    file => file.lowerName === 'unicode_indexer.json',
+    file => baseName(file.lowerName) === 'unicode_indexer.json',
   );
 
   const voiceStyles: { id: string; file: ScannedFile }[] = [];
   for (const file of files) {
-    const match = file.name.match(SUPERTONIC_VOICE_PATTERN);
+    const match = baseName(file.name).match(SUPERTONIC_VOICE_PATTERN);
     if (match) {
       voiceStyles.push({ id: match[1].toUpperCase(), file });
     }
@@ -264,8 +288,8 @@ const detectSupertonic = (
 };
 
 const detectKitten = (files: ScannedFile[]): KittenSelection | undefined => {
-  const onnx = files.find(file => file.lowerName.endsWith('.onnx'));
-  const voices = files.find(file => file.lowerName === 'voices.npz');
+  const onnx = files.find(file => baseName(file.lowerName).endsWith('.onnx'));
+  const voices = files.find(file => baseName(file.lowerName) === 'voices.npz');
   if (!onnx || !voices) {
     return undefined;
   }
@@ -279,7 +303,7 @@ const detectKitten = (files: ScannedFile[]): KittenSelection | undefined => {
   return { provider: 'kitten', model, onnx, voices };
 };
 
-const detectModel = (files: ScannedFile[]): ModelSelection | undefined =>
+export const detectModel = (files: ScannedFile[]): ModelSelection | undefined =>
   detectKitten(files) ?? detectSupertonic(files) ?? detectKokoro(files);
 
 const isPickerCancelled = (error: unknown): boolean =>
@@ -342,31 +366,43 @@ const copySelection = async (
 
   switch (selection.provider) {
     case 'kokoro':
-      await copy(selection.durationPredictor, selection.durationPredictor.name);
-      await copy(selection.synthesizer, selection.synthesizer.name);
-      await copy(selection.phonemizer, selection.phonemizer.name);
+      await copy(
+        selection.durationPredictor,
+        baseName(selection.durationPredictor.name),
+      );
+      await copy(selection.synthesizer, baseName(selection.synthesizer.name));
+      await copy(selection.phonemizer, baseName(selection.phonemizer.name));
       if (selection.tagger) {
-        await copy(selection.tagger, selection.tagger.name);
+        await copy(selection.tagger, baseName(selection.tagger.name));
       }
       if (selection.lexicon) {
-        await copy(selection.lexicon, selection.lexicon.name);
+        await copy(selection.lexicon, baseName(selection.lexicon.name));
       }
       for (const voice of selection.voices) {
         await copy(voice.file, `${voice.id}.bin`);
       }
       break;
     case 'supertonic':
-      await copy(selection.durationPredictor, selection.durationPredictor.name);
-      await copy(selection.vectorEstimator, selection.vectorEstimator.name);
-      await copy(selection.textEncoder, selection.textEncoder.name);
-      await copy(selection.vocoder, selection.vocoder.name);
-      await copy(selection.unicodeIndexer, selection.unicodeIndexer.name);
+      await copy(
+        selection.durationPredictor,
+        baseName(selection.durationPredictor.name),
+      );
+      await copy(
+        selection.vectorEstimator,
+        baseName(selection.vectorEstimator.name),
+      );
+      await copy(selection.textEncoder, baseName(selection.textEncoder.name));
+      await copy(selection.vocoder, baseName(selection.vocoder.name));
+      await copy(
+        selection.unicodeIndexer,
+        baseName(selection.unicodeIndexer.name),
+      );
       for (const style of selection.voiceStyles) {
         await copy(style.file, `${style.id}.json`);
       }
       break;
     case 'kitten':
-      await copy(selection.onnx, selection.onnx.name);
+      await copy(selection.onnx, baseName(selection.onnx.name));
       await copy(selection.voices, 'voices.npz');
       break;
   }
