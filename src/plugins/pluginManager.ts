@@ -28,6 +28,12 @@ import {
   fetchViaWebviewForSite,
   HiddenWebviewFetchOptions,
 } from './helpers/hiddenWebview';
+import {
+  isNovaChallenge,
+  isNovaSite,
+  tryFetchChallengeViaWebview,
+  tryFetchNovaSearchViaWebview,
+} from './helpers/challengeFallback';
 import { FilterOption, FilterTypes } from './types/filterTypes';
 import { isUrlAbsolute } from './helpers/isAbsoluteUrl';
 import {
@@ -65,6 +71,83 @@ const packages: Record<string, any> = {
 
 const initPlugin = (pluginId: string, rawCode: string) => {
   try {
+    const fetchWithChallengeFallback = async (
+      url: string,
+      init?: Parameters<typeof fetchApi>[1],
+    ): Promise<Response> => {
+      const site = plugins[pluginId]?.site;
+      const isNovaSearch =
+        init?.method?.toUpperCase() === 'POST' &&
+        /\/wp-admin\/admin-ajax\.php/i.test(url);
+
+      const response = await fetchApi(url, init);
+
+      if (!site) {
+        return response;
+      }
+
+      if (isNovaSearch) {
+        const contentType =
+          response.headers.get('content-type')?.toLowerCase() ?? '';
+        if (!response.ok || !contentType.includes('json')) {
+          const fallback = await tryFetchNovaSearchViaWebview(site, init?.body);
+          if (fallback) {
+            return fallback;
+          }
+          if (isNovaSite(site)) {
+            throw createPluginError(PluginError.Cloudflare, {
+              status: response.status || 403,
+              message:
+                'NOVA está verificando el navegador. Espera unos segundos y vuelve a intentarlo.',
+              url,
+            });
+          }
+        }
+        return response;
+      }
+
+      if (response.status === 403 || response.status === 503) {
+        const fallback = await tryFetchChallengeViaWebview(url, site);
+        if (fallback) {
+          return fallback;
+        }
+        if (isNovaSite(site)) {
+          throw createPluginError(PluginError.Cloudflare, {
+            status: response.status,
+            message:
+              'NOVA está verificando el navegador. Espera unos segundos y vuelve a intentarlo.',
+            url,
+          });
+        }
+      }
+
+      // NOVA sometimes serves the challenge with a 200 status, so peek at the
+      // HTML before the plugin parses an empty page.
+      if (isNovaSite(site) && response.ok) {
+        const contentType = response.headers.get('content-type') ?? '';
+        if (contentType.includes('text/html')) {
+          const html = await response.clone().text();
+          if (
+            isNovaChallenge(html) ||
+            isChallengeHtml(html, url, response.url)
+          ) {
+            const fallback = await tryFetchChallengeViaWebview(url, site);
+            if (fallback) {
+              return fallback;
+            }
+            throw createPluginError(PluginError.Cloudflare, {
+              status: 403,
+              message:
+                'NOVA está verificando el navegador. Espera unos segundos y vuelve a intentarlo.',
+              url,
+            });
+          }
+        }
+      }
+
+      return response;
+    };
+
     const _require = (packageName: string) => {
       if (packageName === '@libs/storage') {
         return {
@@ -75,7 +158,7 @@ const initPlugin = (pluginId: string, rawCode: string) => {
       }
       if (packageName === '@libs/fetch') {
         return {
-          fetchApi,
+          fetchApi: fetchWithChallengeFallback,
           fetchText,
           fetchProto,
           fetchViaWebview: (

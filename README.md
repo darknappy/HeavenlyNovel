@@ -87,9 +87,12 @@ Todo el progreso se calcula y se guarda localmente, sin cuentas ni servidores:
 - Cada capítulo leído otorga Qi de cultivo.
 - El tiempo de lectura y los libros completados también suman.
 - La energía acumulada se convierte en niveles y reinos:
-  **Alma Naciente → Fundamento del Qi → Núcleo Dorado → Alma Inmortal →
-  Gran Ascensión**.
-- Logros por capítulos, novelas completadas, minutos y rachas.
+  **Alma Naciente → Fundamento del Qi → Condensación del Núcleo → Formación del
+  Alma → Núcleo Dorado → Mar de la Conciencia → Cuerpo Inmortal → Semi-Inmortal
+  → Inmortal Verdadero → Gran Ascensión**.
+- Más de 500 logros de cultivo por capítulos, novelas completadas, minutos,
+  rachas y niveles.
+- Misiones diarias de cultivación que otorgan Qi permanente al reclamarlas.
 - La pantalla **Mi cultivo** muestra el nivel, la barra de progreso, los logros
   y las estadísticas de lectura.
 
@@ -97,13 +100,13 @@ Fórmula base:
 
 ```text
 Qi = capítulosLeídos × 120 + minutosLeídos × 4 + novelasCompletadas × 600
-Coste del nivel n = 400 + 12 × n² de Qi
+Coste del nivel n = 1.000 + 36 × n² + 45 × n de Qi
 ```
 
 La curva está pensada para quien mezcla seriales de 3.000 capítulos con novelas
-de 50-200: una novela larga ronda el nivel 48, cien novelas cortas el 83, y el
-nivel máximo (93) pide unos 21.000 capítulos, entre uno y dos años leyendo
-30-45 capítulos al día.
+de 50-200: una novela larga ronda el nivel 31, cien novelas cortas el 54, y el
+nivel máximo (93) pide unos 9,78 millones de Qi, alrededor de tres años leyendo
+100-200 capítulos al día y reclamando las misiones diarias.
 
 ### Todo lo bueno de LNReader
 

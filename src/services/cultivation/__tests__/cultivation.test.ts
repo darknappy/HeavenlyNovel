@@ -1,11 +1,17 @@
 import {
   calculateXp,
   getCultivationProgress,
+  getDailyMissions,
   getRealmForLevel,
   levelFromXp,
   MAX_LEVEL,
+  XP_PER_CHAPTER,
+  XP_PER_MINUTE,
   xpForLevel,
 } from '../index';
+
+const DAILY_MISSION_XP =
+  10 * XP_PER_CHAPTER + 30 * XP_PER_MINUTE + XP_PER_CHAPTER;
 
 const stats = (overrides = {}) => ({
   chaptersRead: 0,
@@ -44,6 +50,7 @@ describe('cultivation', () => {
   it('needs around three years of reading 100-200 chapters a day', () => {
     // The database only grants chapter XP for the first 40 chapters of each
     // day, while minutes and completed novels keep counting for everything.
+    // A dedicated reader also claims the three daily missions every day.
     const afterDays = (
       chaptersPerDay: number,
       days: number,
@@ -53,11 +60,15 @@ describe('cultivation', () => {
         chaptersRead: Math.min(chaptersPerDay, 40) * days,
         minutesRead: chaptersPerDay * 3 * days,
         completedNovels: Math.floor((chaptersPerDay * days) / novelLength),
+        bonusXp: DAILY_MISSION_XP * days,
       });
 
     const oneYear = getCultivationProgress(afterDays(100, 365, 400));
     expect(oneYear.isMaxLevel).toBe(false);
     expect(oneYear.level).toBeGreaterThan(55);
+
+    const twoYearsAt200 = getCultivationProgress(afterDays(200, 730, 400));
+    expect(twoYearsAt200.isMaxLevel).toBe(false);
 
     const threeYearsAt100 = getCultivationProgress(afterDays(100, 1095, 400));
     expect(threeYearsAt100.isMaxLevel).toBe(false);
@@ -70,13 +81,36 @@ describe('cultivation', () => {
     expect(shortNovels.isMaxLevel).toBe(true);
 
     const longNovels = getCultivationProgress(afterDays(150, 1095, 3000));
-    expect(longNovels.level).toBeGreaterThanOrEqual(90);
+    expect(longNovels.level).toBeGreaterThanOrEqual(85);
+  });
+
+  it('pays daily missions according to the same XP rates', () => {
+    const missions = getDailyMissions(10, 30);
+    expect(missions).toHaveLength(3);
+    expect(missions.every(mission => mission.completed)).toBe(true);
+    expect(missions[0].rewardXp).toBe(10 * XP_PER_CHAPTER);
+    expect(missions[1].rewardXp).toBe(30 * XP_PER_MINUTE);
+    expect(missions[2].rewardXp).toBe(XP_PER_CHAPTER);
+    expect(getDailyMissions(0, 0).some(mission => mission.completed)).toBe(
+      false,
+    );
   });
 
   it('maps levels to realms', () => {
     expect(getRealmForLevel(1).name).toBe('Alma Naciente');
     expect(getRealmForLevel(45).name).toBe('Núcleo Dorado');
     expect(getRealmForLevel(MAX_LEVEL).name).toBe('Gran Ascensión');
+  });
+
+  it('generates more than five hundred cultivation achievements', () => {
+    const progress = getCultivationProgress(stats());
+    expect(progress.achievements.length).toBeGreaterThanOrEqual(500);
+    expect(
+      new Set(progress.achievements.map(achievement => achievement.id)).size,
+    ).toBe(progress.achievements.length);
+    expect(
+      new Set(progress.achievements.map(achievement => achievement.category)),
+    ).toEqual(new Set(['chapters', 'minutes', 'novels', 'streak', 'level']));
   });
 
   it('unlocks achievements from local stats', () => {
@@ -89,14 +123,14 @@ describe('cultivation', () => {
 
     expect(unlocked).toEqual(
       expect.arrayContaining([
-        'first-chapter',
-        'twenty-five-chapters',
-        'hundred-chapters',
-        'first-novel',
-        'ten-hours',
+        'chapters-1',
+        'chapters-25',
+        'chapters-100',
+        'novels-1',
+        'minutes-600',
       ]),
     );
-    expect(unlocked).not.toContain('five-novels');
+    expect(unlocked).not.toContain('novels-5');
   });
 
   it('keeps progress at 100% once the maximum level is reached', () => {
