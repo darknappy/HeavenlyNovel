@@ -5,8 +5,9 @@
 Heavenly Novel es un fork personal de [LNReader](https://github.com/lnreader/lnreader)
 pensado para Android. Conserva el motor de plugins y la biblioteca de LNReader,
 pero cambia la identidad de la app, la estética y la experiencia de lectura:
-tema AMOLED real, traducción con precarga, biblioteca local de ePub/PDF y un
-sistema de cultivo que crece con cada capítulo leído.
+tema AMOLED real, traducción con precarga, biblioteca local de ePub/PDF, TTS
+neuronal en el dispositivo y un sistema de cultivo que crece con cada capítulo
+leído.
 
 > El contenido no viene incluido en la app. Los plugins son scrapers que se
 > ejecutan en el dispositivo para consultar fuentes públicas de terceros.
@@ -20,7 +21,7 @@ sistema de cultivo que crece con cada capítulo leído.
 | Nombre          | Heavenly Novel                                                        |
 | Paquete Android | `com.heavenly.novel`                                                  |
 | Plataforma      | Android (React Native + Expo)                                         |
-| Versión actual  | `2.4.0`                                                               |
+| Versión actual  | `2.4.6`                                                               |
 | Repositorio     | [darknappy/HeavenlyNovel](https://github.com/darknappy/HeavenlyNovel) |
 
 ---
@@ -49,22 +50,37 @@ El lector no espera a que pidas el siguiente capítulo:
   traducción sin volver a descargarlo.
 - Traduce por lotes y respeta el ritmo de las APIs para evitar bloqueos.
 
-Proveedores disponibles: Google Translate, LibreTranslate y Gemini. Se
-configuran en **Ajustes → Traducción**.
+Proveedores disponibles: Google Translate, LibreTranslate, Google Gemini y
+Microsoft / Edge. Se configuran en **Ajustes → Traducción**. Google Translate
+funciona sin clave mediante endpoints públicos; Gemini, LibreTranslate y
+Microsoft permiten añadir credenciales propias, que se guardan solo en el
+dispositivo. La app no incluye ninguna clave de API.
 
-### TTS local con Kokoro
+### Claves y privacidad
 
-La app puede leerte los capítulos con [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M)
-ejecutándose en el dispositivo, sin enviar el texto a ningún servidor:
+- La app no incluye claves de API ni credenciales de terceros.
+- Google Translate usa endpoints públicos que no requieren clave.
+- Las claves opcionales de Gemini, LibreTranslate o Microsoft las introduces tú
+  y quedan en el almacenamiento local del dispositivo.
+- Los motores TTS locales no envían el texto a ningún servidor.
 
-- Se activa en **Lector → TTS → Kokoro local**.
-- Esa misma pestaña muestra el aviso del modelo (~325 MB), el estado de la
-  descarga y un botón para bajarlo con progreso; también hay un enlace para
-  descargarlo aparte con tu propio gestor.
-- Voces en español (`ef_dora`, `em_alex`), velocidad y temporizador funcionan
-  igual que con el TTS del sistema.
-- Sintetiza por fragmentos: empieza a sonar mientras prepara el siguiente.
-- Sin el modelo descargado la app sigue funcionando con el TTS de Android.
+### TTS local: Kokoro, Supertonic y Kitten
+
+La app puede leerte los capítulos con voces neuronales que se ejecutan en el
+dispositivo, sin enviar el texto a ningún servidor:
+
+- **Kokoro 82M** (~325 MB, ExecuTorch): voces en español `ef_dora` y `em_alex`.
+- **Supertonic 3** (~200 MB, ExecuTorch): voces `F1`-`F5` y `M1`-`M5`, 31
+  idiomas, incluido el español.
+- **KittenTTS** (~30 MB, ONNX): voces inglesas, la opción más ligera.
+- Se activan en **Lector → TTS**. Cada motor muestra el tamaño del modelo, el
+  estado de la descarga y un botón para bajarlo con progreso; también puedes
+  importar una carpeta con los archivos que hayas descargado por tu cuenta.
+- La reproducción es continua: el motor precarga audio antes de empezar y
+  sintetiza con antelación mientras suena el fragmento actual, sin pausas de
+  varios segundos ni lecturas superpuestas.
+- Si otro lector toma el control del habla, la sesión local anterior se detiene.
+- Sin ningún modelo descargado la app sigue funcionando con el TTS de Android.
 
 ### Biblioteca local: ePub y PDF
 
@@ -115,6 +131,8 @@ nivel máximo (93) pide unos 9,78 millones de Qi, alrededor de tres años leyend
 - Descargas para leer sin conexión.
 - Historial, estadísticas y actividad diaria.
 - Lector con temas, tipografías, TTS y navegación por volumen.
+- Compatibilidad con fuentes que piden verificación de navegador (NOVA)
+  mediante un WebView oculto.
 - Copias de seguridad locales y en la nube.
 
 ---
@@ -124,9 +142,12 @@ nivel máximo (93) pide unos 9,78 millones de Qi, alrededor de tres años leyend
 ### APK
 
 Descarga el APK más reciente desde
-[Actions](https://github.com/darknappy/HeavenlyNovel/actions) o desde
-[Releases](https://github.com/darknappy/HeavenlyNovel/releases). El flujo
-**Build Personal APK** genera artefactos con el nombre `HeavenlyNovel-personal-*`.
+[Releases](https://github.com/darknappy/HeavenlyNovel/releases) o desde
+[Actions](https://github.com/darknappy/HeavenlyNovel/actions). El flujo
+**Release Android** genera un draft con APKs por ABI
+(`HeavenlyNovel-v2.4.6-arm64-v8a.apk`, etc.) y el sourcemap; el flujo
+**Build Personal APK** produce artefactos `HeavenlyNovel-personal-*` para
+pruebas.
 
 ### Desde el código
 
@@ -164,7 +185,9 @@ pnpm test
 3. Si lees en otro idioma, activa la traducción automática en
    **Ajustes → Traducción**.
 4. Para tus propios archivos, usa **Biblioteca → Importar ePub/PDF**.
-5. Abre la pestaña **Cultivo** (o **Más → Mi cultivo**) para ver tu progreso.
+5. Para lectura en voz alta, abre **Lector → TTS** y elige Kokoro, Supertonic,
+   Kitten o el TTS del sistema.
+6. Abre la pestaña **Cultivo** (o **Más → Mi cultivo**) para ver tu progreso.
 
 ---
 
@@ -180,9 +203,10 @@ src/
   navigators/     Navegación principal
   plugins/        Gestor y tipos de plugins
   screens/        Pantallas: biblioteca, lector, ajustes, cultivo...
-  services/       Traducción, ePub/PDF, descargas, backups, TTS
+  services/       Traducción, TTS local, ePub/PDF, descargas, backups
   theme/          Temas Material 3, incluido Heavenly AMOLED
-modules/          Módulos nativos (ePub, archivos, TTS, zip...)
+modules/          Módulos nativos (ePub, TTS, archivos, zip...)
+assets/reader/    Lector WebView (HTML, CSS y JS)
 ```
 
 ---
@@ -191,6 +215,10 @@ modules/          Módulos nativos (ePub, archivos, TTS, zip...)
 
 - Proyecto original: [LNReader](https://github.com/lnreader/lnreader).
 - Plugins: [lnreader-plugins](https://github.com/lnreader/lnreader-plugins).
+- TTS local: [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M),
+  Supertonic 3 y [KittenTTS](https://github.com/KittenML/KittenTTS), sobre
+  [React Native ExecuTorch](https://github.com/software-mansion/react-native-executorch)
+  y ONNX Runtime.
 - Inspiración de la capa de lectura y del sistema de cultivo: la app de
   referencia _Heavenly Novel 2.1.1_.
 - Licencia: [MIT](LICENSE).
