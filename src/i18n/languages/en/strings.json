@@ -876,10 +876,17 @@
     "LOCAL_RESTORE": "Local Restore",
     "MIGRATE_NOVEL": "Migrating Novel",
     "DOWNLOAD_CHAPTER": "Downloading Chapter",
+    "TRANSLATE_NOVEL": "Translating Novel",
     "chapterDownloadFailed": "Chapter download failed for %{novelName}",
+    "chapterTranslationFailed": "Chapter translation failed for %{novelName}",
+    "novelTranslationCompleted": "Translation complete: %{count} chapters",
     "taskQueued": "%{task} queued",
     "taskCompleted": "Completed",
     "taskFailed": "Failed: %{error}"
+  },
+  "translationScreen": {
+    "pluginNotFound": "Plugin not available",
+    "emptyChapter": "The chapter is empty or could not be downloaded."
   },
   "time": {
     "seconds": {

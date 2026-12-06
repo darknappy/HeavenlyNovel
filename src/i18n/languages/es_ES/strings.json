@@ -801,9 +801,16 @@
     "LOCAL_RESTORE": "Local Restore",
     "MIGRATE_NOVEL": "Migrating Novel",
     "DOWNLOAD_CHAPTER": "Downloading Chapter",
+    "TRANSLATE_NOVEL": "Traduciendo novela",
+    "chapterTranslationFailed": "Error al traducir un capítulo de %{novelName}",
+    "novelTranslationCompleted": "Traducción completada: %{count} capítulos",
     "taskQueued": "%{task} queued",
     "taskCompleted": "Completed",
     "taskFailed": "Failed: %{error}"
+  },
+  "translationScreen": {
+    "pluginNotFound": "Plugin no disponible",
+    "emptyChapter": "El capítulo está vacío o no se pudo descargar."
   },
   "time": {
     "seconds": {

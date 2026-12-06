@@ -88,4 +88,52 @@ describe('useAppUpdateChecker', () => {
 
     await waitFor(() => expect(result.current.isNewVersion).toBe(true));
   });
+
+  it('tells a manual check that a newer release exists', async () => {
+    mockFetchRelease();
+    const { result } = renderHook(useAppUpdateChecker);
+    await waitFor(() => expect(result.current.checking).toBe(false));
+
+    let checkResult: Awaited<ReturnType<typeof result.current.checkForUpdate>> =
+      'error';
+    await act(async () => {
+      checkResult = await result.current.checkForUpdate();
+    });
+
+    expect(checkResult).toBe('update');
+  });
+
+  it('tells a manual check when the installed version is current', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({
+        ...mockRelease,
+        tag_name: 'v2.4.3',
+      }),
+    } as unknown as Response);
+    const { result } = renderHook(useAppUpdateChecker);
+    await waitFor(() => expect(result.current.checking).toBe(false));
+
+    let checkResult: Awaited<ReturnType<typeof result.current.checkForUpdate>> =
+      'error';
+    await act(async () => {
+      checkResult = await result.current.checkForUpdate();
+    });
+
+    expect(checkResult).toBe('latest');
+  });
+
+  it('reports network failures from a manual check', async () => {
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'));
+    const { result } = renderHook(useAppUpdateChecker);
+    await waitFor(() => expect(result.current.checking).toBe(false));
+
+    let checkResult: Awaited<ReturnType<typeof result.current.checkForUpdate>> =
+      'update';
+    await act(async () => {
+      checkResult = await result.current.checkForUpdate();
+    });
+
+    expect(checkResult).toBe('error');
+  });
 });

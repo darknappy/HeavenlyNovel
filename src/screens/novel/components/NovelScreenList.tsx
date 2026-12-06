@@ -34,6 +34,7 @@ import {
 } from '../novelLayout';
 import { getDownloadProgressKey } from '@services/backgroundTasks/taskDefinitions';
 import { useBackgroundTasks } from '@hooks/persisted/useBackgroundTasks';
+import TranslationProgressCard from './TranslationProgressCard';
 import {
   buildChapterRowFormat,
   NativeChapterList,
@@ -417,6 +418,9 @@ const NovelScreenList = ({
           totalChapters={batchInformation.totalChapters}
           trackerSheetRef={trackerSheetRef}
         />
+        {typeof novel.id === 'number' ? (
+          <TranslationProgressCard novelId={novel.id} />
+        ) : null}
         {paginationControl}
         {showSkeleton ? <ChapterListSkeleton /> : null}
       </>

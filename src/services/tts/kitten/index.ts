@@ -5,6 +5,8 @@
  * but runs fully offline once the model is cached.
  */
 
+import { getManualTtsModel } from '../manualModels';
+
 export const KITTEN_MODEL_PAGE = 'https://github.com/KittenML/KittenTTS';
 export const KITTEN_MODEL_SIZE_LABEL = '≈ 30 MB';
 export const KITTEN_SAMPLE_RATE = 24000;
@@ -159,8 +161,27 @@ export const loadKittenInstance = (
 
   setModelState({ status: 'downloading', progress: 0, error: undefined });
 
+  const manualModel = getManualTtsModel('kitten');
+  const modelEnumKey =
+    manualModel?.model === 'micro'
+      ? 'Micro'
+      : manualModel?.model === 'mini'
+      ? 'Mini'
+      : 'Nano';
+
   instancePromise = mod.KittenTTS.create(
-    { model: mod.KittenModel.Nano, defaultVoice: DEFAULT_KITTEN_VOICE },
+    {
+      model: mod.KittenModel[modelEnumKey],
+      defaultVoice: DEFAULT_KITTEN_VOICE,
+      ...(manualModel
+        ? {
+            modelFiles: {
+              onnxPath: manualModel.onnxPath,
+              voicesPath: manualModel.voicesPath,
+            },
+          }
+        : {}),
+    },
     (progress: number) => {
       setModelState({ status: 'downloading', progress });
       onProgress?.(progress);

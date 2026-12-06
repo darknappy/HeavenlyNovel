@@ -48,6 +48,16 @@ const MIGRATION_STATEMENTS = [
 )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS chapter_novel_path_unique ON Chapter (novelId, path)`,
   `CREATE INDEX IF NOT EXISTS chapterNovelIdIndex ON Chapter (novelId, position, page, id)`,
+  `CREATE TABLE IF NOT EXISTS ChapterTranslation (
+	id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	chapterId integer NOT NULL,
+	targetLanguage text NOT NULL,
+	provider text NOT NULL,
+	content text NOT NULL,
+	createdAt text,
+	updatedAt text
+)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS chapter_translation_unique ON ChapterTranslation (chapterId, targetLanguage, provider)`,
   `CREATE TABLE IF NOT EXISTS Novel (
 	id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	path text NOT NULL,

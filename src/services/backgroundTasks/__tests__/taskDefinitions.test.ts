@@ -7,6 +7,8 @@ import {
   getBackgroundTaskQueueName,
   getBackgroundTaskTitle,
   getDownloadProgressKey,
+  getNovelTranslationProgress,
+  getNovelTranslationProgressKey,
   willTaskWaitInQueue,
 } from '../taskDefinitions';
 
@@ -19,6 +21,7 @@ describe('background task definitions', () => {
     'DOWNLOAD_CHAPTER',
     'IMPORT_EPUB',
     'MIGRATE_NOVEL',
+    'TRANSLATE_NOVEL',
   ])('allows duplicate %s tasks', name => {
     expect(allowsDuplicateTask({ name } as BackgroundTask)).toBe(true);
   });
@@ -199,5 +202,61 @@ describe('background task definitions', () => {
     expect(getDownloadProgressKey(tasks, 3)).toBe(
       'chapter-level:running:pending',
     );
+  });
+
+  it('derives a stable progress key for a novel translation task', () => {
+    const task: BackgroundTask = {
+      name: 'TRANSLATE_NOVEL',
+      data: {
+        novelId: 9,
+        novelName: 'Novela',
+        pluginId: 'source',
+        settings: {} as never,
+        chapters: [
+          {
+            chapterId: 1,
+            chapterName: 'Capítulo 1',
+            path: '/chapter-1',
+            isDownloaded: true,
+          },
+          {
+            chapterId: 2,
+            chapterName: 'Capítulo 2',
+            path: '/chapter-2',
+            isDownloaded: false,
+          },
+        ],
+      },
+    };
+    const queued: QueuedBackgroundTask = {
+      id: 'translate-1',
+      task,
+      state: 'running',
+      meta: {
+        name: 'Traduciendo novela: Novela',
+        isRunning: true,
+        progress: 0.5,
+        progressText: '1/2 · Capítulo 2',
+      },
+    };
+
+    expect(getNovelTranslationProgress([queued], 9)).toEqual({
+      id: 'translate-1',
+      state: 'running',
+      progress: 0.5,
+      progressText: '1/2 · Capítulo 2',
+      totalChapters: 2,
+    });
+    expect(getNovelTranslationProgressKey([queued], 9)).toBe(
+      JSON.stringify({
+        id: 'translate-1',
+        state: 'running',
+        progress: 0.5,
+        progressText: '1/2 · Capítulo 2',
+        totalChapters: 2,
+      }),
+    );
+    expect(getNovelTranslationProgress([queued], 10)).toBeUndefined();
+    expect(getNovelTranslationProgressKey([queued], 10)).toBe('');
   });
 });

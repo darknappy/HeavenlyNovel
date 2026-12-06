@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 
 import { dbManager } from '@database/db';
-import { chapterTranslationSchema } from '@database/schema';
+import { chapterSchema, chapterTranslationSchema } from '@database/schema';
 
 export const getChapterTranslation = async (
   chapterId: number,
@@ -19,6 +19,30 @@ export const getChapterTranslation = async (
       ),
     )
     .get();
+
+export const getTranslatedChapterIds = async (
+  novelId: number,
+  targetLanguage: string,
+  provider: string,
+): Promise<Set<number>> => {
+  const rows = await dbManager
+    .select({ chapterId: chapterTranslationSchema.chapterId })
+    .from(chapterTranslationSchema)
+    .innerJoin(
+      chapterSchema,
+      eq(chapterTranslationSchema.chapterId, chapterSchema.id),
+    )
+    .where(
+      and(
+        eq(chapterSchema.novelId, novelId),
+        eq(chapterTranslationSchema.targetLanguage, targetLanguage),
+        eq(chapterTranslationSchema.provider, provider),
+      ),
+    )
+    .all();
+
+  return new Set(rows.map(row => row.chapterId));
+};
 
 export const saveChapterTranslation = async (entry: {
   chapterId: number;

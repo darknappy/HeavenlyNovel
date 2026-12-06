@@ -42,6 +42,15 @@ jest.mock('@hooks/persisted/useBackgroundTasks', () => ({
   useBackgroundTaskQueue: () => mockDownloadQueue,
 }));
 
+jest.mock('@services/backgroundTasks', () => ({
+  backgroundTasks: {
+    cancel: jest.fn(),
+    pause: jest.fn(),
+    resume: jest.fn(),
+  },
+  getNovelTranslationProgressKey: () => undefined,
+}));
+
 jest.mock('@hooks/index', () => ({
   useBoolean: () => ({
     value: false,

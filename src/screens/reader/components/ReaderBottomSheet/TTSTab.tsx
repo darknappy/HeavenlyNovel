@@ -51,6 +51,11 @@ import {
   subscribeKittenModelState,
   type KittenModelState,
 } from '@services/tts/kitten';
+import {
+  getManualTtsModel,
+  type ManualTtsProvider,
+} from '@services/tts/manualModels';
+import TtsManualModelsSection from './TtsManualModelsSection';
 
 interface VoicePickerModalProps {
   visible: boolean;
@@ -350,7 +355,12 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
     useState<SupertonicModelState>(getSupertonicModelState);
   const [kittenModelState, setKittenModelState] =
     useState<KittenModelState>(getKittenModelState);
+  const [, setManualModelsRevision] = useState(0);
   const provider = tts?.provider ?? 'system';
+  const manualModel = (name: ManualTtsProvider) => getManualTtsModel(name);
+  const manualKokoro = manualModel('kokoro');
+  const manualSupertonic = manualModel('supertonic');
+  const manualKitten = manualModel('kitten');
 
   useEffect(() => {
     const subscription = subscribeKokoroModelState(setModelState);
@@ -492,6 +502,12 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 theme={theme}
               />
 
+              <TtsManualModelsSection
+                onChanged={() =>
+                  setManualModelsRevision(revision => revision + 1)
+                }
+              />
+
               {provider === 'system' ? (
                 <List.Item
                   title="Voice"
@@ -539,6 +555,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   >
                     {!isKokoroSupported()
                       ? 'Esta compilación no incluye el motor local.'
+                      : manualKokoro
+                      ? 'Modelo manual importado. Se usa sin descargar.'
                       : modelState.status === 'ready'
                       ? 'Modelo listo.'
                       : modelState.status === 'downloading'
@@ -548,26 +566,28 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       : 'Modelo pendiente de descarga.'}
                   </Text>
                   <View style={styles.kokoroActions}>
-                    <Pressable
-                      onPress={handleKokoroDownload}
-                      disabled={!isKokoroSupported()}
-                      style={[
-                        styles.kokoroButton,
-                        {
-                          backgroundColor: theme.primary,
-                          opacity: isKokoroSupported() ? 1 : 0.5,
-                        },
-                      ]}
-                    >
-                      <Text
+                    {!manualKokoro ? (
+                      <Pressable
+                        onPress={handleKokoroDownload}
+                        disabled={!isKokoroSupported()}
                         style={[
-                          styles.kokoroButtonText,
-                          { color: theme.onPrimary },
+                          styles.kokoroButton,
+                          {
+                            backgroundColor: theme.primary,
+                            opacity: isKokoroSupported() ? 1 : 0.5,
+                          },
                         ]}
                       >
-                        Descargar modelo
-                      </Text>
-                    </Pressable>
+                        <Text
+                          style={[
+                            styles.kokoroButtonText,
+                            { color: theme.onPrimary },
+                          ]}
+                        >
+                          Descargar modelo
+                        </Text>
+                      </Pressable>
+                    ) : null}
                     <Pressable
                       onPress={openKokoroPage}
                       style={[
@@ -649,6 +669,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   >
                     {!isSupertonicSupported()
                       ? 'Esta compilación no incluye el motor local.'
+                      : manualSupertonic
+                      ? 'Modelo manual importado. Se usa sin descargar.'
                       : supertonicModelState.status === 'ready'
                       ? 'Modelo listo.'
                       : supertonicModelState.status === 'downloading'
@@ -659,28 +681,30 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       ? `Error: ${supertonicModelState.error}`
                       : 'Modelo pendiente de descarga.'}
                   </Text>
-                  <View style={styles.kokoroActions}>
-                    <Pressable
-                      onPress={() => void downloadSupertonicModel()}
-                      disabled={!isSupertonicSupported()}
-                      style={[
-                        styles.kokoroButton,
-                        {
-                          backgroundColor: theme.primary,
-                          opacity: isSupertonicSupported() ? 1 : 0.5,
-                        },
-                      ]}
-                    >
-                      <Text
+                  {!manualSupertonic ? (
+                    <View style={styles.kokoroActions}>
+                      <Pressable
+                        onPress={() => void downloadSupertonicModel()}
+                        disabled={!isSupertonicSupported()}
                         style={[
-                          styles.kokoroButtonText,
-                          { color: theme.onPrimary },
+                          styles.kokoroButton,
+                          {
+                            backgroundColor: theme.primary,
+                            opacity: isSupertonicSupported() ? 1 : 0.5,
+                          },
                         ]}
                       >
-                        Descargar modelo
-                      </Text>
-                    </Pressable>
-                  </View>
+                        <Text
+                          style={[
+                            styles.kokoroButtonText,
+                            { color: theme.onPrimary },
+                          ]}
+                        >
+                          Descargar modelo
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                   <Text style={[styles.kokoroHint, { color: theme.outline }]}>
                     Voz
                   </Text>
@@ -764,6 +788,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   >
                     {!isKittenSupported()
                       ? 'Esta compilación no incluye el motor local.'
+                      : manualKitten
+                      ? 'Modelo manual importado. Se usa sin descargar.'
                       : kittenModelState.status === 'ready'
                       ? 'Modelo listo.'
                       : kittenModelState.status === 'downloading'
@@ -774,28 +800,30 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       ? `Error: ${kittenModelState.error}`
                       : 'Modelo pendiente de descarga.'}
                   </Text>
-                  <View style={styles.kokoroActions}>
-                    <Pressable
-                      onPress={() => void downloadKittenModel()}
-                      disabled={!isKittenSupported()}
-                      style={[
-                        styles.kokoroButton,
-                        {
-                          backgroundColor: theme.primary,
-                          opacity: isKittenSupported() ? 1 : 0.5,
-                        },
-                      ]}
-                    >
-                      <Text
+                  {!manualKitten ? (
+                    <View style={styles.kokoroActions}>
+                      <Pressable
+                        onPress={() => void downloadKittenModel()}
+                        disabled={!isKittenSupported()}
                         style={[
-                          styles.kokoroButtonText,
-                          { color: theme.onPrimary },
+                          styles.kokoroButton,
+                          {
+                            backgroundColor: theme.primary,
+                            opacity: isKittenSupported() ? 1 : 0.5,
+                          },
                         ]}
                       >
-                        Descargar modelo
-                      </Text>
-                    </Pressable>
-                  </View>
+                        <Text
+                          style={[
+                            styles.kokoroButtonText,
+                            { color: theme.onPrimary },
+                          ]}
+                        >
+                          Descargar modelo
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                   <Text style={[styles.kokoroHint, { color: theme.outline }]}>
                     Voz
                   </Text>
