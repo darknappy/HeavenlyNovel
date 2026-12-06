@@ -139,6 +139,28 @@ export class BackgroundTaskQueue {
     await this.refresh();
   }
 
+  async pause(taskId: string) {
+    const task = this.getSnapshot().find(item => item.id === taskId);
+    if (!task || task.state === 'paused' || taskId.startsWith('pending-')) {
+      return;
+    }
+
+    this.interruptedTasks.set(taskId, 'pause');
+    await NativeBackgroundTasks.pause(taskId);
+    await this.refresh();
+  }
+
+  async resume(taskId: string) {
+    const task = this.getSnapshot().find(item => item.id === taskId);
+    if (!task || task.state !== 'paused' || taskId.startsWith('pending-')) {
+      return;
+    }
+
+    await NativeBackgroundTasks.resume(taskId);
+    this.interruptedTasks.delete(taskId);
+    await this.refresh();
+  }
+
   async cancel(taskId: string) {
     const task = this.getSnapshot().find(item => item.id === taskId);
     if (!task) return;

@@ -747,10 +747,15 @@ export interface StringMap {
   'notifications.LOCAL_RESTORE': 'string';
   'notifications.MIGRATE_NOVEL': 'string';
   'notifications.DOWNLOAD_CHAPTER': 'string';
+  'notifications.TRANSLATE_NOVEL': 'string';
   'notifications.chapterDownloadFailed': 'string';
+  'notifications.chapterTranslationFailed': 'string';
+  'notifications.novelTranslationCompleted': 'string';
   'notifications.taskQueued': 'string';
   'notifications.taskCompleted': 'string';
   'notifications.taskFailed': 'string';
+  'translationScreen.pluginNotFound': 'string';
+  'translationScreen.emptyChapter': 'string';
   'time.seconds.one': 'string';
   'time.seconds.other': 'string';
   'time.minutes.one': 'string';

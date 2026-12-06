@@ -12,6 +12,7 @@ import { MoreStackScreenProps } from '@navigators/types';
 import Switch from '@components/Switch/Switch';
 import { QueuedBackgroundTask } from '@services/backgroundTasks';
 import { useBackgroundTasks } from '@hooks/persisted/useBackgroundTasks';
+import { showToast } from '@utils/showToast';
 
 const countTasks = (tasks: QueuedBackgroundTask[]) => tasks.length;
 
@@ -21,6 +22,7 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
   const { checkForUpdate, ignoreVersion, isNewVersion, latestRelease } =
     useAppUpdateChecker();
   const [dismissedVersion, setDismissedVersion] = useState<string>();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const {
     incognitoMode = false,
     downloadedOnlyMode = false,
@@ -32,6 +34,25 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
 
   const enableIncognitoMode = () =>
     setLibrarySettings({ incognitoMode: !incognitoMode });
+
+  const handleCheckForUpdate = async () => {
+    if (checkingUpdate) {
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForUpdate();
+      showToast(
+        result === 'update'
+          ? 'Hay una nueva versión disponible.'
+          : result === 'latest'
+          ? 'Ya tienes la última versión.'
+          : 'No se pudo comprobar la actualización. Revisa tu conexión.',
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(
     () =>
@@ -180,9 +201,14 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
             theme={theme}
           />
           <List.Item
-            title="Comprobar actualizaciones"
+            title={
+              checkingUpdate
+                ? 'Comprobando actualizaciones…'
+                : 'Comprobar actualizaciones'
+            }
             icon="update"
-            onPress={() => checkForUpdate()}
+            disabled={checkingUpdate}
+            onPress={() => void handleCheckForUpdate()}
             theme={theme}
           />
           <List.Item

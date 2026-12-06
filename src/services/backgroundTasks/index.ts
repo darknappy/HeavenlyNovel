@@ -10,6 +10,11 @@ export {
 } from './automaticBackupSchedule';
 export { runHeadlessBackgroundTask } from './headlessTask';
 export { getDownloadProgressKey } from './taskDefinitions';
+export {
+  getNovelTranslationProgress,
+  getNovelTranslationProgressKey,
+} from './taskDefinitions';
+export type { NovelTranslationProgress } from './taskDefinitions';
 export type {
   BackgroundTask,
   BackgroundTaskEnqueuer,
@@ -26,6 +31,8 @@ export type {
   QueuedBackgroundTask,
   SelfHostData,
   TaskProgressUpdater,
+  TranslateNovelChapter,
+  TranslateNovelTask,
 } from './contracts';
 export type { AutomaticLibraryUpdateInterval } from './libraryUpdateSchedule';
 export type { AutomaticBackupInterval } from './automaticBackupSchedule';

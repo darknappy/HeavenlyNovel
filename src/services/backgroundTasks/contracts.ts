@@ -6,6 +6,7 @@ import type {
   EpubExportMetadata,
 } from '@modules/nitro-epub';
 import type { BackupOptions } from '@services/backup/options';
+import type { TranslationSettings } from '@services/translation/types';
 
 export type SelfHostData = {
   host: string;
@@ -79,7 +80,26 @@ export type BackgroundTask =
     }
   | { name: 'LOCAL_RESTORE'; data: { sourceUri: string } }
   | { name: 'MIGRATE_NOVEL'; data: MigrateNovelData }
-  | DownloadChapterTask;
+  | DownloadChapterTask
+  | TranslateNovelTask;
+
+export type TranslateNovelChapter = {
+  chapterId: number;
+  chapterName: string;
+  path: string;
+  isDownloaded: boolean;
+};
+
+export type TranslateNovelTask = {
+  name: 'TRANSLATE_NOVEL';
+  data: {
+    novelId: number;
+    novelName: string;
+    pluginId: string;
+    settings: TranslationSettings;
+    chapters: TranslateNovelChapter[];
+  };
+};
 
 export type DownloadChapterTask = {
   name: 'DOWNLOAD_CHAPTER';

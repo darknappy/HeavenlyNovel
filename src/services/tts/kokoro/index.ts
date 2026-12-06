@@ -8,6 +8,8 @@
  * reader start that download before the first chapter.
  */
 
+import { getManualTtsModel, type KokoroManualModel } from '../manualModels';
+
 /** Which engine reads chapters aloud. */
 export type TtsProvider = 'system' | 'kokoro' | 'supertonic' | 'kitten';
 
@@ -113,6 +115,25 @@ export const subscribeKokoroModelState = (
 
 let pipelinePromise: Promise<KokoroPipeline> | null = null;
 
+const buildManualKokoroConfig = (manual: KokoroManualModel) => ({
+  name: 'kokoro',
+  modelPaths: {
+    durationPredictor: manual.durationPredictor,
+    synthesizer: manual.synthesizer,
+  },
+  phonemizer: {
+    lang: manual.phonemizer.lang,
+    neuralModelSource: manual.phonemizer.neuralModelSource,
+    ...(manual.phonemizer.taggerSource && manual.phonemizer.lexiconSource
+      ? {
+          taggerSource: manual.phonemizer.taggerSource,
+          lexiconSource: manual.phonemizer.lexiconSource,
+        }
+      : {}),
+  },
+  voices: manual.voices,
+});
+
 /**
  * Downloads the model assets (once) and loads them into memory. Concurrent
  * callers share the same pipeline, so starting playback twice never downloads
@@ -136,15 +157,17 @@ export const loadKokoroPipeline = (
   setModelState({ status: 'downloading', progress: 0, error: undefined });
 
   pipelinePromise = (async () => {
-    const model = await executorch.download(
-      executorch.models.textToSpeech.KOKORO.ES.DEFAULT,
-      {
-        onProgress: progress => {
-          setModelState({ status: 'downloading', progress });
-          onProgress?.(progress);
-        },
+    const manualModel = getManualTtsModel('kokoro');
+    const modelSource = manualModel
+      ? buildManualKokoroConfig(manualModel)
+      : executorch.models.textToSpeech.KOKORO.ES.DEFAULT;
+
+    const model = await executorch.download(modelSource, {
+      onProgress: progress => {
+        setModelState({ status: 'downloading', progress });
+        onProgress?.(progress);
       },
-    );
+    });
     const pipeline = await executorch.createKokoroTextToSpeech(model);
     setModelState({ status: 'ready', progress: 1 });
     return pipeline;

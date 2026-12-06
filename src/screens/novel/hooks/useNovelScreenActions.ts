@@ -9,17 +9,20 @@ import {
   getChaptersByIds,
   getNovelDownloadedChapters,
 } from '@database/queries/ChapterQueries';
+import { getTranslatedChapterIds } from '@database/queries/ChapterTranslationQueries';
 import { ChapterInfo, NovelInfo } from '@database/types';
 import { useDownload } from '@hooks/persisted';
 import { resolveUrl } from '@services/plugin/fetch';
-import { getPlugin } from '@plugins/pluginManager';
 import * as DocumentPicker from 'expo-document-picker';
 import { importAudiobook } from '@services/audiobooks';
 import {
-  bulkTranslateChapters,
   DEFAULT_TRANSLATION_SETTINGS,
   TRANSLATION_SETTINGS_KEY,
 } from '@services/translation';
+import {
+  backgroundTasks,
+  getNovelTranslationProgress,
+} from '@services/backgroundTasks';
 import { getMMKVObject } from '@utils/mmkv/mmkv';
 import type { TranslationSettings } from '@services/translation/types';
 import { getErrorMessage } from '@utils/error';
@@ -129,27 +132,48 @@ export const useNovelScreenActions = ({
     if (!novel) {
       return;
     }
-    const plugin = getPlugin(novel.pluginId);
-    if (!plugin) {
-      showToast('Plugin no disponible');
-      return;
-    }
+
     const settings =
       getMMKVObject<TranslationSettings>(TRANSLATION_SETTINGS_KEY) ??
       DEFAULT_TRANSLATION_SETTINGS;
+
+    if (getNovelTranslationProgress(backgroundTasks.getSnapshot(), novel.id)) {
+      showToast('Ya hay una traducción en curso para esta novela.');
+      return;
+    }
+
     try {
       const allChapters = await getAllNovelChaptersForBackup(novel.id);
-      const items: { chapterId: number; html: string }[] = [];
-      for (const chapter of allChapters) {
-        try {
-          const html = await plugin.parseChapter(chapter.path);
-          items.push({ chapterId: chapter.id, html });
-        } catch {
-          // Skip chapters that cannot be fetched.
-        }
+      const translatedIds = await getTranslatedChapterIds(
+        novel.id,
+        settings.targetLanguage,
+        settings.provider,
+      );
+      const pendingChapters = allChapters.filter(
+        chapter => !translatedIds.has(chapter.id),
+      );
+
+      if (!pendingChapters.length) {
+        showToast('Todos los capítulos ya están traducidos.');
+        return;
       }
-      await bulkTranslateChapters(items, settings);
-      showToast('Traducción completa finalizada');
+
+      backgroundTasks.enqueue({
+        name: 'TRANSLATE_NOVEL',
+        data: {
+          novelId: novel.id,
+          novelName: novel.name,
+          pluginId: novel.pluginId,
+          settings,
+          chapters: pendingChapters.map(chapter => ({
+            chapterId: chapter.id,
+            chapterName: chapter.name,
+            path: chapter.path,
+            isDownloaded: chapter.isDownloaded === true,
+          })),
+        },
+      });
+      showToast(`Traducción en cola: ${pendingChapters.length} capítulos.`);
     } catch (error) {
       showToast(getErrorMessage(error));
     }

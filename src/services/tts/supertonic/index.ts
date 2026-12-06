@@ -5,6 +5,8 @@
  * the F1-F5 / M1-M5 voice presets and 31 languages, including Spanish.
  */
 
+import { getManualTtsModel, type SupertonicManualModel } from '../manualModels';
+
 const SUPERTONIC_DEFAULT_VOICE_NAMES = [
   'F1',
   'F2',
@@ -119,6 +121,18 @@ export const subscribeSupertonicModelState = (
 
 let pipelinePromise: Promise<SupertonicPipeline> | null = null;
 
+const buildManualSupertonicConfig = (manual: SupertonicManualModel) => ({
+  name: 'supertonic',
+  modelPaths: {
+    durationPredictor: manual.durationPredictor,
+    vectorEstimator: manual.vectorEstimator,
+    textEncoder: manual.textEncoder,
+    vocoder: manual.vocoder,
+  },
+  unicodeIndexerPath: manual.unicodeIndexerPath,
+  voiceStyles: manual.voiceStyles,
+});
+
 export const loadSupertonicPipeline = (
   onProgress?: (progress: number) => void,
 ): Promise<SupertonicPipeline> => {
@@ -137,16 +151,18 @@ export const loadSupertonicPipeline = (
   setModelState({ status: 'downloading', progress: 0, error: undefined });
 
   pipelinePromise = (async () => {
-    const model = await executorch.download(
-      (executorch.models.textToSpeech.SUPERTONIC as { DEFAULT: unknown })
-        .DEFAULT,
-      {
-        onProgress: progress => {
-          setModelState({ status: 'downloading', progress });
-          onProgress?.(progress);
-        },
+    const manualModel = getManualTtsModel('supertonic');
+    const modelSource = manualModel
+      ? buildManualSupertonicConfig(manualModel)
+      : (executorch.models.textToSpeech.SUPERTONIC as { DEFAULT: unknown })
+          .DEFAULT;
+
+    const model = await executorch.download(modelSource, {
+      onProgress: progress => {
+        setModelState({ status: 'downloading', progress });
+        onProgress?.(progress);
       },
-    );
+    });
     const pipeline = await executorch.createSupertonicTextToSpeech(model);
     setModelState({ status: 'ready', progress: 1 });
     return pipeline;
