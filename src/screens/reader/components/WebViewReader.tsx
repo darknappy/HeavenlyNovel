@@ -16,7 +16,8 @@ import WebView from 'react-native-webview';
 import * as Linking from 'expo-linking';
 import color from 'color';
 
-import { useTheme } from '@hooks/persisted';
+import { useTheme, useTranslationSettings } from '@hooks/persisted';
+import { mapSupertonicLanguage } from '@services/tts/supertonic/text';
 import { getString } from '@i18n/translations';
 
 import { INSTALLED_PLUGINS_KEY, getPlugin } from '@plugins/pluginManager';
@@ -234,8 +235,10 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     onUserInteraction,
     isTTSReadingRef,
     refetch,
+    translatedChapterIds,
   } = useChapterContext();
   const theme = useTheme();
+  const { autoTranslate, targetLanguage } = useTranslationSettings();
   const openNovelLink = useNovelLinkNavigation(novel);
   // Custom code snippets apply from the next chapter on, like before chapters
   // were swapped into the loaded page.
@@ -260,12 +263,35 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
   const mountedRef = useRef(true);
   const activeChapterIdRef = useRef(chapter.id);
   const adjacentChapterScriptRef = useRef(buildAdjacentChapterScript());
+  const ttsLanguageRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    // The speech queue is built from the rendered text, so a translated
+    // chapter must be read with the translation's language, not the source's.
+    const source = mapSupertonicLanguage(plugin?.lang);
+    ttsLanguageRef.current =
+      autoTranslate || translatedChapterIds.has(chapter.id)
+        ? targetLanguage
+        : source === 'na'
+        ? undefined
+        : source;
+  }, [
+    autoTranslate,
+    chapter.id,
+    plugin?.lang,
+    targetLanguage,
+    translatedChapterIds,
+  ]);
+
+  const getTtsLanguage = useCallback(() => ttsLanguageRef.current, []);
+
   const {
     command: runTtsCommand,
     cancelSleepTimer,
     loadQueue,
     loadAndPlay,
     error: ttsError,
+    prepare: ttsPrepare,
     progress: ttsProgress,
     seekTo: seekTts,
     state: ttsState,
@@ -274,6 +300,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     updateSettings: updateTtsSettings,
   } = useTtsSession({
     provider: readReaderSettings().tts?.provider ?? 'system',
+    getLanguage: getTtsLanguage,
   });
 
   const cancelTtsTransition = useCallback(() => {
@@ -474,6 +501,13 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       `);
     }
   }, [ttsProgress, webViewRef]);
+
+  useEffect(() => {
+    webViewRef.current?.injectJavaScript(`
+      window.tts?.setPrepareProgress?.(${JSON.stringify(ttsPrepare)});
+      true;
+    `);
+  }, [ttsPrepare, webViewRef]);
 
   useEffect(() => {
     if (activeChapterIdRef.current !== chapter.id) {
@@ -877,6 +911,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       }
       ${adjacentChapterScriptRef.current}
       window.tts?.setPlaybackState?.(${JSON.stringify(ttsState)});
+      window.tts?.setPrepareProgress?.(${JSON.stringify(ttsPrepare)});
       window.tts?.setSleepTimerState?.(${JSON.stringify(sleepTimer)});
       ${
         ttsProgress.total > 0

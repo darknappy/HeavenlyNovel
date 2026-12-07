@@ -22,6 +22,7 @@ export const createKokoroSession = (): TtsSessionLike =>
     loadPipeline: loadKokoroPipeline,
     prebufferSeconds: 3,
     lookaheadSeconds: 12,
+    cache: { engine: 'kokoro' },
     synthesize: (pipeline, text, { voice, speed }) =>
       pipeline.synthesize(text, { voice, speed }),
   });

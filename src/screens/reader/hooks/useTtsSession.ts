@@ -13,6 +13,7 @@ import {
   createKokoroSession,
   type TtsSessionLike,
 } from '@services/tts/kokoro/session';
+import type { TtsPrepareProgress } from '@services/tts/localSession';
 import { createSupertonicSession } from '@services/tts/supertonic/session';
 import { createKittenSession } from '@services/tts/kitten/session';
 import type { TtsProvider } from '@services/tts/kokoro';
@@ -54,7 +55,12 @@ const isLocalProvider = (provider: TtsProvider | null) =>
 
 export const useTtsSession = ({
   provider = 'system',
-}: { provider?: TtsProvider } = {}) => {
+  getLanguage,
+}: {
+  provider?: TtsProvider;
+  /** ISO language of the text being read, when the reader knows it. */
+  getLanguage?: () => string | undefined;
+} = {}) => {
   const sessionRef = useRef<TtsSessionLike | null>(null);
   const sessionPromiseRef = useRef<Promise<TtsSessionLike> | null>(null);
   const requestedProviderRef = useRef<TtsProvider>(provider);
@@ -70,6 +76,7 @@ export const useTtsSession = ({
   const loadGenerationRef = useRef(0);
   const [state, setState] = useState<TtsPlaybackState>('idle');
   const [progress, setProgress] = useState<TtsProgress>(initialProgress);
+  const [prepare, setPrepare] = useState<TtsPrepareProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sleepTimer, setSleepTimerState] =
     useState<TtsSleepTimerState>(initialSleepTimer);
@@ -80,6 +87,7 @@ export const useTtsSession = ({
     subscriptionsRef.current = [];
     sessionRef.current = null;
     sessionProviderRef.current = null;
+    setPrepare(null);
     if (session) {
       void session.stop().catch(() => undefined);
     }
@@ -102,7 +110,7 @@ export const useTtsSession = ({
         desired === 'kokoro'
           ? Promise.resolve(createKokoroSession())
           : desired === 'supertonic'
-          ? Promise.resolve(createSupertonicSession())
+          ? Promise.resolve(createSupertonicSession(getLanguage))
           : desired === 'kitten'
           ? Promise.resolve(createKittenSession())
           : Tts.createSession().then(
@@ -129,6 +137,12 @@ export const useTtsSession = ({
             session.addOnErrorListener(ifOwner(setError)),
             session.addOnSleepTimerChangedListener(ifOwner(setSleepTimerState)),
           ];
+          const prepareSubscription = session.addOnPrepareProgressListener?.(
+            ifOwner(setPrepare),
+          );
+          if (prepareSubscription) {
+            subscriptionsRef.current.push(prepareSubscription);
+          }
           return session;
         })
         .catch(cause => {
@@ -137,7 +151,7 @@ export const useTtsSession = ({
         });
     }
     return sessionPromiseRef.current;
-  }, [releaseSession]);
+  }, [getLanguage, releaseSession]);
 
   const run = useCallback(
     async (operation: (session: TtsSessionLike) => Promise<void>) => {
@@ -172,6 +186,7 @@ export const useTtsSession = ({
         setError('No readable paragraphs were found in this chapter.');
         return false;
       }
+      setPrepare(null);
       const loadGeneration = ++loadGenerationRef.current;
       takeSpeech(ownerRef.current);
       let completed = false;
@@ -285,6 +300,7 @@ export const useTtsSession = ({
         loadGenerationRef.current += 1;
         setState('idle');
         setProgress(initialProgress);
+        setPrepare(null);
         setSleepTimerState(initialSleepTimer);
       }
     };
@@ -315,6 +331,7 @@ export const useTtsSession = ({
     cancelSleepTimer,
     loadQueue,
     loadAndPlay,
+    prepare,
     progress,
     seekTo,
     state,
