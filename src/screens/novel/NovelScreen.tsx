@@ -20,7 +20,7 @@ import { getString } from '@i18n/translations';
 import NovelAppbar from './components/NovelAppbar';
 import NovelScreenList from './components/NovelScreenList';
 import { ThemeColors } from '@theme/types';
-import { EmptyView, SafeAreaView } from '@components';
+import { ConfirmationDialog, EmptyView, SafeAreaView } from '@components';
 import { useNovelActions, useNovelValue } from './NovelContext';
 import type { NativeChapterListRef } from '@components/NativeChapterList';
 import { useCustomNovelCover } from './hooks/useCustomNovelCover';
@@ -81,6 +81,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
 
   const [jumpToChapterModal, showJumpToChapterModal] = useState(false);
   const [glossaryModal, showGlossaryModal] = useState(false);
+  const [regenerateConfirm, setRegenerateConfirm] = useState(false);
   const {
     value: dlChapterModalVisible,
     setTrue: openDlChapterModal,
@@ -92,6 +93,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
     downloadAvailableChapters,
     downloadChapters,
     importAudiobook,
+    regenerateTranslations,
     selectionActions,
     shareNovel,
     translateNovel,
@@ -159,6 +161,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
               showGlossaryModal={() => showGlossaryModal(true)}
               importAudiobook={importAudiobook}
               translateNovel={translateNovel}
+              regenerateTranslations={() => setRegenerateConfirm(true)}
               theme={theme}
               isLocal={novel?.isLocal ?? route.params?.isLocal ?? false}
               goBack={navigation.goBack}
@@ -271,6 +274,18 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
                 chapters={chapters}
                 theme={theme}
                 downloadChapters={downloadChapters}
+              />
+              <ConfirmationDialog
+                title="Regenerar traducción"
+                message="Se borrarán las traducciones guardadas de esta novela y se volverán a generar todos los capítulos con el glosario actual. El lector mostrará el texto nuevo al volver a abrir cada capítulo."
+                visible={regenerateConfirm}
+                onDismiss={() => setRegenerateConfirm(false)}
+                onConfirm={() => {
+                  setRegenerateConfirm(false);
+                  void regenerateTranslations();
+                }}
+                confirmLabel="Regenerar"
+                cancelLabel="Cancelar"
               />
             </>
           ) : null}

@@ -5,6 +5,8 @@ const mockDeleteChapters = jest.fn();
 const mockGetDownloaded = jest.fn();
 const mockGetAllNovelChapters = jest.fn();
 const mockGetTranslatedChapterIds = jest.fn();
+const mockInvalidateNovelTranslations = jest.fn();
+const mockClearChapterTextCache = jest.fn();
 const mockEnqueue = jest.fn();
 const mockGetTaskSnapshot = jest.fn((): unknown[] => []);
 const mockGetNovelTranslationProgress = jest.fn();
@@ -50,6 +52,8 @@ jest.mock('@services/translation', () => ({
     microsoftApiKey: '',
   },
   TRANSLATION_SETTINGS_KEY: 'TRANSLATION_SETTINGS',
+  invalidateNovelTranslations: (...args: unknown[]) =>
+    mockInvalidateNovelTranslations(...args),
 }));
 
 jest.mock('@utils/mmkv/mmkv', () => ({
@@ -69,6 +73,7 @@ jest.mock('@plugins/pluginManager', () => ({
 jest.mock('../../NovelContext', () => ({
   useNovelActions: () => ({
     bookmarkChapters: jest.fn(),
+    chapterTextCache: { clear: mockClearChapterTextCache },
     deleteChapters: mockDeleteChapters,
     markChaptersRead: jest.fn(),
     markChaptersUnreadAndResetProgress: jest.fn(),
@@ -214,6 +219,94 @@ describe('translateNovel', () => {
     expect(mockEnqueue).not.toHaveBeenCalled();
     expect(mockShowToast).toHaveBeenCalledWith(
       'Ya hay una traducción en curso para esta novela.',
+    );
+  });
+});
+
+describe('regenerateTranslations', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetTaskSnapshot.mockReturnValue([]);
+    mockGetNovelTranslationProgress.mockReturnValue(undefined);
+    mockGetAllNovelChapters.mockResolvedValue([
+      { id: 1, name: 'Cap 1', path: '/1', isDownloaded: true },
+      { id: 2, name: 'Cap 2', path: '/2', isDownloaded: null },
+      { id: 3, name: 'Cap 3', path: '/3', isDownloaded: false },
+    ]);
+  });
+
+  it('drops every cached layer and queues all chapters again', async () => {
+    const actions = setup();
+    await act(async () => {
+      await actions.regenerateTranslations();
+    });
+
+    expect(mockInvalidateNovelTranslations).toHaveBeenCalledWith(
+      1,
+      [1, 2, 3],
+      expect.objectContaining({ provider: 'google', targetLanguage: 'es' }),
+    );
+    expect(mockClearChapterTextCache).toHaveBeenCalled();
+    expect(mockEnqueue).toHaveBeenCalledWith({
+      name: 'TRANSLATE_NOVEL',
+      data: expect.objectContaining({
+        novelId: 1,
+        chapters: [
+          {
+            chapterId: 1,
+            chapterName: 'Cap 1',
+            path: '/1',
+            isDownloaded: true,
+          },
+          {
+            chapterId: 2,
+            chapterName: 'Cap 2',
+            path: '/2',
+            isDownloaded: false,
+          },
+          {
+            chapterId: 3,
+            chapterName: 'Cap 3',
+            path: '/3',
+            isDownloaded: false,
+          },
+        ],
+      }),
+    });
+    expect(mockShowToast).toHaveBeenCalledWith(
+      'Regeneración en cola: 3 capítulos.',
+    );
+  });
+
+  it('does not touch stored translations while another run is active', async () => {
+    mockGetNovelTranslationProgress.mockReturnValue({
+      id: 'translate-1',
+      state: 'paused',
+      totalChapters: 3,
+    });
+
+    const actions = setup();
+    await act(async () => {
+      await actions.regenerateTranslations();
+    });
+
+    expect(mockGetAllNovelChapters).not.toHaveBeenCalled();
+    expect(mockInvalidateNovelTranslations).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it('reports an empty novel instead of queueing nothing', async () => {
+    mockGetAllNovelChapters.mockResolvedValue([]);
+
+    const actions = setup();
+    await act(async () => {
+      await actions.regenerateTranslations();
+    });
+
+    expect(mockInvalidateNovelTranslations).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(
+      'Esta novela no tiene capítulos.',
     );
   });
 });

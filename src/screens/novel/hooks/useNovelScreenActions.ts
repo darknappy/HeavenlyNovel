@@ -18,6 +18,7 @@ import { importAudiobook } from '@services/audiobooks';
 import {
   DEFAULT_TRANSLATION_SETTINGS,
   TRANSLATION_SETTINGS_KEY,
+  invalidateNovelTranslations,
 } from '@services/translation';
 import {
   backgroundTasks,
@@ -53,6 +54,7 @@ export const useNovelScreenActions = ({
 }: UseNovelScreenActionsOptions) => {
   const {
     bookmarkChapters,
+    chapterTextCache,
     deleteChapters,
     markChaptersRead,
     markChaptersUnreadAndResetProgress,
@@ -179,6 +181,61 @@ export const useNovelScreenActions = ({
     }
   }, [novel]);
 
+  /**
+   * Re-runs the translation of every chapter with the current settings and
+   * glossary. Stored rows and MMKV entries are dropped first so no layer can
+   * return the previous text, and the loaded chapter HTML is discarded so the
+   * reader rebuilds it from the new rows.
+   */
+  const regenerateTranslations = useCallback(async () => {
+    if (!novel) {
+      return;
+    }
+
+    const settings =
+      getMMKVObject<TranslationSettings>(TRANSLATION_SETTINGS_KEY) ??
+      DEFAULT_TRANSLATION_SETTINGS;
+
+    if (getNovelTranslationProgress(backgroundTasks.getSnapshot(), novel.id)) {
+      showToast('Ya hay una traducción en curso para esta novela.');
+      return;
+    }
+
+    try {
+      const allChapters = await getAllNovelChaptersForBackup(novel.id);
+      if (!allChapters.length) {
+        showToast('Esta novela no tiene capítulos.');
+        return;
+      }
+
+      await invalidateNovelTranslations(
+        novel.id,
+        allChapters.map(chapter => chapter.id),
+        settings,
+      );
+      chapterTextCache.clear();
+
+      backgroundTasks.enqueue({
+        name: 'TRANSLATE_NOVEL',
+        data: {
+          novelId: novel.id,
+          novelName: novel.name,
+          pluginId: novel.pluginId,
+          settings,
+          chapters: allChapters.map(chapter => ({
+            chapterId: chapter.id,
+            chapterName: chapter.name,
+            path: chapter.path,
+            isDownloaded: chapter.isDownloaded === true,
+          })),
+        },
+      });
+      showToast(`Regeneración en cola: ${allChapters.length} capítulos.`);
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  }, [chapterTextCache, novel]);
+
   const shareNovel = useCallback(() => {
     if (novel) {
       void Share.share({
@@ -299,6 +356,7 @@ export const useNovelScreenActions = ({
     downloadAvailableChapters,
     downloadChapters,
     importAudiobook: importAudiobookForNovel,
+    regenerateTranslations,
     selectionActions,
     shareNovel,
     translateNovel,

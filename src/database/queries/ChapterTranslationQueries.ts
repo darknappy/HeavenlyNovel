@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { dbManager } from '@database/db';
 import { chapterSchema, chapterTranslationSchema } from '@database/schema';
@@ -79,6 +79,37 @@ export const deleteChapterTranslations = async (chapterId: number) => {
     await tx
       .delete(chapterTranslationSchema)
       .where(eq(chapterTranslationSchema.chapterId, chapterId))
+      .run();
+  });
+};
+
+/**
+ * Drops the stored translations of a whole novel for one language/provider,
+ * so the next run translates from the current glossary instead of returning
+ * the previous result. The subquery keeps this working for novels with more
+ * chapters than SQLite's bound-parameter limit.
+ */
+export const deleteNovelTranslations = async (
+  novelId: number,
+  targetLanguage: string,
+  provider: string,
+) => {
+  await dbManager.write(async tx => {
+    await tx
+      .delete(chapterTranslationSchema)
+      .where(
+        and(
+          inArray(
+            chapterTranslationSchema.chapterId,
+            tx
+              .select({ id: chapterSchema.id })
+              .from(chapterSchema)
+              .where(eq(chapterSchema.novelId, novelId)),
+          ),
+          eq(chapterTranslationSchema.targetLanguage, targetLanguage),
+          eq(chapterTranslationSchema.provider, provider),
+        ),
+      )
       .run();
   });
 };
