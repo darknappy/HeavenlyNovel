@@ -240,6 +240,11 @@ const GlossaryModal = ({ visible, onDismiss, novelId }: GlossaryModalProps) => {
             }
           />
         </View>
+        <Text style={styles.hint}>
+          El glosario se aplica con Gemini; Google, LibreTranslate y Microsoft
+          lo ignoran. Tras editarlo, usa «Regenerar traducción» en el menú para
+          rehacer los capítulos.
+        </Text>
       </Dialog.Content>
       <Dialog.Actions>
         <Dialog.Action onPress={onDismiss}>Cerrar</Dialog.Action>

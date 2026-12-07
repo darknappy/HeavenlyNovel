@@ -1,5 +1,5 @@
 import type { TranslationSettings } from '../types';
-import { splitIntoChunks } from '../utils';
+import { decodeHtmlEntities, splitIntoChunks } from '../utils';
 import { translateWithGemini } from './gemini';
 import { translateWithGoogle, translateWithGoogleBatch } from './google';
 import { translateWithLibre } from './libre';
@@ -234,9 +234,11 @@ export const translateTexts = async (
   });
 
   return texts.map((_, index) =>
-    expanded
-      .filter(item => item.index === index)
-      .map(item => translatedParts.get(item.key) ?? '')
-      .join('\n\n'),
+    decodeHtmlEntities(
+      expanded
+        .filter(item => item.index === index)
+        .map(item => translatedParts.get(item.key) ?? '')
+        .join('\n\n'),
+    ),
   );
 };

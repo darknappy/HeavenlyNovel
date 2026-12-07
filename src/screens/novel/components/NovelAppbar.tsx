@@ -110,6 +110,7 @@ const NovelAppbar = ({
   showGlossaryModal,
   importAudiobook,
   translateNovel,
+  regenerateTranslations,
   headerOpacity,
   hideActions = false,
 }: {
@@ -129,6 +130,7 @@ const NovelAppbar = ({
   showGlossaryModal?: () => void;
   importAudiobook?: () => void;
   translateNovel?: () => void;
+  regenerateTranslations?: () => void;
   headerOpacity: SharedValue<number>;
   hideActions?: boolean;
 }) => {
@@ -230,6 +232,13 @@ const NovelAppbar = ({
       });
     }
 
+    if (regenerateTranslations) {
+      items.push({
+        label: 'Regenerar traducción (aplica el glosario)',
+        onPress: regenerateTranslations,
+      });
+    }
+
     items.push(
       {
         label: getString('webview.share'),
@@ -252,6 +261,7 @@ const NovelAppbar = ({
     isLocal,
     novel?.inLibrary,
     refreshNovel,
+    regenerateTranslations,
     setCustomNovelCover,
     shareNovel,
     showEditInfoModal,

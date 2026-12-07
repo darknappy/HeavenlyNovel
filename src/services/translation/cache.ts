@@ -57,3 +57,30 @@ export const getTranslationCacheSize = () => {
     key.startsWith(TRANSLATION_CACHE_PREFIX),
   ).length;
 };
+
+/** Removes the MMKV entries of the given chapters, whatever their settings. */
+export const clearChapterTranslationCache = (
+  chapterIds: Iterable<number>,
+): number => {
+  const ids = new Set(chapterIds);
+  if (ids.size === 0) {
+    return 0;
+  }
+  let removed = 0;
+  for (const key of MMKVStorage.getAllKeys()) {
+    if (!key.startsWith(TRANSLATION_CACHE_PREFIX)) {
+      continue;
+    }
+    const separator = key.indexOf('_', TRANSLATION_CACHE_PREFIX.length);
+    if (separator < 0) {
+      continue;
+    }
+    if (
+      ids.has(Number(key.slice(TRANSLATION_CACHE_PREFIX.length, separator)))
+    ) {
+      MMKVStorage.remove(key);
+      removed++;
+    }
+  }
+  return removed;
+};

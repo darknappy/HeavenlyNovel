@@ -1,9 +1,11 @@
 import { MMKVStorage } from '@utils/mmkv/mmkv';
 
-import { getTranslationCacheKey } from './cache';
+import { clearChapterTranslationCache, getTranslationCacheKey } from './cache';
 import { translateHtml } from './html';
+import { clearGoogleTranslationMemory } from './providers/google';
 import type { TranslationSettings } from './types';
 import {
+  deleteNovelTranslations,
   getChapterTranslation,
   saveChapterTranslation,
 } from '@database/queries/ChapterTranslationQueries';
@@ -87,6 +89,25 @@ export const getStoredTranslation = async (
     settings.provider,
   );
   return stored?.content ?? null;
+};
+
+/**
+ * Throws away everything that could return an old translation for a novel:
+ * the durable rows, the MMKV entries of its chapters and the provider memory.
+ * The next `translateNovel` run then translates from the current glossary.
+ */
+export const invalidateNovelTranslations = async (
+  novelId: number,
+  chapterIds: Iterable<number>,
+  settings: TranslationSettings,
+): Promise<void> => {
+  await deleteNovelTranslations(
+    novelId,
+    settings.targetLanguage,
+    settings.provider,
+  );
+  clearChapterTranslationCache(chapterIds);
+  clearGoogleTranslationMemory();
 };
 
 export type BulkTranslateProgress = (done: number, total: number) => void;
