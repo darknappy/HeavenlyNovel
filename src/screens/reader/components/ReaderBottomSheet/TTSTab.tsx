@@ -391,7 +391,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
           provider: next,
           kokoroVoice: tts?.kokoroVoice ?? DEFAULT_KOKORO_VOICE,
           supertonicVoice: tts?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE,
-          supertonicSteps: tts?.supertonicSteps ?? 6,
+          supertonicSteps: tts?.supertonicSteps ?? 10,
           kittenVoice: tts?.kittenVoice ?? DEFAULT_KITTEN_VOICE,
         },
       });
@@ -742,10 +742,10 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     <Text
                       style={[styles.sliderLabel, { color: theme.onSurface }]}
                     >
-                      Calidad (pasos): {tts?.supertonicSteps ?? 6}
+                      Calidad (pasos): {tts?.supertonicSteps ?? 10}
                     </Text>
                     <Slider
-                      value={tts?.supertonicSteps ?? 6}
+                      value={tts?.supertonicSteps ?? 10}
                       min={2}
                       max={12}
                       step={1}

@@ -257,6 +257,7 @@ window.tts = new (function () {
   this.allReadableElements = []; // Store all readable elements at start
   this.textQueue = []; // Flat list of normalized text for native fallback
   this.sleepTimerState = { active: false, expired: false };
+  this.prepareProgress = null;
 
   this.readable = element => {
     const ele = element ?? this.currentElement;
@@ -468,6 +469,7 @@ window.tts = new (function () {
     this.totalElements = 0;
     this.allReadableElements = [];
     this.textQueue = [];
+    this.prepareProgress = null;
     const playPauseButton = document.getElementById('TTS-PlayPause');
     if (playPauseButton) playPauseButton.innerHTML = resumeIcon;
     const progress = document.getElementById('TTS-Progress');
@@ -494,7 +496,7 @@ window.tts = new (function () {
     this.scrollToElement(this.currentElement);
     this.currentElement.classList.add('highlight');
     const progress = document.getElementById('TTS-Progress');
-    if (progress) {
+    if (progress && !this.prepareProgress?.waiting) {
       progress.textContent = `${targetIndex + 1}/${this.totalElements}`;
     }
   };
@@ -517,6 +519,24 @@ window.tts = new (function () {
     const playPauseButton = document.getElementById('TTS-PlayPause');
     if (playPauseButton) {
       playPauseButton.innerHTML = this.reading ? pauseIcon : resumeIcon;
+    }
+  };
+
+  // The local engines generate a whole paragraph before playing it, so the
+  // first seconds can take a while on slow phones. Show how much is ready
+  // instead of leaving the controller frozen.
+  this.setPrepareProgress = progress => {
+    this.prepareProgress = progress ?? null;
+    const label = document.getElementById('TTS-Progress');
+    if (!label) return;
+    if (progress?.waiting) {
+      const total = Number(progress.estimatedSeconds) || 0;
+      const ready = Number(progress.readySeconds) || 0;
+      const percent =
+        total > 0 ? Math.min(99, Math.floor((ready / total) * 100)) : 0;
+      label.textContent = `Prep ${percent}%`;
+    } else if (!this.started) {
+      label.textContent = '';
     }
   };
 

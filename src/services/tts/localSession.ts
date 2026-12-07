@@ -1,4 +1,5 @@
 import type {
+  ListenerSubscription,
   TtsLoadOptions,
   TtsMetadata,
   TtsParagraph,
@@ -10,7 +11,45 @@ import type {
   TtsSleepTimerState,
 } from '@modules/nitro-tts';
 
-export type TtsSessionLike = TtsSession;
+import {
+  cachedParagraphSeconds,
+  concatPcm16,
+  floatToPcm16,
+  paragraphCachePath,
+  pcm16ToFloat,
+  pruneTtsCache,
+  readParagraph,
+  writeParagraph,
+  type TtsCacheScope,
+} from './chapterCache';
+import { hasEnoughLead } from './prebufferPolicy';
+
+/** Progress of the audio that is generated ahead of playback. */
+export interface TtsPrepareProgress {
+  readyParagraphs: number;
+  totalParagraphs: number;
+  readySeconds: number;
+  /** Generated audio plus an estimate for what is still missing. */
+  estimatedSeconds: number;
+  /** Measured synthesis time per second of audio; 0 if not measured yet. */
+  rtf: number;
+  /** True while playback is held back until enough audio is ready. */
+  waiting: boolean;
+}
+
+export interface TtsSessionLike extends TtsSession {
+  /** Local engines that cache audio report how much is ready to play. */
+  addOnPrepareProgressListener?(
+    listener: (progress: TtsPrepareProgress) => void,
+  ): ListenerSubscription;
+}
+
+interface ReadyParagraph {
+  seconds: number;
+  path: string;
+  /** Kept in memory only when the file could not be written. */
+  mem?: Int16Array;
+}
 
 interface AudioBufferLike {
   getChannelData(channel: number): Float32Array;
@@ -76,18 +115,34 @@ export interface LocalTtsSessionConfig<
   synthesize: (
     pipeline: TPipeline,
     text: string,
-    options: { voice: TVoice; speed: number; settings: TtsSettings },
+    options: {
+      voice: TVoice;
+      speed: number;
+      settings: TtsSettings;
+      language?: string;
+    },
   ) => AsyncIterable<LocalTtsChunk>;
+  /** ISO language used for this paragraph, when the engine needs one. */
+  language?: (text: string) => string | undefined;
   /** Seconds of audio synthesized before the first sound starts. */
   prebufferSeconds?: number;
   /** Maximum seconds of audio queued ahead of playback. */
   lookaheadSeconds?: number;
+  /**
+   * Generate every paragraph into a disk cache and play from there, holding
+   * playback back until it can run without stalling. Without it the engine
+   * streams straight into the player.
+   */
+  cache?: { engine: string; textVersion?: string };
 }
 
 const START_DELAY_SECONDS = 0.06;
 const WAIT_INTERVAL_MS = 60;
 const DEFAULT_PREBUFFER_SECONDS = 3;
 const DEFAULT_LOOKAHEAD_SECONDS = 12;
+const CACHE_WAIT_MS = 250;
+const DEFAULT_CHARS_PER_SECOND = 14;
+const RTF_DECAY = 0.85;
 
 const sleep = (ms: number) =>
   new Promise<void>(resolve => {
@@ -132,6 +187,25 @@ export const createLocalTtsSession = <
   let remainingSeconds = 0;
   let remainingChapters = 0;
 
+  // --- Cached mode: a producer fills the disk cache, the player reads from it.
+  const useCache = config.cache !== undefined;
+  const ready = new Map<number, ReadyParagraph>();
+  const prepareListeners = new Set<(progress: TtsPrepareProgress) => void>();
+  let producerToken = 0;
+  let producerTask: Promise<void> | null = null;
+  let producerTaskToken = -1;
+  let producerError: unknown = null;
+  let playhead = 0;
+  let seekEpoch = 0;
+  let cacheSignature = '';
+  let waitingToStart = false;
+  // Decayed, so recent paragraphs weigh more than the cold start.
+  let rtfSynthSeconds = 0;
+  let rtfAudioSeconds = 0;
+  // Used to estimate the length of paragraphs that are not generated yet.
+  let totalChars = 0;
+  let totalAudioSeconds = 0;
+
   const emitState = (state: TtsPlaybackState) =>
     stateListeners.forEach(listener => listener(state));
 
@@ -169,6 +243,11 @@ export const createLocalTtsSession = <
   };
 
   const abortSynthesis = () => {
+    if (useCache) {
+      // The producer keeps working through pauses and seeks; only
+      // `resetProducer` stops it.
+      return;
+    }
     const pending = pipeline;
     if (!pending) {
       return;
@@ -367,6 +446,7 @@ export const createLocalTtsSession = <
           voice,
           speed,
           settings,
+          language: config.language?.(text),
         })) {
           if (token !== generation || !playing) {
             runner.synthesizeStop?.();
@@ -419,6 +499,336 @@ export const createLocalTtsSession = <
     }
   };
 
+  const cacheScope = (text = ''): TtsCacheScope => ({
+    engine: config.cache?.engine ?? '',
+    sampleRate: config.sampleRate,
+    voice,
+    speed,
+    steps:
+      config.cache?.engine === 'supertonic'
+        ? settings.supertonicSteps
+        : undefined,
+    language: config.language?.(text),
+    textVersion: config.cache?.textVersion,
+  });
+
+  /** First paragraph with text, used to resolve settings that depend on it. */
+  const sampleText = () =>
+    paragraphs.find(paragraph => paragraph.text.trim())?.text ?? '';
+
+  const currentRtf = () =>
+    rtfAudioSeconds > 0 ? rtfSynthSeconds / rtfAudioSeconds : 0;
+
+  const estimateSeconds = (text: string) =>
+    text.length /
+    (totalAudioSeconds > 0 && totalChars > 0
+      ? totalChars / totalAudioSeconds
+      : DEFAULT_CHARS_PER_SECOND);
+
+  const recordParagraph = (
+    chars: number,
+    seconds: number,
+    synthSeconds?: number,
+  ) => {
+    totalChars += chars;
+    totalAudioSeconds += seconds;
+    if (synthSeconds !== undefined && seconds > 0) {
+      rtfSynthSeconds = rtfSynthSeconds * RTF_DECAY + synthSeconds;
+      rtfAudioSeconds = rtfAudioSeconds * RTF_DECAY + seconds;
+    }
+  };
+
+  const emitPrepare = () => {
+    if (prepareListeners.size === 0) {
+      return;
+    }
+    let readySeconds = 0;
+    let estimatedSeconds = 0;
+    paragraphs.forEach((paragraph, i) => {
+      const entry = ready.get(i);
+      if (entry) {
+        readySeconds += entry.seconds;
+        estimatedSeconds += entry.seconds;
+      } else {
+        estimatedSeconds += estimateSeconds(paragraph.text);
+      }
+    });
+    const progress: TtsPrepareProgress = {
+      readyParagraphs: ready.size,
+      totalParagraphs: paragraphs.length,
+      readySeconds,
+      estimatedSeconds,
+      rtf: currentRtf(),
+      waiting: waitingToStart,
+    };
+    prepareListeners.forEach(listener => listener(progress));
+  };
+
+  const setWaiting = (value: boolean) => {
+    if (waitingToStart !== value) {
+      waitingToStart = value;
+      emitPrepare();
+    }
+  };
+
+  // First paragraph that is not generated, preferring what is still to play.
+  const nextMissing = (): number => {
+    for (let i = playhead; i < paragraphs.length; i += 1) {
+      if (!ready.has(i)) {
+        return i;
+      }
+    }
+    for (let i = 0; i < Math.min(playhead, paragraphs.length); i += 1) {
+      if (!ready.has(i)) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  const runProducer = async (token: number) => {
+    try {
+      const runner = await ensurePipeline();
+      for (;;) {
+        if (token !== producerToken) {
+          return;
+        }
+        const i = nextMissing();
+        if (i < 0) {
+          return;
+        }
+        const text = paragraphs[i]?.text ?? '';
+        if (!text.trim()) {
+          ready.set(i, { path: '', seconds: 0 });
+          continue;
+        }
+        const path = paragraphCachePath(cacheScope(text), text);
+        const cachedSeconds = await cachedParagraphSeconds(
+          path,
+          config.sampleRate,
+        );
+        if (token !== producerToken) {
+          return;
+        }
+        if (cachedSeconds !== null) {
+          ready.set(i, { path, seconds: cachedSeconds });
+          recordParagraph(text.length, cachedSeconds);
+          emitPrepare();
+          continue;
+        }
+
+        const epoch = seekEpoch;
+        const startedAt = Date.now();
+        const parts: Int16Array[] = [];
+        let abandoned = false;
+        for await (const chunk of config.synthesize(runner, text, {
+          voice,
+          speed,
+          settings,
+          language: config.language?.(text),
+        })) {
+          if (token !== producerToken) {
+            runner.synthesizeStop?.();
+            return;
+          }
+          if (epoch !== seekEpoch && i < playhead) {
+            // The reader jumped past this paragraph while it was in flight.
+            abandoned = true;
+            runner.synthesizeStop?.();
+            break;
+          }
+          if (chunk.audio.length > 0) {
+            parts.push(floatToPcm16(chunk.audio));
+          }
+        }
+        if (token !== producerToken) {
+          return;
+        }
+        if (abandoned) {
+          continue;
+        }
+
+        const pcm = concatPcm16(parts);
+        if (pcm.length === 0) {
+          ready.set(i, { path: '', seconds: 0 });
+          continue;
+        }
+        const seconds = pcm.length / config.sampleRate;
+        recordParagraph(text.length, seconds, (Date.now() - startedAt) / 1000);
+        const written = await writeParagraph(path, pcm);
+        if (token !== producerToken) {
+          return;
+        }
+        ready.set(i, written ? { path, seconds } : { path, seconds, mem: pcm });
+        emitPrepare();
+      }
+    } catch (error) {
+      if (token === producerToken) {
+        producerError = error;
+        if (!playing) {
+          emitError(error);
+        }
+      }
+    }
+  };
+
+  const ensureProducer = () => {
+    if (!useCache || paragraphs.length === 0 || producerError) {
+      return;
+    }
+    if (producerTask && producerTaskToken === producerToken) {
+      return;
+    }
+    const token = producerToken;
+    const previous = producerTask;
+    const task = (async () => {
+      if (previous) {
+        await previous.catch(() => undefined);
+      }
+      if (token !== producerToken) {
+        return;
+      }
+      await runProducer(token);
+    })();
+    producerTask = task;
+    producerTaskToken = token;
+    const clear = () => {
+      if (producerTask === task) {
+        producerTask = null;
+        producerTaskToken = -1;
+      }
+    };
+    void task.then(clear, clear);
+  };
+
+  /** Drops everything generated for the current queue and stops the producer. */
+  const resetProducer = () => {
+    producerToken += 1;
+    producerError = null;
+    ready.clear();
+    const pending = pipeline;
+    if (pending) {
+      void pending
+        .then(runner => runner.synthesizeStop?.())
+        .catch(() => undefined);
+    }
+  };
+
+  // Audio ahead of paragraph `from`: the part that is ready without gaps and
+  // the total still to play (generated or estimated).
+  const gateOpen = (from: number): boolean => {
+    let readyAhead = 0;
+    let total = 0;
+    let contiguous = true;
+    for (let i = from; i < paragraphs.length; i += 1) {
+      const entry = ready.get(i);
+      if (entry) {
+        total += entry.seconds;
+        if (contiguous) {
+          readyAhead += entry.seconds;
+        }
+      } else {
+        contiguous = false;
+        total += estimateSeconds(paragraphs[i]?.text ?? '');
+      }
+    }
+    return hasEnoughLead(readyAhead, total, currentRtf());
+  };
+
+  const pumpCached = async (token: number) => {
+    try {
+      producerError = null;
+      const ctx = ensureContext();
+      if (!ctx) {
+        throw new Error(
+          'El reproductor de audio no está disponible en esta compilación de la app.',
+        );
+      }
+      await ctx.resume?.();
+      if (token !== generation || !playing) {
+        return;
+      }
+      // Not 'loading': the reader takes that state as "chapter finished".
+      emitState('playing');
+      ensureProducer();
+
+      let started = false;
+      let cursor = 0;
+      let paragraphIndex = index;
+      while (paragraphIndex < paragraphs.length) {
+        if (token !== generation || !playing) {
+          return;
+        }
+        if (producerError) {
+          throw producerError;
+        }
+        playhead = paragraphIndex;
+        const entry = ready.get(paragraphIndex);
+        if (!entry) {
+          if (started && cursor <= ctx.currentTime) {
+            // The audio ran dry: wait for a new lead instead of stuttering.
+            started = false;
+          }
+          if (!started) {
+            setWaiting(true);
+          }
+          ensureProducer();
+          await sleep(CACHE_WAIT_MS);
+          continue;
+        }
+        if (entry.seconds === 0) {
+          paragraphIndex += 1;
+          continue;
+        }
+        if (!started) {
+          setWaiting(true);
+          if (!gateOpen(paragraphIndex)) {
+            await sleep(CACHE_WAIT_MS);
+            continue;
+          }
+          started = true;
+          setWaiting(false);
+        }
+        if (!(await waitForRoom(cursor, token))) {
+          return;
+        }
+        const pcm = entry.mem ?? (await readParagraph(entry.path));
+        if (token !== generation || !playing) {
+          return;
+        }
+        if (!pcm) {
+          // The file vanished (cache cleaned by the system): make it again.
+          ready.delete(paragraphIndex);
+          ensureProducer();
+          continue;
+        }
+        cursor = Math.max(cursor, ctx.currentTime + START_DELAY_SECONDS);
+        scheduleProgress(paragraphIndex, cursor, token);
+        scheduleAudio(
+          ctx,
+          { audio: pcm16ToFloat(pcm), sampleRate: config.sampleRate },
+          cursor,
+        );
+        cursor += pcm.length / config.sampleRate;
+        paragraphIndex += 1;
+      }
+
+      await waitUntil(cursor, token);
+      if (token === generation && playing) {
+        finishQueue();
+      }
+    } catch (error) {
+      if (token === generation) {
+        playing = false;
+        setWaiting(false);
+        stopSources();
+        stopProgressTimers();
+        emitState('error');
+        emitError(error);
+      }
+    }
+  };
+
   const startPump = (token: number) => {
     abortSynthesis();
     const previous = pumpPromise;
@@ -429,7 +839,7 @@ export const createLocalTtsSession = <
       if (token !== generation || !playing) {
         return;
       }
-      await pump(token);
+      await (useCache ? pumpCached(token) : pump(token));
     })();
     pumpPromise = task;
     const clear = () => {
@@ -443,6 +853,7 @@ export const createLocalTtsSession = <
 
   const restart = () => {
     generation += 1;
+    seekEpoch += 1;
     stopSources();
     stopProgressTimers();
     abortSynthesis();
@@ -476,6 +887,15 @@ export const createLocalTtsSession = <
       }
       speed = config.clampSpeed(nextSettings.rate);
       expectContinuation = options.expectContinuation;
+      if (useCache) {
+        resetProducer();
+        playhead = index;
+        cacheSignature = JSON.stringify(cacheScope(sampleText()));
+        setWaiting(false);
+        // Pruned per chapter instead of once per session: a few long chapters
+        // at 44.1 kHz fill the cache quickly.
+        void pruneTtsCache();
+      }
       emitProgress();
       emitState('paused');
     },
@@ -505,6 +925,7 @@ export const createLocalTtsSession = <
       stopSources();
       stopProgressTimers();
       abortSynthesis();
+      setWaiting(false);
       emitState('paused');
     },
 
@@ -517,6 +938,10 @@ export const createLocalTtsSession = <
       paragraphs = [];
       index = 0;
       expectContinuation = false;
+      if (useCache) {
+        resetProducer();
+        setWaiting(false);
+      }
       clearSleepTimer();
       emitState('idle');
     },
@@ -553,6 +978,14 @@ export const createLocalTtsSession = <
         voice = nextSettings.voiceIdentifier;
       }
       speed = config.clampSpeed(nextSettings.rate);
+      if (useCache) {
+        const signature = JSON.stringify(cacheScope(sampleText()));
+        if (signature !== cacheSignature) {
+          // Another voice, speed or quality: what was generated no longer fits.
+          cacheSignature = signature;
+          resetProducer();
+        }
+      }
     },
 
     async setSleepTimer(timerConfig: TtsSleepTimerConfig) {
@@ -612,6 +1045,13 @@ export const createLocalTtsSession = <
     addOnErrorListener(listener: (message: string) => void) {
       errorListeners.add(listener);
       return { remove: () => errorListeners.delete(listener) };
+    },
+
+    addOnPrepareProgressListener(
+      listener: (progress: TtsPrepareProgress) => void,
+    ) {
+      prepareListeners.add(listener);
+      return { remove: () => prepareListeners.delete(listener) };
     },
 
     addOnSleepTimerChangedListener(

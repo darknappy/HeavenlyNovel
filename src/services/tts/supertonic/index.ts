@@ -32,7 +32,7 @@ export const SUPERTONIC_VOICES = SUPERTONIC_DEFAULT_VOICE_NAMES.map(id => ({
 
 export type SupertonicVoiceId = (typeof SUPERTONIC_DEFAULT_VOICE_NAMES)[number];
 
-export const DEFAULT_SUPERTONIC_VOICE: SupertonicVoiceId = 'F1';
+export const DEFAULT_SUPERTONIC_VOICE: SupertonicVoiceId = 'M1';
 
 export const isSupertonicVoice = (value?: string): value is SupertonicVoiceId =>
   SUPERTONIC_DEFAULT_VOICE_NAMES.includes(value as SupertonicVoiceId);
@@ -40,6 +40,9 @@ export const isSupertonicVoice = (value?: string): value is SupertonicVoiceId =>
 export interface SupertonicAudioChunk {
   audio: Float32Array;
   sampleRate: number;
+  /** Present in the library output; used to detect a stopped synthesis. */
+  chunkIndex?: number;
+  totalChunks?: number;
 }
 
 export interface SupertonicPipeline {
@@ -50,6 +53,7 @@ export interface SupertonicPipeline {
       speed?: number;
       lang?: string;
       totalSteps?: number;
+      maxChunkLength?: number;
     },
   ): AsyncGenerator<SupertonicAudioChunk>;
   synthesizeStop(): void;
