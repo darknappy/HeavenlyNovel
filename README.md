@@ -21,7 +21,7 @@ leído.
 | Nombre          | Heavenly Novel                                                        |
 | Paquete Android | `com.heavenly.novel`                                                  |
 | Plataforma      | Android (React Native + Expo)                                         |
-| Versión actual  | `2.4.6`                                                               |
+| Versión actual  | `2.4.7`                                                               |
 | Repositorio     | [darknappy/HeavenlyNovel](https://github.com/darknappy/HeavenlyNovel) |
 
 ---
@@ -49,6 +49,12 @@ El lector no espera a que pidas el siguiente capítulo:
 - Mantiene el texto original en memoria para poder alternar entre original y
   traducción sin volver a descargarlo.
 - Traduce por lotes y respeta el ritmo de las APIs para evitar bloqueos.
+- Limpia las entidades HTML (`&quot;`, `&amp;`, `&#39;`…) que algunos
+  proveedores devuelven, para que el diálogo llegue con comillas normales.
+- El glosario de la novela se aplica a los capítulos nuevos y a una
+  regeneración completa desde el menú de la novela
+  (**Regenerar traducción**). Solo Gemini usa el glosario; Google,
+  LibreTranslate y Microsoft lo ignoran.
 
 Proveedores disponibles: Google Translate, LibreTranslate, Google Gemini y
 Microsoft / Edge. Se configuran en **Ajustes → Traducción**. Google Translate
@@ -78,7 +84,13 @@ dispositivo, sin enviar el texto a ningún servidor:
   importar una carpeta con los archivos que hayas descargado por tu cuenta.
 - La reproducción es continua: el motor precarga audio antes de empezar y
   sintetiza con antelación mientras suena el fragmento actual, sin pausas de
-  varios segundos ni lecturas superpuestas.
+  varios segundos ni lecturas superpuestas. Mientras prepara ese audio, el
+  lector muestra «Prep N%».
+- El audio sintetizado se guarda como PCM en la caché de la app: al volver a
+  escuchar un capítulo suena al instante. La caché se limita a ~256 MB y
+  Android puede vaciarla si le falta espacio.
+- Supertonic normaliza números, fechas, horas, abreviaturas y signos `¿`/`¡`
+  para leer en español sin tartamudeos ni acento extranjero.
 - Si otro lector toma el control del habla, la sesión local anterior se detiene.
 - Sin ningún modelo descargado la app sigue funcionando con el TTS de Android.
 
@@ -145,7 +157,7 @@ Descarga el APK más reciente desde
 [Releases](https://github.com/darknappy/HeavenlyNovel/releases) o desde
 [Actions](https://github.com/darknappy/HeavenlyNovel/actions). El flujo
 **Release Android** genera un draft con APKs por ABI
-(`HeavenlyNovel-v2.4.6-arm64-v8a.apk`, etc.) y el sourcemap; el flujo
+(`HeavenlyNovel-v2.4.7-arm64-v8a.apk`, etc.) y el sourcemap; el flujo
 **Build Personal APK** produce artefactos `HeavenlyNovel-personal-*` para
 pruebas.
 

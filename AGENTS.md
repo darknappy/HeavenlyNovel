@@ -115,6 +115,13 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   Keep the cache key and preloading behavior intact when changing providers.
 - Translation batching respects per-provider character/batch limits; don't
   send a whole chapter as one request for providers that expect paragraphs.
+- Provider answers go through `decodeHtmlEntities` before they reach cheerio, so
+  escaping artefacts such as `&quot;` never show up in the reader.
+- The glossary is only applied by Gemini (the prompt providers). "Regenerar
+  traducción" in the novel menu deletes the durable rows of the current
+  language/provider, clears the chapter MMKV entries and the Google memory, then
+  queues every chapter again. Keep those three layers in sync when changing the
+  cache.
 
 ### Local TTS
 
@@ -143,6 +150,16 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   `loadKittenInstance` are the integration points.
 - Model downloads are cached in app storage; manual imports copy the selected
   files into app storage and point the engines at them.
+- Kokoro and Supertonic enable the disk cache (`chapterCache.ts`): every
+  paragraph is written to `CacheDir/tts-cache` as 16-bit PCM, keyed by text,
+  voice, speed, quality, language and `textVersion`. `prebufferPolicy.ts`
+  decides how much audio must be ready before playback starts. The reader shows
+  the preparation through `addOnPrepareProgressListener` → `setPrepareProgress`.
+  Kitten streams directly and keeps the old pump.
+- Supertonic text preparation lives in `supertonic/text.ts` (Spanish numbers,
+  dates, abbreviations, opening marks, language detection and sentence
+  grouping). Bump `SUPERTONIC_TEXT_VERSION` whenever a change makes previously
+  cached audio sound different.
 
 ### Cultivation
 
