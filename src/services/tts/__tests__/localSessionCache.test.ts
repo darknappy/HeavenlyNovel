@@ -112,7 +112,10 @@ const waitFor = async (predicate: () => boolean) => {
   throw new Error('The playback condition was not reached in time.');
 };
 
-const createSession = (language?: string) => {
+const createSession = (
+  language?: string,
+  cacheEnabled?: (settings: { kokoroPrecache?: boolean }) => boolean,
+) => {
   let synthesizeCalls = 0;
   const languages: (string | undefined)[] = [];
   const session = createLocalTtsSession<
@@ -137,7 +140,7 @@ const createSession = (language?: string) => {
         yield { audio: new Float32Array(20), sampleRate: 100 };
       }
     },
-    cache: { engine: 'test', textVersion: 'v1' },
+    cache: { engine: 'test', textVersion: 'v1', enabled: cacheEnabled },
   });
   return {
     session,
@@ -149,6 +152,10 @@ const createSession = (language?: string) => {
 const loadQueue = (
   session: ReturnType<typeof createSession>['session'],
   suffix = 'progress',
+  settings: { rate: number; pitch: number; kokoroPrecache?: boolean } = {
+    rate: 1,
+    pitch: 1,
+  },
 ) =>
   session.load(
     [
@@ -157,7 +164,7 @@ const loadQueue = (
     ],
     0,
     { novelName: 'Novel', chapterName: 'Chapter' },
-    { rate: 1, pitch: 1 },
+    settings,
     { expectContinuation: false },
   );
 
@@ -207,6 +214,41 @@ describe('cached local TTS playback', () => {
     await playUntilCompleted(session);
 
     expect(getLanguages()).toEqual(['es', 'es']);
+  });
+
+  it('streams without preloading and switches to the cache when asked', async () => {
+    const { session, getSynthesizeCalls } = createSession(undefined, settings =>
+      Boolean(settings.kokoroPrecache),
+    );
+    const progress: TtsPrepareProgress[] = [];
+    session.addOnPrepareProgressListener?.(value => progress.push(value));
+
+    await loadQueue(session, 'mode-switch');
+    await playUntilCompleted(session);
+
+    expect(getSynthesizeCalls()).toBe(2);
+    expect(progress).toHaveLength(0);
+
+    await loadQueue(session, 'mode-switch', {
+      rate: 1,
+      pitch: 1,
+      kokoroPrecache: true,
+    });
+    await playUntilCompleted(session);
+
+    expect(getSynthesizeCalls()).toBe(4);
+    expect(progress.some(value => value.waiting)).toBe(true);
+
+    const startedWhileCached = mockStarted.length;
+    await loadQueue(session, 'mode-switch', {
+      rate: 1,
+      pitch: 1,
+      kokoroPrecache: true,
+    });
+    await playUntilCompleted(session);
+
+    expect(getSynthesizeCalls()).toBe(4);
+    await waitFor(() => mockStarted.length === startedWhileCached + 2);
   });
 
   it('plays a repeated chapter from the disk cache without synthesizing again', async () => {

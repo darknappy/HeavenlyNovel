@@ -52,6 +52,14 @@
           }
         }
       ],
+      [
+        "react-native-audio-api",
+        {
+          "androidForegroundService": true,
+          "androidFSTypes": ["mediaPlayback"],
+          "androidFSStopWithTask": false
+        }
+      ],
       "expo-image"
     ],
     "android": {

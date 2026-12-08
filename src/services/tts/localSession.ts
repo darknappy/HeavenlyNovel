@@ -22,6 +22,7 @@ import {
   writeParagraph,
   type TtsCacheScope,
 } from './chapterCache';
+import { createLocalPlaybackNotification } from './localPlaybackNotification';
 import { hasEnoughLead } from './prebufferPolicy';
 
 /** Progress of the audio that is generated ahead of playback. */
@@ -133,7 +134,16 @@ export interface LocalTtsSessionConfig<
    * playback back until it can run without stalling. Without it the engine
    * streams straight into the player.
    */
-  cache?: { engine: string; textVersion?: string };
+  cache?: {
+    engine: string;
+    textVersion?: string;
+    /**
+     * Whether the current settings ask for disk preloading. Return false to
+     * stream from the engine instead; the session switches modes on load or
+     * when its settings change.
+     */
+    enabled?: (settings: TtsSettings) => boolean;
+  };
 }
 
 const START_DELAY_SECONDS = 0.06;
@@ -186,9 +196,37 @@ export const createLocalTtsSession = <
   let sleepHandle: ReturnType<typeof setInterval> | null = null;
   let remainingSeconds = 0;
   let remainingChapters = 0;
+  let metadata: TtsMetadata | null = null;
+
+  const notification = createLocalPlaybackNotification({
+    play: () => {
+      void playSession().catch(() => undefined);
+    },
+    pause: () => {
+      void pauseSession().catch(() => undefined);
+    },
+    stop: () => {
+      void stopSession().catch(() => undefined);
+    },
+    next: () => {
+      void skipNextSession().catch(() => undefined);
+    },
+    previous: () => {
+      void skipPreviousSession().catch(() => undefined);
+    },
+  });
+
+  const notificationInfo = (state: 'playing' | 'paused') => ({
+    title: metadata?.chapterName,
+    artist: metadata?.novelName,
+    artwork: metadata?.coverUri,
+    state,
+    speed,
+  });
 
   // --- Cached mode: a producer fills the disk cache, the player reads from it.
-  const useCache = config.cache !== undefined;
+  let useCache =
+    config.cache !== undefined && config.cache.enabled?.(settings) !== false;
   const ready = new Map<number, ReadyParagraph>();
   const prepareListeners = new Set<(progress: TtsPrepareProgress) => void>();
   let producerToken = 0;
@@ -206,8 +244,16 @@ export const createLocalTtsSession = <
   let totalChars = 0;
   let totalAudioSeconds = 0;
 
-  const emitState = (state: TtsPlaybackState) =>
+  const emitState = (state: TtsPlaybackState) => {
+    if (state === 'playing') {
+      notification.show(notificationInfo('playing'));
+    } else if (state === 'paused') {
+      notification.update(notificationInfo('paused'));
+    } else if (state === 'idle' || state === 'completed' || state === 'error') {
+      notification.hide();
+    }
     stateListeners.forEach(listener => listener(state));
+  };
 
   const emitProgress = () =>
     progressListeners.forEach(listener =>
@@ -714,6 +760,23 @@ export const createLocalTtsSession = <
     }
   };
 
+  /**
+   * Switches between the disk-cache producer and direct streaming. Returns
+   * whether the mode changed so a running pump can be restarted.
+   */
+  const applyCacheMode = (nextSettings: TtsSettings): boolean => {
+    const next =
+      config.cache !== undefined &&
+      config.cache.enabled?.(nextSettings) !== false;
+    if (next === useCache) {
+      return false;
+    }
+    useCache = next;
+    resetProducer();
+    setWaiting(false);
+    return true;
+  };
+
   // Audio ahead of paragraph `from`: the part that is ready without gaps and
   // the total still to play (generated or estimated).
   const gateOpen = (from: number): boolean => {
@@ -863,11 +926,70 @@ export const createLocalTtsSession = <
     }
   };
 
+  const playSession = async () => {
+    if (paragraphs.length === 0) {
+      return;
+    }
+    if (index >= paragraphs.length) {
+      index = 0;
+    }
+    if (playing && pumpPromise) {
+      return;
+    }
+    playing = true;
+    generation += 1;
+    emitState('playing');
+    void startPump(generation);
+  };
+
+  const pauseSession = async () => {
+    if (!playing) {
+      return;
+    }
+    playing = false;
+    generation += 1;
+    stopSources();
+    stopProgressTimers();
+    abortSynthesis();
+    setWaiting(false);
+    emitState('paused');
+  };
+
+  const stopSession = async () => {
+    playing = false;
+    generation += 1;
+    stopSources();
+    stopProgressTimers();
+    abortSynthesis();
+    paragraphs = [];
+    index = 0;
+    metadata = null;
+    expectContinuation = false;
+    if (useCache) {
+      resetProducer();
+      setWaiting(false);
+    }
+    clearSleepTimer();
+    emitState('idle');
+  };
+
+  const skipPreviousSession = async () => {
+    index = Math.max(0, index - 1);
+    restart();
+    emitProgress();
+  };
+
+  const skipNextSession = async () => {
+    index = Math.min(paragraphs.length - 1, index + 1);
+    restart();
+    emitProgress();
+  };
+
   return {
     async load(
       nextParagraphs: TtsParagraph[],
       initialIndex: number,
-      _metadata: TtsMetadata,
+      nextMetadata: TtsMetadata,
       nextSettings: TtsSettings,
       options: TtsLoadOptions,
     ) {
@@ -876,6 +998,7 @@ export const createLocalTtsSession = <
       stopSources();
       stopProgressTimers();
       abortSynthesis();
+      metadata = nextMetadata;
       paragraphs = nextParagraphs;
       index = Math.min(
         Math.max(0, initialIndex),
@@ -886,6 +1009,7 @@ export const createLocalTtsSession = <
         voice = nextSettings.voiceIdentifier;
       }
       speed = config.clampSpeed(nextSettings.rate);
+      applyCacheMode(nextSettings);
       expectContinuation = options.expectContinuation;
       if (useCache) {
         resetProducer();
@@ -900,63 +1024,15 @@ export const createLocalTtsSession = <
       emitState('paused');
     },
 
-    async play() {
-      if (paragraphs.length === 0) {
-        return;
-      }
-      if (index >= paragraphs.length) {
-        index = 0;
-      }
-      if (playing && pumpPromise) {
-        return;
-      }
-      playing = true;
-      generation += 1;
-      emitState('playing');
-      void startPump(generation);
-    },
+    play: playSession,
 
-    async pause() {
-      if (!playing) {
-        return;
-      }
-      playing = false;
-      generation += 1;
-      stopSources();
-      stopProgressTimers();
-      abortSynthesis();
-      setWaiting(false);
-      emitState('paused');
-    },
+    pause: pauseSession,
 
-    async stop() {
-      playing = false;
-      generation += 1;
-      stopSources();
-      stopProgressTimers();
-      abortSynthesis();
-      paragraphs = [];
-      index = 0;
-      expectContinuation = false;
-      if (useCache) {
-        resetProducer();
-        setWaiting(false);
-      }
-      clearSleepTimer();
-      emitState('idle');
-    },
+    stop: stopSession,
 
-    async skipPrevious() {
-      index = Math.max(0, index - 1);
-      restart();
-      emitProgress();
-    },
+    skipPrevious: skipPreviousSession,
 
-    async skipNext() {
-      index = Math.min(paragraphs.length - 1, index + 1);
-      restart();
-      emitProgress();
-    },
+    skipNext: skipNextSession,
 
     async replayCurrent() {
       restart();
@@ -978,6 +1054,13 @@ export const createLocalTtsSession = <
         voice = nextSettings.voiceIdentifier;
       }
       speed = config.clampSpeed(nextSettings.rate);
+      if (applyCacheMode(nextSettings)) {
+        // The running pump used the other strategy; start over with this one.
+        if (playing) {
+          restart();
+        }
+        return;
+      }
       if (useCache) {
         const signature = JSON.stringify(cacheScope(sampleText()));
         if (signature !== cacheSignature) {

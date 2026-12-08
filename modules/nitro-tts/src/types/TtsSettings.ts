@@ -17,4 +17,9 @@ export interface TtsSettings {
   pitch: number;
   /** Supertonic only: number of flow-matching denoising steps (quality). */
   supertonicSteps?: number;
+  /**
+   * Kokoro only: generate the chapter to disk before playing. When off, Kokoro
+   * streams audio as it is synthesized, which starts much sooner.
+   */
+  kokoroPrecache?: boolean;
 }

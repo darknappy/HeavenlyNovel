@@ -82,11 +82,14 @@ dispositivo, sin enviar el texto a ningún servidor:
 - Se activan en **Lector → TTS**. Cada motor muestra el tamaño del modelo, el
   estado de la descarga y un botón para bajarlo con progreso; también puedes
   importar una carpeta con los archivos que hayas descargado por tu cuenta.
-- La reproducción es continua: el motor precarga audio antes de empezar y
-  sintetiza con antelación mientras suena el fragmento actual, sin pausas de
-  varios segundos ni lecturas superpuestas. Mientras prepara ese audio, el
-  lector muestra «Prep N%».
-- El audio sintetizado se guarda como PCM en la caché de la app: al volver a
+- La reproducción sigue con la pantalla apagada y en segundo plano: una
+  notificación multimedia mantiene el servicio en primer plano y permite
+  pausar, reanudar, parar y saltar párrafos.
+- Kokoro empieza en modo streaming para no esperar a que se genere el capítulo
+  completo. Si el móvil sintetiza más despacio que la lectura, activa
+  **Precarga del capítulo** en su tarjeta para evitar cortes.
+- Supertonic siempre precarga el capítulo antes de empezar. En los motores que
+  precargan, el audio se guarda como PCM en la caché de la app: al volver a
   escuchar un capítulo suena al instante. La caché se limita a ~256 MB y
   Android puede vaciarla si le falta espacio.
 - Supertonic normaliza números, fechas, horas, abreviaturas y signos `¿`/`¡`

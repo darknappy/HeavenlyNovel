@@ -44,6 +44,7 @@ const toNativeTtsSettings = (
       : settings?.voice?.identifier,
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,
+  kokoroPrecache: settings?.kokoroPrecache,
 });
 
 const SettingsReaderWebView = ({
