@@ -111,7 +111,8 @@ const areTTSSettingsEqual = (
     a.scrollToTop === b.scrollToTop &&
     a.voice?.identifier === b.voice?.identifier &&
     a.engine?.name === b.engine?.name &&
-    a.supertonicSteps === b.supertonicSteps
+    a.supertonicSteps === b.supertonicSteps &&
+    a.kokoroPrecache === b.kokoroPrecache
   );
 };
 
@@ -130,6 +131,7 @@ const toNativeTtsSettings = (
   rate: settings?.rate ?? 1,
   pitch: settings?.pitch ?? 1,
   supertonicSteps: settings?.supertonicSteps,
+  kokoroPrecache: settings?.kokoroPrecache,
 });
 
 /**

@@ -638,6 +638,20 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       );
                     })}
                   </View>
+                  <ReaderSheetPreferenceItem
+                    label="Precarga del capítulo"
+                    description="Prepara todo el audio antes de empezar. Desactívala para que Kokoro empiece antes; si el móvil sintetiza más lento que la lectura, puede hacer pausas."
+                    value={tts?.kokoroPrecache === true}
+                    onPress={() =>
+                      setChapterReaderSettings({
+                        tts: {
+                          ...tts,
+                          kokoroPrecache: tts?.kokoroPrecache !== true,
+                        },
+                      })
+                    }
+                    theme={theme}
+                  />
                 </View>
               ) : null}
 

@@ -256,6 +256,11 @@ export interface ChapterReaderSettings {
     supertonicVoice?: string;
     /** Supertonic quality: number of flow-matching denoising steps. */
     supertonicSteps?: number;
+    /**
+     * Kokoro: prepares the whole chapter before playing. Off by default,
+     * because streaming starts much sooner.
+     */
+    kokoroPrecache?: boolean;
     /** Kitten voice id, used while `provider` is `kitten`. */
     kittenVoice?: string;
     /** Android only: the selected engine, or the system default when absent. */
