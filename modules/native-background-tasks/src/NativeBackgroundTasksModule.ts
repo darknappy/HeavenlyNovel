@@ -55,6 +55,16 @@ type NativeBackgroundTasksModule = {
     directoryUri: string,
   ): Promise<void>;
   cancelAutomaticBackups(): Promise<void>;
+
+  /**
+   * Resolves after `milliseconds` even while the app is in the background.
+   * React Native pauses its JS timers when the activity is paused, which would
+   * otherwise stall the local TTS pump behind the media foreground service.
+   */
+  sleep(milliseconds: number): Promise<void>;
+
+  /** Holds a wake lock so the native timer keeps firing with the screen off. */
+  setPlaybackActive(active: boolean): Promise<void>;
 };
 
 export default requireNativeModule<NativeBackgroundTasksModule>(

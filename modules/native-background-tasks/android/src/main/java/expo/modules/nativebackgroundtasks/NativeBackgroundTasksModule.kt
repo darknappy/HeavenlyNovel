@@ -1,8 +1,13 @@
 package expo.modules.nativebackgroundtasks
 
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -15,6 +20,8 @@ class NativeBackgroundTasksModule : Module() {
     private val dao by lazy {
         BackgroundTaskDatabase.get(appContext.reactContext!!).tasks()
     }
+    private val sleepHandler = Handler(Looper.getMainLooper())
+    private var playbackWakeLock: PowerManager.WakeLock? = null
 
     override fun definition() = ModuleDefinition {
         Name("NativeBackgroundTasks")
@@ -26,6 +33,7 @@ class NativeBackgroundTasksModule : Module() {
         OnDestroy {
             reactContextRef?.clear()
             reactContextRef = null
+            releasePlaybackWakeLock()
         }
 
         AsyncFunction("enqueue") { type: String, payload: String, title: String, description: String, allowsDuplicates: Boolean, queueName: String ->
@@ -187,6 +195,50 @@ class NativeBackgroundTasksModule : Module() {
         AsyncFunction("cancelAutomaticBackups") {
             AutomaticBackupScheduler.cancel(appContext.reactContext!!)
         }
+
+        AsyncFunction("sleep") { milliseconds: Int, promise: Promise ->
+            val delay = milliseconds.coerceAtLeast(0).toLong()
+            sleepHandler.postDelayed({ promise.resolve(null) }, delay)
+        }
+
+        AsyncFunction("setPlaybackActive") { active: Boolean ->
+            if (active) {
+                acquirePlaybackWakeLock()
+            } else {
+                releasePlaybackWakeLock()
+            }
+        }
+    }
+
+    /**
+     * React Native pauses its Java timers when the activity is paused, so the
+     * local TTS pump cannot rely on setTimeout while the app is in the
+     * background. Holding a partial wake lock keeps the CPU (and this module's
+     * Handler) running behind the media foreground service.
+     */
+    @Synchronized
+    private fun acquirePlaybackWakeLock() {
+        if (playbackWakeLock?.isHeld == true) return
+        val context = appContext.reactContext?.applicationContext ?: return
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        playbackWakeLock = powerManager
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HeavenlyNovel:TtsPlayback")
+            .apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+    }
+
+    @Synchronized
+    private fun releasePlaybackWakeLock() {
+        playbackWakeLock?.let { lock ->
+            try {
+                if (lock.isHeld) lock.release()
+            } catch (_: RuntimeException) {
+                // Released on another thread or by the system already.
+            }
+        }
+        playbackWakeLock = null
     }
 
     private suspend fun requireTask(taskId: String): BackgroundTaskEntity =

@@ -11,6 +11,7 @@ import type {
   TtsSleepTimerState,
 } from '@modules/nitro-tts';
 
+import { setPlaybackKeepAwake, sleepFor } from './backgroundTimer';
 import {
   cachedParagraphSeconds,
   concatPcm16,
@@ -154,11 +155,6 @@ const CACHE_WAIT_MS = 250;
 const DEFAULT_CHARS_PER_SECOND = 14;
 const RTF_DECAY = 0.85;
 
-const sleep = (ms: number) =>
-  new Promise<void>(resolve => {
-    setTimeout(resolve, ms);
-  });
-
 /**
  * Shared playback for the on-device engines.
  *
@@ -189,11 +185,12 @@ export const createLocalTtsSession = <
   let voice = config.defaultVoice;
   let speed = config.clampSpeed(settings.rate);
   let expectContinuation = false;
+  let reachedEnd = false;
   let pumpPromise: Promise<void> | null = null;
   const activeSources = new Set<BufferSourceLike>();
-  const progressTimers = new Set<ReturnType<typeof setTimeout>>();
+  const progressTimers = new Set<{ cancelled: boolean }>();
   let sleepTimerState: TtsSleepTimerState = { active: false, expired: false };
-  let sleepHandle: ReturnType<typeof setInterval> | null = null;
+  let sleepTimerToken = 0;
   let remainingSeconds = 0;
   let remainingChapters = 0;
   let metadata: TtsMetadata | null = null;
@@ -245,6 +242,7 @@ export const createLocalTtsSession = <
   let totalAudioSeconds = 0;
 
   const emitState = (state: TtsPlaybackState) => {
+    setPlaybackKeepAwake(state === 'playing' || state === 'loading');
     if (state === 'playing') {
       notification.show(notificationInfo('playing'));
     } else if (state === 'paused') {
@@ -284,7 +282,9 @@ export const createLocalTtsSession = <
   };
 
   const stopProgressTimers = () => {
-    progressTimers.forEach(timer => clearTimeout(timer));
+    progressTimers.forEach(timer => {
+      timer.cancelled = true;
+    });
     progressTimers.clear();
   };
 
@@ -335,7 +335,7 @@ export const createLocalTtsSession = <
       return;
     }
     while (token === generation && playing && ctx.currentTime < time) {
-      await sleep(WAIT_INTERVAL_MS);
+      await sleepFor(WAIT_INTERVAL_MS);
     }
     if (token !== generation || !playing) {
       stopSources();
@@ -353,7 +353,7 @@ export const createLocalTtsSession = <
       playing &&
       cursor - ctx.currentTime > lookahead
     ) {
-      await sleep(WAIT_INTERVAL_MS);
+      await sleepFor(WAIT_INTERVAL_MS);
     }
     return token === generation && playing;
   };
@@ -368,15 +368,16 @@ export const createLocalTtsSession = <
       return;
     }
     const delay = Math.max(0, (at - ctx.currentTime) * 1000);
-    const timer = setTimeout(() => {
+    const timer = { cancelled: false };
+    progressTimers.add(timer);
+    void sleepFor(delay).then(() => {
       progressTimers.delete(timer);
-      if (token !== generation || !playing) {
+      if (timer.cancelled || token !== generation || !playing) {
         return;
       }
       index = paragraphIndex;
       emitProgress();
-    }, delay);
-    progressTimers.add(timer);
+    });
   };
 
   const scheduleAudio = (
@@ -396,10 +397,7 @@ export const createLocalTtsSession = <
   };
 
   const clearSleepTimer = (expired = false) => {
-    if (sleepHandle) {
-      clearInterval(sleepHandle);
-      sleepHandle = null;
-    }
+    sleepTimerToken += 1;
     remainingSeconds = 0;
     remainingChapters = 0;
     sleepTimerState = { active: false, expired };
@@ -407,6 +405,7 @@ export const createLocalTtsSession = <
   };
 
   const finishQueue = () => {
+    reachedEnd = true;
     playing = false;
     let expiredAtBoundary = false;
     if (sleepTimerState.active && sleepTimerState.mode === 'chapters') {
@@ -836,7 +835,7 @@ export const createLocalTtsSession = <
             setWaiting(true);
           }
           ensureProducer();
-          await sleep(CACHE_WAIT_MS);
+          await sleepFor(CACHE_WAIT_MS);
           continue;
         }
         if (entry.seconds === 0) {
@@ -846,7 +845,7 @@ export const createLocalTtsSession = <
         if (!started) {
           setWaiting(true);
           if (!gateOpen(paragraphIndex)) {
-            await sleep(CACHE_WAIT_MS);
+            await sleepFor(CACHE_WAIT_MS);
             continue;
           }
           started = true;
@@ -915,6 +914,7 @@ export const createLocalTtsSession = <
   };
 
   const restart = () => {
+    reachedEnd = false;
     generation += 1;
     seekEpoch += 1;
     stopSources();
@@ -930,8 +930,16 @@ export const createLocalTtsSession = <
     if (paragraphs.length === 0) {
       return;
     }
-    if (index >= paragraphs.length) {
-      index = 0;
+    if (index >= paragraphs.length || reachedEnd) {
+      // The queue is exhausted. Restarting it from the first paragraph would
+      // make Play look like it ignored the end of the chapter, so report the
+      // boundary again and let the reader continue with the next one.
+      playing = false;
+      generation += 1;
+      stopSources();
+      stopProgressTimers();
+      emitState(expectContinuation ? 'loading' : 'completed');
+      return;
     }
     if (playing && pumpPromise) {
       return;
@@ -963,6 +971,7 @@ export const createLocalTtsSession = <
     abortSynthesis();
     paragraphs = [];
     index = 0;
+    reachedEnd = false;
     metadata = null;
     expectContinuation = false;
     if (useCache) {
@@ -1000,6 +1009,7 @@ export const createLocalTtsSession = <
       abortSynthesis();
       metadata = nextMetadata;
       paragraphs = nextParagraphs;
+      reachedEnd = false;
       index = Math.min(
         Math.max(0, initialIndex),
         Math.max(0, nextParagraphs.length - 1),
@@ -1081,24 +1091,31 @@ export const createLocalTtsSession = <
           mode: 'duration',
           remainingSeconds,
         };
-        sleepHandle = setInterval(() => {
-          remainingSeconds -= 1;
-          if (remainingSeconds <= 0) {
-            playing = false;
-            generation += 1;
-            stopSources();
-            stopProgressTimers();
-            abortSynthesis();
-            emitState('paused');
-            clearSleepTimer(true);
-            return;
+        const token = ++sleepTimerToken;
+        void (async () => {
+          while (token === sleepTimerToken && sleepTimerState.active) {
+            await sleepFor(1000);
+            if (token !== sleepTimerToken || !sleepTimerState.active) {
+              return;
+            }
+            remainingSeconds -= 1;
+            if (remainingSeconds <= 0) {
+              playing = false;
+              generation += 1;
+              stopSources();
+              stopProgressTimers();
+              abortSynthesis();
+              emitState('paused');
+              clearSleepTimer(true);
+              return;
+            }
+            sleepTimerState = {
+              ...sleepTimerState,
+              remainingSeconds,
+            };
+            emitSleepTimer();
           }
-          sleepTimerState = {
-            ...sleepTimerState,
-            remainingSeconds,
-          };
-          emitSleepTimer();
-        }, 1000);
+        })();
       } else {
         remainingChapters = Math.max(1, timerConfig.chapterCount ?? 1);
         sleepTimerState = {
