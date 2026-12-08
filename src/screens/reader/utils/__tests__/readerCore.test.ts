@@ -395,6 +395,38 @@ describe('reader.setChapter', () => {
     page.close();
   });
 
+  it('continues to the next chapter when play follows the end of the queue', async () => {
+    const page = await loadReader();
+    page.window.reader.setAdjacentChapters({
+      nextChapter: makeChapter(2, 0),
+      strings: { nextChapter: 'Next chapter' },
+    });
+    // jsdom does not implement innerText, which the queue builder reads.
+    Object.defineProperty(
+      page.chapterElement().querySelector('p')!,
+      'innerText',
+      {
+        configurable: true,
+        value: 'First chapter',
+      },
+    );
+    page.window.tts.start();
+    page.window.tts.setPlaybackState('playing');
+    page.window.tts.setPlaybackState('completed');
+    page.window.tts.complete();
+    expect(page.window.tts.started).toBe(true);
+    expect(page.window.tts.ended).toBe(true);
+    page.posted.length = 0;
+
+    page.window.tts.resume();
+
+    expect(page.posted).toContainEqual({ type: 'next', autoStartTTS: true });
+    expect(page.posted).not.toContainEqual(
+      expect.objectContaining({ type: 'tts-queue' }),
+    );
+    page.close();
+  });
+
   it("re-runs the user's custom JS on the new chapter", async () => {
     const page = await loadReader({
       customJS: `window.lnApplyCustomJS = () => {

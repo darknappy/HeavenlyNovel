@@ -1,9 +1,19 @@
 import { createLocalTtsSession, type LocalTtsChunk } from '../localSession';
+import NativeBackgroundTasks from '@modules/native-background-tasks';
 
 type StartedSource = { when: number; duration: number };
 
 const mockStarted: StartedSource[] = [];
 let mockStopped = 0;
+
+jest.mock('@modules/native-background-tasks', () => ({
+  __esModule: true,
+  default: {
+    sleep: (milliseconds: number) =>
+      new Promise<void>(resolve => setTimeout(resolve, milliseconds)),
+    setPlaybackActive: jest.fn(() => Promise.resolve()),
+  },
+}));
 
 jest.mock('react-native-audio-api', () => {
   class MockAudioContext {
@@ -152,6 +162,44 @@ describe('local TTS playback session', () => {
 
     expect(lastState).toBe('loading');
     expect(mockStarted.length).toBeGreaterThan(0);
+  });
+
+  it('does not restart the queue when play is pressed at the end', async () => {
+    const session = createSession();
+    await loadQueue(session, false);
+    let completedCount = 0;
+    const completed = new Promise<void>(resolve => {
+      session.addOnStateChangedListener(state => {
+        if (state === 'completed') {
+          completedCount += 1;
+          resolve();
+        }
+      });
+    });
+    await session.play();
+    await completed;
+    const scheduled = mockStarted.length;
+
+    await session.play();
+
+    expect(mockStarted).toHaveLength(scheduled);
+    expect(completedCount).toBe(2);
+  });
+
+  it('holds the playback wake lock only while speaking', async () => {
+    const setPlaybackActive = jest.mocked(
+      NativeBackgroundTasks.setPlaybackActive,
+    );
+    setPlaybackActive.mockClear();
+    const session = createSession();
+    await loadQueue(session, false);
+
+    await session.play();
+    await waitFor(() => mockStarted.length > 0);
+    expect(setPlaybackActive).toHaveBeenCalledWith(true);
+
+    await session.pause();
+    expect(setPlaybackActive).toHaveBeenLastCalledWith(false);
   });
 
   it('stops the scheduled audio when the session is paused', async () => {

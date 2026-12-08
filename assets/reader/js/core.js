@@ -251,6 +251,7 @@ window.tts = new (function () {
   this.currentElement = reader.chapterElement;
   this.started = false;
   this.reading = false;
+  this.ended = false;
   this.playbackState = 'idle';
   this.elementsRead = 0;
   this.totalElements = 0;
@@ -385,6 +386,7 @@ window.tts = new (function () {
         : 0;
     const startIndex = requestedIndex >= 0 ? requestedIndex : 0;
 
+    this.ended = false;
     this.reading = this.started;
     this.setActiveIndex(startIndex);
     reader.post({
@@ -431,6 +433,17 @@ window.tts = new (function () {
 
   this.resume = () => {
     if (!this.started) return;
+    if (this.ended) {
+      // Play at the end of the queue continues into the next chapter. Only
+      // when there is nowhere else to go does it start this one again.
+      if (reader.nextChapter) {
+        reader.post({ type: 'next', autoStartTTS: true });
+      } else {
+        this.reset();
+        this.start();
+      }
+      return;
+    }
     reader.post({ type: 'tts-command', data: { command: 'play' } });
   };
 
@@ -464,6 +477,7 @@ window.tts = new (function () {
     this.currentElement = reader.chapterElement;
     this.started = false;
     this.reading = false;
+    this.ended = false;
     this.playbackState = 'idle';
     this.elementsRead = 0;
     this.totalElements = 0;
@@ -503,6 +517,9 @@ window.tts = new (function () {
 
   this.setPlaybackState = state => {
     this.playbackState = state;
+    if (state === 'playing') {
+      this.ended = false;
+    }
     if (
       (state === 'loading' || state === 'playing' || state === 'paused') &&
       (!this.started || !this.allReadableElements.length)
@@ -572,7 +589,9 @@ window.tts = new (function () {
       reader.post({ type: 'next', autoStartTTS: true });
       return;
     }
-    this.reset();
+    // Keep the queue and its last position. Play then continues into the next
+    // chapter instead of starting this one over from the first paragraph.
+    this.ended = true;
   };
 
   this.isElementInViewport = element => {
