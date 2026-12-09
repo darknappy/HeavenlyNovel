@@ -59,6 +59,7 @@ interface AudioBufferLike {
 
 interface BufferSourceLike {
   buffer: AudioBufferLike | null;
+  playbackRate?: { value: number };
   connect(node: unknown): void;
   start(when?: number): void;
   stop(when?: number): void;
@@ -113,6 +114,11 @@ export interface LocalTtsSessionConfig<
   defaultVoice: TVoice;
   isVoice: (value?: string) => value is TVoice;
   clampSpeed: (rate?: number) => number;
+  /**
+   * Extra rate applied by the player on top of the engine's own speed, for
+   * engines whose native speed range is narrower than the reader slider.
+   */
+  playbackRate?: (rate?: number) => number;
   loadPipeline: () => Promise<TPipeline>;
   synthesize: (
     pipeline: TPipeline,
@@ -154,6 +160,8 @@ const DEFAULT_LOOKAHEAD_SECONDS = 12;
 const CACHE_WAIT_MS = 250;
 const DEFAULT_CHARS_PER_SECOND = 14;
 const RTF_DECAY = 0.85;
+const MIN_PLAYBACK_RATE = 0.1;
+const MAX_PLAYBACK_RATE = 5;
 
 /**
  * Shared playback for the on-device engines.
@@ -184,6 +192,7 @@ export const createLocalTtsSession = <
   let settings: TtsSettings = { rate: 1, pitch: 1 };
   let voice = config.defaultVoice;
   let speed = config.clampSpeed(settings.rate);
+  let playbackRate = 1;
   let expectContinuation = false;
   let reachedEnd = false;
   let pumpPromise: Promise<void> | null = null;
@@ -380,6 +389,13 @@ export const createLocalTtsSession = <
     });
   };
 
+  const resolvePlaybackRate = (rate?: number): number => {
+    const requested = config.playbackRate?.(rate) ?? 1;
+    return Number.isFinite(requested) && requested > 0
+      ? Math.min(MAX_PLAYBACK_RATE, Math.max(MIN_PLAYBACK_RATE, requested))
+      : 1;
+  };
+
   const scheduleAudio = (
     ctx: AudioContextLike,
     chunk: LocalTtsChunk,
@@ -390,6 +406,9 @@ export const createLocalTtsSession = <
     buffer.getChannelData(0).set(chunk.audio);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    if (playbackRate !== 1 && source.playbackRate) {
+      source.playbackRate.value = playbackRate;
+    }
     source.connect(ctx.destination);
     source.start(when);
     activeSources.add(source);
@@ -459,7 +478,10 @@ export const createLocalTtsSession = <
           scheduleProgress(paragraphIndex, cursor, token);
         }
         scheduleAudio(ctx, chunk, cursor);
-        cursor += chunk.audio.length / (chunk.sampleRate || config.sampleRate);
+        cursor +=
+          chunk.audio.length /
+          (chunk.sampleRate || config.sampleRate) /
+          playbackRate;
       };
 
       const flushPending = () => {
@@ -504,7 +526,9 @@ export const createLocalTtsSession = <
           if (!started) {
             pending.push({ chunk, paragraphIndex });
             pendingDuration +=
-              chunk.audio.length / (chunk.sampleRate || config.sampleRate);
+              chunk.audio.length /
+              (chunk.sampleRate || config.sampleRate) /
+              playbackRate;
             if (pendingDuration < prebuffer) {
               continue;
             }
@@ -794,7 +818,11 @@ export const createLocalTtsSession = <
         total += estimateSeconds(paragraphs[i]?.text ?? '');
       }
     }
-    return hasEnoughLead(readyAhead, total, currentRtf());
+    return hasEnoughLead(
+      readyAhead / playbackRate,
+      total / playbackRate,
+      currentRtf(),
+    );
   };
 
   const pumpCached = async (token: number) => {
@@ -871,7 +899,7 @@ export const createLocalTtsSession = <
           { audio: pcm16ToFloat(pcm), sampleRate: config.sampleRate },
           cursor,
         );
-        cursor += pcm.length / config.sampleRate;
+        cursor += pcm.length / config.sampleRate / playbackRate;
         paragraphIndex += 1;
       }
 
@@ -1019,6 +1047,7 @@ export const createLocalTtsSession = <
         voice = nextSettings.voiceIdentifier;
       }
       speed = config.clampSpeed(nextSettings.rate);
+      playbackRate = resolvePlaybackRate(nextSettings.rate);
       applyCacheMode(nextSettings);
       expectContinuation = options.expectContinuation;
       if (useCache) {
@@ -1064,6 +1093,7 @@ export const createLocalTtsSession = <
         voice = nextSettings.voiceIdentifier;
       }
       speed = config.clampSpeed(nextSettings.rate);
+      playbackRate = resolvePlaybackRate(nextSettings.rate);
       if (applyCacheMode(nextSettings)) {
         // The running pump used the other strategy; start over with this one.
         if (playing) {

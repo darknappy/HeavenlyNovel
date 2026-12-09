@@ -54,10 +54,12 @@ const loadReader = async ({
   pageReader = false,
   customJS = '',
   bionicReading = false,
+  autoPageAdvance = false,
 }: {
   pageReader?: boolean;
   customJS?: string;
   bionicReading?: boolean;
+  autoPageAdvance?: boolean;
 } = {}) => {
   const posted: Posted[] = [];
   const scrollCalls: number[] = [];
@@ -78,7 +80,11 @@ const loadReader = async ({
       <script>
         var initialPageReaderConfig = { nextChapterScreenVisible: false };
         var initialReaderConfig = ${JSON.stringify({
-          readerSettings: { theme: '#000', fontFamily: '', tts: {} },
+          readerSettings: {
+            theme: '#000',
+            fontFamily: '',
+            tts: { autoPageAdvance },
+          },
           chapterGeneralSettings: {
             pageReader,
             bionicReading,
@@ -395,7 +401,7 @@ describe('reader.setChapter', () => {
     page.close();
   });
 
-  it('continues to the next chapter when play follows the end of the queue', async () => {
+  it('stops at the end of the chapter without auto page advance', async () => {
     const page = await loadReader();
     page.window.reader.setAdjacentChapters({
       nextChapter: makeChapter(2, 0),
@@ -416,14 +422,65 @@ describe('reader.setChapter', () => {
     page.window.tts.complete();
     expect(page.window.tts.started).toBe(true);
     expect(page.window.tts.ended).toBe(true);
+    expect(page.posted).not.toContainEqual({
+      type: 'next',
+      autoStartTTS: true,
+    });
+    page.close();
+  });
+
+  it('replays the chapter when play follows the end of the queue', async () => {
+    const page = await loadReader();
+    page.window.reader.setAdjacentChapters({
+      nextChapter: makeChapter(2, 0),
+      strings: { nextChapter: 'Next chapter' },
+    });
+    Object.defineProperty(
+      page.chapterElement().querySelector('p')!,
+      'innerText',
+      {
+        configurable: true,
+        value: 'First chapter',
+      },
+    );
+    page.window.tts.start();
+    page.window.tts.setPlaybackState('playing');
+    page.window.tts.setPlaybackState('completed');
+    page.window.tts.complete();
     page.posted.length = 0;
 
     page.window.tts.resume();
 
-    expect(page.posted).toContainEqual({ type: 'next', autoStartTTS: true });
-    expect(page.posted).not.toContainEqual(
+    expect(page.posted).toContainEqual(
       expect.objectContaining({ type: 'tts-queue' }),
     );
+    expect(page.posted).not.toContainEqual({
+      type: 'next',
+      autoStartTTS: true,
+    });
+    page.close();
+  });
+
+  it('advances to the next chapter at the end with auto page advance on', async () => {
+    const page = await loadReader({ autoPageAdvance: true });
+    page.window.reader.setAdjacentChapters({
+      nextChapter: makeChapter(2, 0),
+      strings: { nextChapter: 'Next chapter' },
+    });
+    Object.defineProperty(
+      page.chapterElement().querySelector('p')!,
+      'innerText',
+      {
+        configurable: true,
+        value: 'First chapter',
+      },
+    );
+    page.window.tts.start();
+    page.window.tts.setPlaybackState('playing');
+    page.window.tts.setPlaybackState('completed');
+    page.window.tts.complete();
+
+    expect(page.posted).toContainEqual({ type: 'next', autoStartTTS: true });
     page.close();
   });
 

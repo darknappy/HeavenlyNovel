@@ -1,7 +1,7 @@
 import { createLocalTtsSession, type LocalTtsChunk } from '../localSession';
 import NativeBackgroundTasks from '@modules/native-background-tasks';
 
-type StartedSource = { when: number; duration: number };
+type StartedSource = { when: number; duration: number; rate: number };
 
 const mockStarted: StartedSource[] = [];
 let mockStopped = 0;
@@ -38,12 +38,14 @@ jest.mock('react-native-audio-api', () => {
           length: number;
           sampleRate: number;
         } | null,
+        playbackRate: { value: 1 },
         connect: () => undefined,
         start: (when = 0) => {
           if (source.buffer) {
             mockStarted.push({
               when,
               duration: source.buffer.length / source.buffer.sampleRate,
+              rate: source.playbackRate.value,
             });
           }
         },
@@ -78,7 +80,7 @@ const waitFor = async (predicate: () => boolean) => {
   throw new Error('The playback condition was not reached in time.');
 };
 
-const createSession = () => {
+const createSession = (playbackRate?: (rate?: number) => number) => {
   const session = createLocalTtsSession<
     { synthesizeStop?: () => void },
     'voice'
@@ -87,6 +89,7 @@ const createSession = () => {
     defaultVoice: 'voice',
     isVoice: (value): value is 'voice' => value === 'voice',
     clampSpeed: rate => rate ?? 1,
+    playbackRate,
     loadPipeline: async () => ({ synthesizeStop: jest.fn() }),
     prebufferSeconds: 0.4,
     lookaheadSeconds: 0.6,
@@ -103,6 +106,7 @@ const createSession = () => {
 const loadQueue = (
   session: ReturnType<typeof createSession>,
   expectContinuation: boolean,
+  rate = 1,
 ) =>
   session.load(
     [
@@ -111,7 +115,7 @@ const loadQueue = (
     ],
     0,
     { novelName: 'Novel', chapterName: 'Chapter' },
-    { rate: 1, pitch: 1 },
+    { rate, pitch: 1 },
     { expectContinuation },
   );
 
@@ -139,9 +143,31 @@ describe('local TTS playback session', () => {
     for (let index = 1; index < mockStarted.length; index += 1) {
       const previous = mockStarted[index - 1];
       expect(mockStarted[index].when).toBeGreaterThanOrEqual(
-        previous.when + previous.duration - 0.001,
+        previous.when + previous.duration / previous.rate - 0.001,
       );
     }
+  });
+
+  it('scales scheduled audio by the playback rate', async () => {
+    const session = createSession(() => 2);
+    await loadQueue(session, false);
+    const finished = new Promise<void>(resolve => {
+      session.addOnStateChangedListener(state => {
+        if (state === 'completed') {
+          resolve();
+        }
+      });
+    });
+
+    await session.play();
+    await finished;
+
+    expect(mockStarted.length).toBeGreaterThan(1);
+    expect(mockStarted.every(source => source.rate === 2)).toBe(true);
+    expect(mockStarted[1].when - mockStarted[0].when).toBeCloseTo(
+      mockStarted[0].duration / mockStarted[0].rate,
+      1,
+    );
   });
 
   it('reports loading at the end when the next chapter is expected', async () => {
