@@ -17,22 +17,16 @@ import {
   resolveSupertonicLanguage,
   splitSupertonicText,
 } from './text';
+import { resolveSupertonicPlaybackRate, resolveSupertonicSpeed } from './speed';
 
 export type { TtsSessionLike } from '../localSession';
 
-/** The Superaudio reference voice is a touch faster than the neutral rate. */
-const BASE_SPEED = 1.05;
 /** Pause inserted between the sentence groups of one paragraph. */
 const SILENCE_SECONDS = 0.35;
 const DEFAULT_STEPS = 10;
 const MAX_ATTEMPTS = 2;
 const MIN_CPS = 8;
 const MAX_CPS = 26;
-
-const clampSpeed = (rate?: number): number => {
-  const base = rate && rate > 0 ? rate : 1;
-  return Math.min(1.2, Math.max(0.8, base * BASE_SPEED));
-};
 
 const resolveSteps = (steps?: number): number =>
   Math.min(12, Math.max(2, Math.round(steps ?? DEFAULT_STEPS)));
@@ -222,7 +216,8 @@ export const createSupertonicSession = (
     sampleRate: SUPERTONIC_SAMPLE_RATE,
     defaultVoice: DEFAULT_SUPERTONIC_VOICE,
     isVoice: isSupertonicVoice,
-    clampSpeed,
+    clampSpeed: resolveSupertonicSpeed,
+    playbackRate: resolveSupertonicPlaybackRate,
     loadPipeline: loadSupertonicPipeline,
     prebufferSeconds: 4,
     lookaheadSeconds: 16,

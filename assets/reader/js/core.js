@@ -434,9 +434,12 @@ window.tts = new (function () {
   this.resume = () => {
     if (!this.started) return;
     if (this.ended) {
-      // Play at the end of the queue continues into the next chapter. Only
-      // when there is nowhere else to go does it start this one again.
-      if (reader.nextChapter) {
+      // Play at the end of the queue only moves to the next chapter when
+      // automatic page advance is on; otherwise it replays this one.
+      if (
+        reader.readerSettings.val.tts?.autoPageAdvance === true &&
+        reader.nextChapter
+      ) {
         reader.post({ type: 'next', autoStartTTS: true });
       } else {
         this.reset();
