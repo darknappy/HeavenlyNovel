@@ -3,6 +3,7 @@ import { NovelItem } from '@plugins/types';
 import { getPlugin } from '@plugins/pluginManager';
 import { FilterToValues, Filters } from '@plugins/types/filterTypes';
 import { getErrorMessage } from '@utils/error';
+import { mergeSourceNovels } from './sourceNovels';
 
 interface SourcePage<Params> {
   params: Params;
@@ -29,10 +30,14 @@ const useSourcePages = <Params>(
       let settled: SourcePage<Params>;
       try {
         const novels = await loadPage(request.params, pageNumber);
+        const mergedNovels = mergeSourceNovels(request.novels, novels);
         settled = {
           ...request,
-          novels: [...request.novels, ...novels],
-          nextPage: novels.length ? pageNumber + 1 : null,
+          novels: mergedNovels,
+          // Stop paging when a page only repeats what is already on screen;
+          // otherwise a looping source would keep requesting forever.
+          nextPage:
+            mergedNovels.length > request.novels.length ? pageNumber + 1 : null,
           isLoading: false,
         };
       } catch (error) {
