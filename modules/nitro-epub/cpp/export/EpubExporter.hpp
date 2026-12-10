@@ -16,6 +16,10 @@ struct EpubArchiveMetadata {
   std::string bookId;
   std::string stylesheet;
   std::string javascript;
+  std::string artist;
+  std::string status;
+  std::string source;
+  std::vector<std::string> genres;
 };
 
 struct EpubArchiveChapter {

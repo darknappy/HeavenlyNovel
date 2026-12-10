@@ -200,13 +200,22 @@ void processImages(
 
 std::filesystem::path localPathFromUri(const std::string& uri) {
   constexpr const char* FILE_SCHEME = "file://";
+  std::string localPath;
   if (uri.rfind(FILE_SCHEME, 0) == 0) {
-    return percentDecode(uri.substr(7));
+    localPath = uri.substr(7);
+  } else if (!uri.empty() && uri.front() == '/') {
+    localPath = uri;
+  } else {
+    return {};
   }
-  if (!uri.empty() && uri.front() == '/') {
-    return percentDecode(uri);
+
+  // A few callers append `?timestamp` to bust the image cache in the reader,
+  // but the file on disk never includes that suffix.
+  const std::size_t suffix = localPath.find_first_of("?#");
+  if (suffix != std::string::npos) {
+    localPath.resize(suffix);
   }
-  return {};
+  return percentDecode(localPath);
 }
 
 std::string normalizedImageExtension(const std::filesystem::path& path) {

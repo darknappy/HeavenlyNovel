@@ -71,6 +71,7 @@ EpubArchiveResult exportEpubArchive(
           imageMediaType(extension),
       };
       zip.addFile(cover.archivePath, coverPath);
+      zip.addDeflated("EPUB/text/cover.xhtml", coverDocument(metadata, cover));
       coverPointer = &cover;
     }
 

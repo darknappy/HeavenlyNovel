@@ -49,13 +49,17 @@ int main(int argc, char** argv) {
   const EpubArchiveResult result = exportEpubArchive(
       EpubArchiveMetadata{
           "Fixture & Book",
-          "en",
-          "",
+          "es",
+          imagePath.string(),
           "Description",
           "LNReader",
           "urn:lnreader:test",
           "body { line-height: 1.5; }",
           "",
+          "Artist",
+          "Ongoing",
+          "https://example.com",
+          {"Fantasy", "Romance"},
       },
       {
           EpubArchiveChapter{

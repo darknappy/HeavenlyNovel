@@ -20,4 +20,12 @@ export interface EpubExportMetadata {
   stylesheet: string
   /** JavaScript executed when each chapter loads, or an empty string. */
   javascript: string
+  /** Publication illustrator or artist, when present. */
+  artist?: string
+  /** Publication status reported by the source, when present. */
+  status?: string
+  /** Publication genres or subjects. */
+  genres?: string[]
+  /** Website the publication was fetched from, when present. */
+  source?: string
 }
