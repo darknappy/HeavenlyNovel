@@ -44,16 +44,20 @@ std::shared_ptr<Promise<EpubExportResult>> HybridEpub::exportEpub(
         onProgress) {
   return Promise<EpubExportResult>::async(
       [metadata, chapters, outputPath, onProgress]() {
-        EpubArchiveMetadata archiveMetadata{
-            metadata.title,
-            metadata.language,
-            metadata.coverPath,
-            metadata.description,
-            metadata.author,
-            metadata.bookId,
-            metadata.stylesheet,
-            metadata.javascript,
-        };
+        EpubArchiveMetadata archiveMetadata;
+        archiveMetadata.title = metadata.title;
+        archiveMetadata.language = metadata.language;
+        archiveMetadata.coverPath = metadata.coverPath;
+        archiveMetadata.description = metadata.description;
+        archiveMetadata.author = metadata.author;
+        archiveMetadata.bookId = metadata.bookId;
+        archiveMetadata.stylesheet = metadata.stylesheet;
+        archiveMetadata.javascript = metadata.javascript;
+        archiveMetadata.artist = metadata.artist.value_or("");
+        archiveMetadata.status = metadata.status.value_or("");
+        archiveMetadata.source = metadata.source.value_or("");
+        archiveMetadata.genres =
+            metadata.genres.value_or(std::vector<std::string>{});
         std::vector<EpubArchiveChapter> archiveChapters;
         archiveChapters.reserve(chapters.size());
         for (const EpubExportChapter& chapter : chapters) {

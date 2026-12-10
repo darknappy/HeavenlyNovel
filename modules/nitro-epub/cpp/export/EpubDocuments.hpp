@@ -12,6 +12,8 @@ std::string containerDocument();
 std::string chapterDocument(const EpubArchiveChapter& chapter,
                             const std::string& body,
                             bool hasJavaScript);
+std::string coverDocument(const EpubArchiveMetadata& metadata,
+                          const EpubAsset& cover);
 std::string navigationDocument(
     const EpubArchiveMetadata& metadata,
     const std::vector<EpubArchiveChapter>& chapters);

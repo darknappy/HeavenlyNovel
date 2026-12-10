@@ -10,9 +10,14 @@ import { useChapterReaderSettings, useTheme } from '@hooks/persisted';
 import { useBoolean } from '@hooks/index';
 import { showToast } from '@utils/showToast';
 import { NOVEL_STORAGE } from '@utils/Storages';
-import { getString } from '@i18n/translations';
+import { getPlugin } from '@plugins/pluginManager';
+import { getString, localization } from '@i18n/translations';
 import { getNovelDownloadedChapters } from '@database/queries/ChapterQueries';
 import { backgroundTasks } from '@services/backgroundTasks';
+import {
+  buildEpubMetadata,
+  resolveNovelCoverPath,
+} from '@services/epub/metadata';
 
 import ExportEpubModal, { EpubExportOptions } from './ExportEpubModal';
 
@@ -149,6 +154,12 @@ const ExportNovelAsEpubButton: React.FC<ExportNovelAsEpubButtonProps> = ({
         },
       );
 
+      const plugin = getPlugin(novel.pluginId);
+      const coverPath = await resolveNovelCoverPath(
+        novel,
+        plugin?.imageRequestInit,
+      );
+
       backgroundTasks.enqueue({
         name: 'EXPORT_EPUB',
         data: {
@@ -156,18 +167,16 @@ const ExportNovelAsEpubButton: React.FC<ExportNovelAsEpubButtonProps> = ({
           destinationUri: resolvedDestinationUri,
           fileName,
           chapters: epubChapters,
-          metadata: {
-            title: novel.name,
-            language: 'en',
-            coverPath: novel.cover || '',
-            description: novel.summary || '',
-            author: novel.author || '',
-            bookId: `urn:lnreader:${novel.pluginId}:${novel.id}`,
+          metadata: buildEpubMetadata({
+            novel,
+            coverPath,
+            fallbackLanguage: localization,
+            plugin,
             stylesheet:
               (options.useAppTheme ? appThemeStylesheet : '') +
               (options.useCustomCSS ? customStylesheet : ''),
             javascript: options.useCustomJS ? epubJavaScript : '',
-          },
+          }),
         },
       });
     } catch (error) {

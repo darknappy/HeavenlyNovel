@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <ctime>
+#include <filesystem>
 #include <iomanip>
 #include <sstream>
 
@@ -92,6 +93,31 @@ std::string chapterDocument(const EpubArchiveChapter& chapter,
 )";
 }
 
+std::string coverDocument(const EpubArchiveMetadata& metadata,
+                          const EpubAsset& cover) {
+  const std::string image =
+      "../images/" +
+      std::filesystem::path(cover.archivePath).filename().string();
+  return R"(<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+  <head>
+    <meta charset="UTF-8"/>
+    <title>)" +
+         xmlEscape(metadata.title) + R"(</title>
+    <link rel="stylesheet" type="text/css" href="../styles.css"/>
+  </head>
+  <body epub:type="cover">
+    <div style="margin: 0; padding: 0; text-align: center;">
+      <img src=")" +
+         xmlEscape(image) + R"(" alt=")" + xmlEscape(metadata.title) +
+         R"(" style="max-height: 100%; max-width: 100%;"/>
+    </div>
+  </body>
+</html>
+)";
+}
+
 std::string navigationDocument(
     const EpubArchiveMetadata& metadata,
     const std::vector<EpubArchiveChapter>& chapters) {
@@ -162,7 +188,9 @@ std::string packageDocument(
                 "media-type=\"text/javascript\"/>\n";
   }
   if (cover != nullptr) {
-    manifest << "    <item id=\"cover-image\" href=\""
+    manifest << "    <item id=\"cover-page\" href=\"text/cover.xhtml\" "
+                "media-type=\"application/xhtml+xml\"/>\n"
+             << "    <item id=\"cover-image\" href=\""
              << xmlEscape(cover->archivePath.substr(5))
              << "\" media-type=\"" << cover->mediaType
              << "\" properties=\"cover-image\"/>\n";
@@ -183,34 +211,77 @@ std::string packageDocument(
   }
 
   std::ostringstream spine;
+  if (cover != nullptr) {
+    spine << "    <itemref idref=\"cover-page\"/>\n";
+  }
   for (std::size_t index = 0; index < chapters.size(); ++index) {
     spine << "    <itemref idref=\"chapter-" << index << "\"/>\n";
   }
 
+  const std::string language =
+      metadata.language.empty() ? "en" : metadata.language;
+
+  std::ostringstream metadataXml;
+  metadataXml << "    <dc:identifier id=\"book-id\">"
+              << xmlEscape(metadata.bookId) << "</dc:identifier>\n"
+              << "    <dc:title>" << xmlEscape(metadata.title)
+              << "</dc:title>\n"
+              << "    <dc:language>" << xmlEscape(language)
+              << "</dc:language>\n";
+  if (!metadata.author.empty()) {
+    metadataXml << "    <dc:creator>" << xmlEscape(metadata.author)
+                << "</dc:creator>\n";
+  }
+  if (!metadata.artist.empty()) {
+    metadataXml << "    <dc:contributor>" << xmlEscape(metadata.artist)
+                << "</dc:contributor>\n";
+  }
+  if (!metadata.description.empty()) {
+    metadataXml << "    <dc:description>" << xmlEscape(metadata.description)
+                << "</dc:description>\n";
+  }
+  for (const std::string& genre : metadata.genres) {
+    if (!genre.empty()) {
+      metadataXml << "    <dc:subject>" << xmlEscape(genre)
+                  << "</dc:subject>\n";
+    }
+  }
+  if (!metadata.source.empty()) {
+    metadataXml << "    <dc:source>" << xmlEscape(metadata.source)
+                << "</dc:source>\n";
+  }
+  if (!metadata.status.empty()) {
+    metadataXml << "    <meta property=\"heavenly:status\">"
+                << xmlEscape(metadata.status) << "</meta>\n";
+  }
+  metadataXml << "    <meta property=\"dcterms:modified\">"
+              << modifiedTimestamp() << "</meta>\n";
+  if (cover != nullptr) {
+    metadataXml << "    <meta name=\"cover\" content=\"cover-image\"/>\n";
+  }
+
+  std::ostringstream guide;
+  if (cover != nullptr) {
+    guide << "  <guide>\n"
+          << "    <reference type=\"cover\" title=\"Cover\" "
+             "href=\"text/cover.xhtml\"/>\n"
+          << "  </guide>\n";
+  }
+
   return R"(<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang=")" +
-         xmlEscape(metadata.language) + R"(">
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" prefix="heavenly: urn:heavenly-novel:metadata" xml:lang=")" +
+         xmlEscape(language) + R"(">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="book-id">)" +
-         xmlEscape(metadata.bookId) + R"(</dc:identifier>
-    <dc:title>)" +
-         xmlEscape(metadata.title) + R"(</dc:title>
-    <dc:language>)" +
-         xmlEscape(metadata.language) + R"(</dc:language>
-    <dc:creator>)" +
-         xmlEscape(metadata.author) + R"(</dc:creator>
-    <dc:description>)" +
-         xmlEscape(metadata.description) + R"(</dc:description>
-    <meta property="dcterms:modified">)" +
-         modifiedTimestamp() + R"(</meta>
-  </metadata>
+)" + metadataXml.str() +
+         R"(  </metadata>
   <manifest>
 )" + manifest.str() +
          R"(  </manifest>
   <spine toc="ncx">
 )" + spine.str() +
          R"(  </spine>
-</package>
+)" + guide.str() +
+         R"(</package>
 )";
 }
 
