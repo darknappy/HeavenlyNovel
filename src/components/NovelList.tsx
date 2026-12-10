@@ -27,8 +27,34 @@ interface NovelListProps
   data: NovelListDataItem[];
 }
 
-export const novelListKeyExtractor = (item: NovelInfo | NovelItem) =>
-  'pluginId' in item ? `${item.pluginId}:${item.path}` : item.path;
+export const novelListKeyExtractor = (
+  item: NovelInfo | NovelItem,
+  index = 0,
+) => {
+  const path = item.path?.trim();
+  const key = 'pluginId' in item ? `${item.pluginId}:${path}` : path;
+  // A source can return entries without a usable path. Falling back to the
+  // name and position keeps LegendList's keys unique instead of silently
+  // dropping cells (it reports duplicate keys as "missing items and gaps").
+  return key || `novel:${item.name}:${index}`;
+};
+
+/**
+ * LegendList drops cells when two entries share a key. Source pages can repeat
+ * a novel across pages or even within one page, so collapse by the same
+ * identity the list uses before rendering.
+ */
+export const dedupeNovelList = (data: NovelListDataItem[]) => {
+  const seen = new Set<string>();
+  return data.filter((item, index) => {
+    const key = novelListKeyExtractor(item, index);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+};
 
 export const extendNovelList = (
   data: NovelListDataItem[],
@@ -64,7 +90,7 @@ const NovelList: React.FC<NovelListProps> = props => {
   const { data, inSource, recycleItems = false, ...listProps } = props;
 
   const extendedNovelList = useMemo(
-    () => extendNovelList(data, inSource, numColumns),
+    () => extendNovelList(dedupeNovelList(data), inSource, numColumns),
     [data, inSource, numColumns],
   );
 

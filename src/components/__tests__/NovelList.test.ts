@@ -1,6 +1,7 @@
 import type { NovelInfo } from '@database/types';
 import type { NovelItem } from '@plugins/types';
 import {
+  dedupeNovelList,
   extendNovelList,
   novelListKeyExtractor,
   type NovelListDataItem,
@@ -60,5 +61,32 @@ describe('NovelList helpers', () => {
       '__loading-filler-0',
       '__loading-filler-1',
     ]);
+  });
+
+  it('collapses entries that share a key before rendering', () => {
+    const novels: NovelListDataItem[] = [
+      { id: undefined, name: 'One', path: '/one' },
+      { id: undefined, name: 'Two', path: '/two' },
+      { id: undefined, name: 'One again', path: '/one' },
+    ];
+
+    expect(dedupeNovelList(novels).map(item => item.path)).toEqual([
+      '/one',
+      '/two',
+    ]);
+  });
+
+  it('keeps entries without a path and keys them by position', () => {
+    const first: NovelListDataItem = { id: undefined, name: 'Novel', path: '' };
+    const second: NovelListDataItem = {
+      id: undefined,
+      name: 'Novel',
+      path: '',
+    };
+
+    expect(novelListKeyExtractor(first, 0)).not.toBe(
+      novelListKeyExtractor(second, 1),
+    );
+    expect(dedupeNovelList([first, second])).toHaveLength(2);
   });
 });
