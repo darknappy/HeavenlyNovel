@@ -1,6 +1,6 @@
 {
   "expo": {
-    "version": "2.4.11",
+    "version": "2.4.12",
     "name": "Heavenly Novel",
     "slug": "heavenly-novel",
     "scheme": "heavenlynovel",
@@ -63,7 +63,7 @@
       "expo-image"
     ],
     "android": {
-      "versionCode": 4202507,
+      "versionCode": 4202508,
       "package": "com.heavenly.novel",
       "adaptiveIcon": {
         "foregroundImage": "./assets/native/ic_launcher_foreground.png",
