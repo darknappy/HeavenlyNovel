@@ -6,6 +6,7 @@ import {
   getPlugin,
   initializeInstalledPlugins,
   installPlugin,
+  BUNDLED_PLUGIN_VERSIONS_KEY,
   INSTALLED_PLUGINS_KEY,
   loadPlugin,
   reloadInstalledPlugins,
@@ -241,6 +242,44 @@ describe('initializeInstalledPlugins', () => {
       pluginCode('missing'),
     );
     expect(getPlugin('missing')).toMatchObject({ id: 'missing' });
+  });
+});
+
+describe('bundled plugins', () => {
+  it('preinstalls the Spanish Webnovel source without fetching', async () => {
+    if (typeof global.fetch !== 'function') {
+      Object.defineProperty(global, 'fetch', {
+        configurable: true,
+        value: jest.fn(),
+        writable: true,
+      });
+    }
+    jest.mocked(getMMKVObject).mockReturnValueOnce([]);
+    jest.mocked(NativeFile.writeFile).mockClear();
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    fetchSpy.mockClear();
+
+    await initializeInstalledPlugins();
+
+    expect(NativeFile.writeFile).toHaveBeenCalledWith(
+      '/mock/documents/Plugins/webnovel-es/index.js',
+      expect.stringContaining("this.id = 'webnovel-es'"),
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(getPlugin('webnovel-es')).toMatchObject({
+      id: 'webnovel-es',
+      name: 'Webnovel (Español)',
+      version: '1.2.0',
+    });
+    expect(setMMKVObject).toHaveBeenCalledWith(BUNDLED_PLUGIN_VERSIONS_KEY, {
+      'webnovel-es': '1.2.0',
+    });
+    expect(setMMKVObject).toHaveBeenCalledWith(
+      INSTALLED_PLUGINS_KEY,
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'webnovel-es', lang: 'Español' }),
+      ]),
+    );
   });
 });
 
