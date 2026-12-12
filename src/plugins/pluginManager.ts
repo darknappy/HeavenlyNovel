@@ -14,6 +14,7 @@ import NativeFile from '@modules/native-file';
 import { LEGACY_PLUGIN_STORAGE, PLUGIN_STORAGE } from '@utils/Storages';
 import { getMMKVObject, setMMKVObject } from '@utils/mmkv/mmkv';
 import { INSTALLED_PLUGINS_KEY } from './constants';
+import { bundledPlugins, type BundledPlugin } from './bundled';
 
 import {
   store,
@@ -207,7 +208,69 @@ const initPlugin = (pluginId: string, rawCode: string) => {
 
 const plugins: Record<string, Plugin | undefined> = {};
 export { INSTALLED_PLUGINS_KEY } from './constants';
+export const BUNDLED_PLUGIN_VERSIONS_KEY = 'BUNDLED_PLUGIN_VERSIONS';
 const PLUGIN_FILES = ['custom.js', 'custom.css', 'index.js'] as const;
+
+const writeBundledPlugin = async (
+  bundledPlugin: BundledPlugin,
+): Promise<Plugin | undefined> => {
+  const pluginDir = `${PLUGIN_STORAGE}/${bundledPlugin.item.id}`;
+  await NativeFile.mkdir(pluginDir);
+  await NativeFile.writeFile(`${pluginDir}/index.js`, bundledPlugin.code);
+  const plugin = initPlugin(bundledPlugin.item.id, bundledPlugin.code);
+  if (plugin) {
+    plugins[plugin.id] = plugin;
+  }
+  return plugin;
+};
+
+/**
+ * Ships Webnovel (Español) inside the APK while leaving the official English
+ * `webnovel` source free to keep updating from its repository. The stored
+ * version avoids reinstalling the bundled source after the user removes it.
+ */
+const applyBundledPlugins = async (
+  installedPlugins: PluginItem[],
+): Promise<{ plugins: PluginItem[]; changed: boolean }> => {
+  const appliedVersions =
+    getMMKVObject<Record<string, string>>(BUNDLED_PLUGIN_VERSIONS_KEY) ?? {};
+  const nextVersions = { ...appliedVersions };
+  const nextInstalledPlugins = [...installedPlugins];
+  let installedChanged = false;
+
+  for (const bundledPlugin of bundledPlugins) {
+    const { item: pluginItem } = bundledPlugin;
+    const appliedVersion = appliedVersions[pluginItem.id];
+    if (appliedVersion && !newer(pluginItem.version, appliedVersion)) {
+      continue;
+    }
+
+    try {
+      await writeBundledPlugin(bundledPlugin);
+      const existingIndex = nextInstalledPlugins.findIndex(
+        installedPlugin => installedPlugin.id === pluginItem.id,
+      );
+      if (existingIndex === -1) {
+        nextInstalledPlugins.push(pluginItem);
+      } else {
+        nextInstalledPlugins[existingIndex] = {
+          ...nextInstalledPlugins[existingIndex],
+          ...pluginItem,
+        };
+      }
+      nextVersions[pluginItem.id] = pluginItem.version;
+      installedChanged = true;
+    } catch {
+      // Retry on the next launch if plugin storage is unavailable.
+    }
+  }
+
+  if (JSON.stringify(nextVersions) !== JSON.stringify(appliedVersions)) {
+    setMMKVObject(BUNDLED_PLUGIN_VERSIONS_KEY, nextVersions);
+  }
+
+  return { plugins: nextInstalledPlugins, changed: installedChanged };
+};
 
 // v2.1.0 stored plugin bundles in getExternalFilesDir(), which can be unavailable
 // on some Android devices and leave installed plugin metadata without its bundle.
@@ -406,8 +469,15 @@ const getFilterSuggestions = async (
 const initializeInstalledPlugins = async () => {
   const installedPlugins =
     getMMKVObject<PluginItem[]>(INSTALLED_PLUGINS_KEY) || [];
+  const { plugins: pluginsToLoad, changed } = await applyBundledPlugins(
+    installedPlugins,
+  );
+  if (changed) {
+    setMMKVObject(INSTALLED_PLUGINS_KEY, pluginsToLoad);
+  }
+
   await Promise.allSettled(
-    installedPlugins.map(async plugin => {
+    pluginsToLoad.map(async plugin => {
       try {
         await migrateLegacyPluginFiles(plugin.id);
       } catch {
@@ -416,6 +486,17 @@ const initializeInstalledPlugins = async () => {
 
       const installedPlugin = await loadPlugin(plugin.id);
       if (!installedPlugin) {
+        const bundledPlugin = bundledPlugins.find(
+          bundled => bundled.item.id === plugin.id,
+        );
+        if (bundledPlugin) {
+          try {
+            await writeBundledPlugin(bundledPlugin);
+          } catch {
+            // The bundled plugin is retried on the next launch.
+          }
+          return;
+        }
         await installPlugin(plugin);
       }
     }),
