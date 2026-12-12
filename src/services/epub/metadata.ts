@@ -37,6 +37,23 @@ export const htmlToPlainText = (html?: string | null): string => {
     .trim();
 };
 
+const MAX_DESCRIPTION_LENGTH = 500;
+
+export const truncateDescription = (description: string): string => {
+  if (description.length <= MAX_DESCRIPTION_LENGTH) {
+    return description;
+  }
+
+  const cutoff = description.slice(0, MAX_DESCRIPTION_LENGTH).trimEnd();
+  const lastBreak = Math.max(cutoff.lastIndexOf(' '), cutoff.lastIndexOf('\n'));
+  const visible =
+    lastBreak > MAX_DESCRIPTION_LENGTH / 2
+      ? cutoff.slice(0, lastBreak).trimEnd()
+      : cutoff;
+
+  return `${visible}...`;
+};
+
 export const splitGenres = (genres?: string | null): string[] => {
   if (!genres) {
     return [];
@@ -110,7 +127,7 @@ export const buildEpubMetadata = ({
     language:
       getLanguageTag(plugin?.lang) ?? getLanguageTag(fallbackLanguage) ?? 'en',
     coverPath,
-    description: htmlToPlainText(novel.summary),
+    description: truncateDescription(htmlToPlainText(novel.summary)),
     author: normalizeAuthor(novel.author),
     bookId: `urn:lnreader:${novel.pluginId}:${novel.id}`,
     stylesheet,
