@@ -7,6 +7,7 @@ import {
   htmlToPlainText,
   resolveNovelCoverPath,
   splitGenres,
+  truncateDescription,
 } from '../metadata';
 
 jest.mock('@plugins/helpers/fetch', () => ({
@@ -46,6 +47,23 @@ describe('htmlToPlainText', () => {
         '<style>p { color: red; }</style><p>Hola</p><script>alert(1)</script>',
       ),
     ).toBe('Hola');
+  });
+});
+
+describe('truncateDescription', () => {
+  it('keeps short descriptions untouched', () => {
+    expect(truncateDescription('Sinopsis corta')).toBe('Sinopsis corta');
+  });
+
+  it('truncates long descriptions at a word boundary', () => {
+    const truncated = truncateDescription('palabra '.repeat(200).trim());
+
+    expect(truncated.length).toBeLessThanOrEqual(503);
+    expect(truncated.endsWith('palabra...')).toBe(true);
+  });
+
+  it('hard-cuts descriptions without whitespace', () => {
+    expect(truncateDescription('x'.repeat(600))).toBe(`${'x'.repeat(500)}...`);
   });
 });
 
