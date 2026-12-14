@@ -13,7 +13,7 @@ import { getMMKVObject, setMMKVObject } from '@utils/mmkv/mmkv';
 
 export const MANUAL_TTS_MODELS_KEY = 'MANUAL_TTS_MODELS';
 
-export type ManualTtsProvider = 'kokoro' | 'supertonic' | 'kitten';
+export type ManualTtsProvider = 'kokoro' | 'supertonic';
 
 export type KokoroManualPhonemizer = {
   lang: string;
@@ -45,17 +45,7 @@ export type SupertonicManualModel = ManualModelBase & {
   voiceStyles: Record<string, string>;
 };
 
-export type KittenManualModel = ManualModelBase & {
-  provider: 'kitten';
-  model: 'nano' | 'micro' | 'mini';
-  onnxPath: string;
-  voicesPath: string;
-};
-
-export type ManualTtsModel =
-  | KokoroManualModel
-  | SupertonicManualModel
-  | KittenManualModel;
+export type ManualTtsModel = KokoroManualModel | SupertonicManualModel;
 
 type StoredManualTtsModels = Partial<Record<ManualTtsProvider, ManualTtsModel>>;
 
@@ -105,17 +95,7 @@ type SupertonicSelection = {
   voiceStyles: { id: string; file: ScannedFile }[];
 };
 
-type KittenSelection = {
-  provider: 'kitten';
-  model: KittenManualModel['model'];
-  onnx: ScannedFile;
-  voices: ScannedFile;
-};
-
-export type ModelSelection =
-  | KokoroSelection
-  | SupertonicSelection
-  | KittenSelection;
+export type ModelSelection = KokoroSelection | SupertonicSelection;
 
 const decodeName = (name: string): string => {
   try {
@@ -287,24 +267,8 @@ const detectSupertonic = (
   };
 };
 
-const detectKitten = (files: ScannedFile[]): KittenSelection | undefined => {
-  const onnx = files.find(file => baseName(file.lowerName).endsWith('.onnx'));
-  const voices = files.find(file => baseName(file.lowerName) === 'voices.npz');
-  if (!onnx || !voices) {
-    return undefined;
-  }
-
-  const model: KittenManualModel['model'] = onnx.lowerName.includes('micro')
-    ? 'micro'
-    : onnx.lowerName.includes('mini')
-    ? 'mini'
-    : 'nano';
-
-  return { provider: 'kitten', model, onnx, voices };
-};
-
 export const detectModel = (files: ScannedFile[]): ModelSelection | undefined =>
-  detectKitten(files) ?? detectSupertonic(files) ?? detectKokoro(files);
+  detectSupertonic(files) ?? detectKokoro(files);
 
 const isPickerCancelled = (error: unknown): boolean =>
   error instanceof Error && /cancel/i.test(error.message);
@@ -401,10 +365,6 @@ const copySelection = async (
         await copy(style.file, `${style.id}.json`);
       }
       break;
-    case 'kitten':
-      await copy(selection.onnx, baseName(selection.onnx.name));
-      await copy(selection.voices, 'voices.npz');
-      break;
   }
 
   return copied;
@@ -458,15 +418,6 @@ const buildModel = (
         voiceStyles: Object.fromEntries(
           selection.voiceStyles.map(style => [style.id, pathFor(style.file)]),
         ),
-      };
-    case 'kitten':
-      return {
-        provider: 'kitten',
-        directoryUri,
-        importedAt: Date.now(),
-        model: selection.model,
-        onnxPath: pathFor(selection.onnx),
-        voicesPath: pathFor(selection.voices),
       };
   }
 };

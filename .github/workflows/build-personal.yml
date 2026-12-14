@@ -103,6 +103,7 @@ jobs:
           ./gradlew :app:assemblePreRelease \
             --build-cache \
             --parallel \
+            -PreactNativeArchitectures=arm64-v8a \
             -PpreReleaseVersionCode="$PERSONAL_VERSION_CODE" \
             -PpreReleaseVersionName="$PERSONAL_VERSION_NAME" \
             --stacktrace

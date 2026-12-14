@@ -125,8 +125,11 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 
 ### Local TTS
 
-- Providers are `system`, `kokoro`, `supertonic` and `kitten`. The on-device
-  engines live in `src/services/tts/{kokoro,supertonic,kitten}`.
+- Providers are `system`, `kokoro` and `supertonic`. The on-device engines
+  live in `src/services/tts/{kokoro,supertonic}`. Kitten (English-only) was
+  removed along with its ONNX Runtime library to keep the APK download under
+  the maintainer's 50 MB mobile-data plan; a stored `provider: 'kitten'`
+  setting now falls back to the system voice.
 - **All local engines must use `createLocalTtsSession` from
   `src/services/tts/localSession.ts`.** It owns the `AudioContext`, the
   prebuffer, the lookahead limit, progress timers, the sleep timer and the
@@ -137,8 +140,8 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 - `load()` emits `paused`, not `idle`: `idle` resets the reader's WebView queue
   in `assets/reader/js/core.js`. Keep that behavior unless you also change the
   WebView contract.
-- `synthesizeStop()` is optional because Kitten does not expose it. Pause/skip
-  waits for the in-flight `generate` to finish before synthesizing again.
+- Pause/skip waits for the in-flight `generate` to finish before synthesizing
+  again (`synthesizeStop()` stays optional in the shared session).
 - `useTtsSession` keeps a module-level `speechOwner`; when another reader takes
   over speech, the previous local session is stopped. Preserve that invariant
   when adding engines or changing reader lifecycle.
@@ -146,8 +149,8 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   File names may arrive URL-encoded (for example `voice_styles%2FF1.json`), so
   matching uses the decoded basename. Keep that when adding model files.
 - Model loading must degrade gracefully when a native module is missing; do not
-  crash at import time. `loadKokoroPipeline`, `loadSupertonicPipeline` and
-  `loadKittenInstance` are the integration points.
+  crash at import time. `loadKokoroPipeline` and `loadSupertonicPipeline` are
+  the integration points.
 - Model downloads are cached in app storage; manual imports copy the selected
   files into app storage and point the engines at them.
 - Kokoro and Supertonic enable the disk cache (`chapterCache.ts`): every
@@ -155,18 +158,23 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
   voice, speed, quality, language and `textVersion`. `prebufferPolicy.ts`
   decides how much audio must be ready before playback starts. The reader shows
   the preparation through `addOnPrepareProgressListener` → `setPrepareProgress`.
-  Kitten streams directly and keeps the old pump.
 - Supertonic text preparation lives in `supertonic/text.ts` (Spanish numbers,
   dates, abbreviations, opening marks, language detection and sentence
   grouping). Bump `SUPERTONIC_TEXT_VERSION` whenever a change makes previously
   cached audio sound different.
 
-### Cultivation
+### Reading insights
 
-- All progress is local; there are no accounts or servers.
-- The system has 500+ achievements, daily missions and realms up to the maximum
-  level (~93, roughly three years of daily reading). The XP formula and curve
-  are documented in `README.md`; don't change them casually.
+- The "Resumen" tab (`src/screens/ReadingInsightsScreen`) replaces the former
+  cultivation tab. It is inspired by the KOReader ReadingInsights plugin but
+  computed from local data only (`ReadingSession` days plus `Chapter.readTime`
+  aggregates in `ReadingInsightsQueries`); there are no accounts or servers.
+- Labels are hardcoded in Spanish, like the cultivation screen was; date and
+  number formatting uses `es-ES`. Chapters-per-day counts use the last opening
+  day of each chapter, so rereading moves that day.
+- Achievements and goals live in `src/services/readingInsights` (pure
+  aggregations plus MMKV goals). Keep the metrics honest rather than adding
+  fake per-book-per-day time, which the schema cannot provide.
 
 ### Reader WebView
 
@@ -190,7 +198,7 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 - `src/plugins` – plugin manager and plugin type definitions (not the plugin
   source scrapers themselves, which live in the separate lnreader-plugins repo)
 - `src/screens` – feature screens (library, browse, novel, reader, settings,
-  cultivation, stats, etc.)
+  reading insights, stats, etc.)
 - `src/services` – background tasks, downloads, backups, trackers, EPUB export,
   updates
 - `src/services/translation` – providers, batching, cache and glossary injection

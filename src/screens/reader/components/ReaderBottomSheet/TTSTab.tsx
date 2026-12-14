@@ -42,16 +42,6 @@ import {
   type SupertonicModelState,
 } from '@services/tts/supertonic';
 import {
-  DEFAULT_KITTEN_VOICE,
-  KITTEN_MODEL_SIZE_LABEL,
-  KITTEN_VOICES,
-  downloadKittenModel,
-  getKittenModelState,
-  isKittenSupported,
-  subscribeKittenModelState,
-  type KittenModelState,
-} from '@services/tts/kitten';
-import {
   getManualTtsModel,
   type ManualTtsProvider,
 } from '@services/tts/manualModels';
@@ -353,14 +343,11 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
     useState<KokoroModelState>(getKokoroModelState);
   const [supertonicModelState, setSupertonicModelState] =
     useState<SupertonicModelState>(getSupertonicModelState);
-  const [kittenModelState, setKittenModelState] =
-    useState<KittenModelState>(getKittenModelState);
   const [, setManualModelsRevision] = useState(0);
   const provider = tts?.provider ?? 'system';
   const manualModel = (name: ManualTtsProvider) => getManualTtsModel(name);
   const manualKokoro = manualModel('kokoro');
   const manualSupertonic = manualModel('supertonic');
-  const manualKitten = manualModel('kitten');
 
   useEffect(() => {
     const subscription = subscribeKokoroModelState(setModelState);
@@ -376,13 +363,6 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
     };
   }, []);
 
-  useEffect(() => {
-    const subscription = subscribeKittenModelState(setKittenModelState);
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-
   const setProvider = useCallback(
     (next: TtsProvider) => {
       setChapterReaderSettings({
@@ -392,7 +372,6 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
           kokoroVoice: tts?.kokoroVoice ?? DEFAULT_KOKORO_VOICE,
           supertonicVoice: tts?.supertonicVoice ?? DEFAULT_SUPERTONIC_VOICE,
           supertonicSteps: tts?.supertonicSteps ?? 10,
-          kittenVoice: tts?.kittenVoice ?? DEFAULT_KITTEN_VOICE,
         },
       });
     },
@@ -488,16 +467,6 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   setProvider(
                     provider === 'supertonic' ? 'system' : 'supertonic',
                   )
-                }
-                theme={theme}
-              />
-
-              <ReaderSheetPreferenceItem
-                label="Kitten local"
-                description="Voz neuronal ligera en el dispositivo (KittenTTS, inglés)."
-                value={provider === 'kitten'}
-                onPress={() =>
-                  setProvider(provider === 'kitten' ? 'system' : 'kitten')
                 }
                 theme={theme}
               />
@@ -770,105 +739,6 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                         })
                       }
                     />
-                  </View>
-                </View>
-              ) : null}
-
-              {provider === 'kitten' ? (
-                <View
-                  style={[
-                    styles.kokoroCard,
-                    {
-                      backgroundColor: theme.surfaceVariant,
-                      borderColor: theme.outlineVariant,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.kokoroTitle, { color: theme.onSurface }]}
-                  >
-                    Modelo Kitten {'\u00b7'} {KITTEN_MODEL_SIZE_LABEL}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.kokoroStatus,
-                      {
-                        color:
-                          kittenModelState.status === 'ready'
-                            ? theme.primary
-                            : theme.onSurfaceVariant,
-                      },
-                    ]}
-                  >
-                    {!isKittenSupported()
-                      ? 'Esta compilación no incluye el motor local.'
-                      : manualKitten
-                      ? 'Modelo manual importado. Se usa sin descargar.'
-                      : kittenModelState.status === 'ready'
-                      ? 'Modelo listo.'
-                      : kittenModelState.status === 'downloading'
-                      ? `Descargando ${Math.round(
-                          kittenModelState.progress * 100,
-                        )}%`
-                      : kittenModelState.error
-                      ? `Error: ${kittenModelState.error}`
-                      : 'Modelo pendiente de descarga.'}
-                  </Text>
-                  {!manualKitten ? (
-                    <View style={styles.kokoroActions}>
-                      <Pressable
-                        onPress={() => void downloadKittenModel()}
-                        disabled={!isKittenSupported()}
-                        style={[
-                          styles.kokoroButton,
-                          {
-                            backgroundColor: theme.primary,
-                            opacity: isKittenSupported() ? 1 : 0.5,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.kokoroButtonText,
-                            { color: theme.onPrimary },
-                          ]}
-                        >
-                          Descargar modelo
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
-                  <Text style={[styles.kokoroHint, { color: theme.outline }]}>
-                    Voz
-                  </Text>
-                  <View style={styles.kokoroVoices}>
-                    {KITTEN_VOICES.map(voice => {
-                      const active =
-                        (tts?.kittenVoice ?? DEFAULT_KITTEN_VOICE) === voice.id;
-                      return (
-                        <Chip
-                          key={voice.id}
-                          selected={active}
-                          onPress={() =>
-                            setChapterReaderSettings({
-                              tts: { ...tts, kittenVoice: voice.id },
-                            })
-                          }
-                          style={[
-                            styles.languageChip,
-                            active && { backgroundColor: theme.primary },
-                          ]}
-                          textStyle={[
-                            styles.languageChipText,
-                            {
-                              color: active ? theme.onPrimary : theme.onSurface,
-                            },
-                          ]}
-                        >
-                          {voice.name}
-                        </Chip>
-                      );
-                    })}
                   </View>
                 </View>
               ) : null}
