@@ -22,6 +22,20 @@ export interface ReadingActivity {
 const HEATMAP_DAYS = 84;
 const MS_PER_SECOND = 1000;
 
+/** Every recorded day, oldest first, including days with no reading time. */
+export const getAllReadingDays = async (): Promise<ReadingDay[]> => {
+  const rows = await dbManager
+    .select()
+    .from(readingSessionSchema)
+    .orderBy(asc(readingSessionSchema.day))
+    .all();
+
+  return rows.map(row => ({
+    day: row.day,
+    seconds: row.milliseconds / MS_PER_SECOND,
+  }));
+};
+
 export const getReadingActivity = async (): Promise<ReadingActivity> => {
   const rows = await dbManager
     .select()
