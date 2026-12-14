@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@hooks/persisted';
 import { getErrorMessage } from '@utils/error';
 import { showToast } from '@utils/showToast';
-import { releaseKittenInstance } from '@services/tts/kitten';
 import { releaseKokoroPipeline } from '@services/tts/kokoro';
 import { releaseSupertonicPipeline } from '@services/tts/supertonic';
 import {
@@ -17,16 +16,13 @@ import {
 const PROVIDER_LABELS: Record<ManualTtsProvider, string> = {
   kokoro: 'Kokoro',
   supertonic: 'Supertonic',
-  kitten: 'Kitten',
 };
 
 const releaseProvider = (provider: ManualTtsProvider) => {
   if (provider === 'kokoro') {
     releaseKokoroPipeline();
-  } else if (provider === 'supertonic') {
-    releaseSupertonicPipeline();
   } else {
-    releaseKittenInstance();
+    releaseSupertonicPipeline();
   }
 };
 
@@ -51,7 +47,7 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
       }
       if (result.status === 'unsupported') {
         showToast(
-          'No se detectaron archivos de Kokoro, Supertonic ni Kitten en esa carpeta.',
+          'No se detectaron archivos de Kokoro ni Supertonic en esa carpeta.',
         );
         return;
       }
@@ -96,8 +92,8 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
         Modelos locales manuales
       </Text>
       <Text style={[styles.description, { color: theme.onSurfaceVariant }]}>
-        Si descargaste Kokoro, Supertonic o Kitten por tu cuenta, selecciona la
-        carpeta donde están los archivos. Se detecta el modelo y se copia al
+        Si descargaste Kokoro o Supertonic por tu cuenta, selecciona la carpeta
+        donde están los archivos. Se detecta el modelo y se copia al
         almacenamiento de la app.
       </Text>
 

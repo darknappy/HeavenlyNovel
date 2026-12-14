@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const config = getDefaultConfig(__dirname);
+const iconFontStub = path.resolve(__dirname, 'scripts', 'stub-font-asset.js');
 const readerAssetsRoot = path.resolve(__dirname, 'assets', 'reader');
 const readerAssetContentTypes = {
   '.css': 'text/css; charset=utf-8',
@@ -14,6 +15,24 @@ const readerAssetContentTypes = {
 };
 
 config.resolver.sourceExts.push('sql');
+
+const defaultResolveRequest = config.resolver.resolveRequest;
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const origin = context.originModulePath.replace(/\\/g, '/');
+
+  if (
+    moduleName.endsWith('MaterialDesignIcons.ttf') &&
+    origin.includes('/@react-native-vector-icons/material-design-icons/')
+  ) {
+    return { type: 'sourceFile', filePath: iconFontStub };
+  }
+
+  return (
+    defaultResolveRequest?.(context, moduleName, platform) ??
+    context.resolveRequest(context, moduleName, platform)
+  );
+};
 
 config.server.enhanceMiddleware = metroMiddleware => {
   return (request, response, next) => {
@@ -47,7 +66,7 @@ config.server.enhanceMiddleware = metroMiddleware => {
     response.setHeader(
       'Content-Type',
       readerAssetContentTypes[path.extname(assetPath)] ||
-      'application/octet-stream',
+        'application/octet-stream',
     );
 
     if (request.method === 'HEAD') {

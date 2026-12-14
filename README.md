@@ -6,8 +6,7 @@ Heavenly Novel es un fork personal de [LNReader](https://github.com/lnreader/lnr
 pensado para Android. Conserva el motor de plugins y la biblioteca de LNReader,
 pero cambia la identidad de la app, la estética y la experiencia de lectura:
 tema AMOLED real, traducción con precarga, biblioteca local de ePub/PDF, TTS
-neuronal en el dispositivo y un sistema de cultivo que crece con cada capítulo
-leído.
+neuronal en el dispositivo y un resumen de lectura con tus estadísticas.
 
 > El contenido no viene incluido en la app. Los plugins son scrapers que se
 > ejecutan en el dispositivo para consultar fuentes públicas de terceros.
@@ -36,7 +35,7 @@ leído.
 - Tema AMOLED activado por defecto; se puede desactivar o cambiar de tema en
   **Ajustes → Apariencia**.
 - Barra inferior solo con iconos, sin etiquetas: más espacio para leer.
-- El cultivo tiene pestaña propia en la barra inferior.
+- El resumen de lectura tiene pestaña propia en la barra inferior.
 
 ### Lectura fluida con precarga
 
@@ -70,7 +69,7 @@ dispositivo. La app no incluye ninguna clave de API.
   y quedan en el almacenamiento local del dispositivo.
 - Los motores TTS locales no envían el texto a ningún servidor.
 
-### TTS local: Kokoro, Supertonic y Kitten
+### TTS local: Kokoro y Supertonic
 
 La app puede leerte los capítulos con voces neuronales que se ejecutan en el
 dispositivo, sin enviar el texto a ningún servidor:
@@ -78,7 +77,6 @@ dispositivo, sin enviar el texto a ningún servidor:
 - **Kokoro 82M** (~325 MB, ExecuTorch): voces en español `ef_dora` y `em_alex`.
 - **Supertonic 3** (~200 MB, ExecuTorch): voces `F1`-`F5` y `M1`-`M5`, 31
   idiomas, incluido el español.
-- **KittenTTS** (~30 MB, ONNX): voces inglesas, la opción más ligera.
 - Se activan en **Lector → TTS**. Cada motor muestra el tamaño del modelo, el
   estado de la descarga y un botón para bajarlo con progreso; también puedes
   importar una carpeta con los archivos que hayas descargado por tu cuenta.
@@ -111,33 +109,22 @@ dispositivo, sin enviar el texto a ningún servidor:
 - Si un PDF es solo imágenes (escaneado), la app avisa de que no hay texto
   legible.
 
-### Cultivo del lector
+### Resumen de lectura
 
-Todo el progreso se calcula y se guarda localmente, sin cuentas ni servidores:
+La pestaña **Resumen** (inspirada en el plugin ReadingInsights de KOReader)
+muestra tu actividad local, sin cuentas ni servidores:
 
-- Cada capítulo leído otorga Qi de cultivo.
-- El tiempo de lectura y los libros completados también suman.
-- La energía acumulada se convierte en niveles y reinos:
-  **Alma Naciente → Fundamento del Qi → Condensación del Núcleo → Formación del
-  Alma → Núcleo Dorado → Mar de la Conciencia → Cuerpo Inmortal → Semi-Inmortal
-  → Inmortal Verdadero → Gran Ascensión**.
-- Más de 500 logros de cultivo por capítulos, novelas completadas, minutos,
-  rachas y niveles.
-- Misiones diarias de cultivación que otorgan Qi permanente al reclamarlas.
-- La pantalla **Mi cultivo** muestra el nivel, la barra de progreso, los logros
-  y las estadísticas de lectura.
+- Últimos 7 días: tiempo total y promedio diario, capítulos abiertos y
+  comparación con la semana anterior, con una meta diaria ajustable en minutos.
+- Rachas diarias y semanales, actuales y mejores, con su rango de fechas.
+- Calendario de los últimos 84 días y totales por año y por meses, con
+  selector de año.
+- Meta anual de novelas terminadas, récords (mejor día, más capítulos en un
+  día, hitos de horas totales) y logros por tiempo, capítulos, novelas,
+  rachas y calendario.
 
-Fórmula base:
-
-```text
-Qi = capítulosLeídos × 120 + minutosLeídos × 4 + novelasCompletadas × 600
-Coste del nivel n = 1.000 + 36 × n² + 45 × n de Qi
-```
-
-La curva está pensada para quien mezcla seriales de 3.000 capítulos con novelas
-de 50-200: una novela larga ronda el nivel 31, cien novelas cortas el 54, y el
-nivel máximo (93) pide unos 9,78 millones de Qi, alrededor de tres años leyendo
-100-200 capítulos al día y reclamando las misiones diarias.
+Los capítulos por día se cuentan por el último día en que abriste cada
+capítulo: releer uno mueve su fecha.
 
 ### Todo lo bueno de LNReader
 
@@ -162,7 +149,10 @@ Descarga el APK más reciente desde
 **Release Android** genera un draft con APKs por ABI
 (`HeavenlyNovel-v2.4.7-arm64-v8a.apk`, etc.) y el sourcemap; el flujo
 **Build Personal APK** produce artefactos `HeavenlyNovel-personal-*` para
-pruebas.
+pruebas. Descarga solo el APK de tu arquitectura (`arm64-v8a` en la mayoría de
+móviles): el APK universal es mucho más grande. Con el empaquetado legacy y
+sin el motor Kitten, el APK arm64 ronda los 39 MB instalados; ocupa más en el
+teléfono (~108 MB) porque las librerías nativas se descomprimen al instalar.
 
 ### Desde el código
 
@@ -200,9 +190,10 @@ pnpm test
 3. Si lees en otro idioma, activa la traducción automática en
    **Ajustes → Traducción**.
 4. Para tus propios archivos, usa **Biblioteca → Importar ePub/PDF**.
-5. Para lectura en voz alta, abre **Lector → TTS** y elige Kokoro, Supertonic,
-   Kitten o el TTS del sistema.
-6. Abre la pestaña **Cultivo** (o **Más → Mi cultivo**) para ver tu progreso.
+5. Para lectura en voz alta, abre **Lector → TTS** y elige Kokoro, Supertonic
+   o el TTS del sistema. Los modelos se descargan al pulsar su botón (muchos
+   MB): hazlo con WiFi, no con datos móviles.
+6. Abre la pestaña **Resumen** para ver tus estadísticas de lectura.
 
 ---
 
@@ -217,7 +208,7 @@ src/
   i18n/           Traducciones
   navigators/     Navegación principal
   plugins/        Gestor y tipos de plugins
-  screens/        Pantallas: biblioteca, lector, ajustes, cultivo...
+  screens/        Pantallas: biblioteca, lector, ajustes, resumen...
   services/       Traducción, TTS local, ePub/PDF, descargas, backups
   theme/          Temas Material 3, incluido Heavenly AMOLED
 modules/          Módulos nativos (ePub, TTS, archivos, zip...)
@@ -230,12 +221,13 @@ assets/reader/    Lector WebView (HTML, CSS y JS)
 
 - Proyecto original: [LNReader](https://github.com/lnreader/lnreader).
 - Plugins: [lnreader-plugins](https://github.com/lnreader/lnreader-plugins).
-- TTS local: [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M),
-  Supertonic 3 y [KittenTTS](https://github.com/KittenML/KittenTTS), sobre
-  [React Native ExecuTorch](https://github.com/software-mansion/react-native-executorch)
-  y ONNX Runtime.
-- Inspiración de la capa de lectura y del sistema de cultivo: la app de
-  referencia _Heavenly Novel 2.1.1_.
+- TTS local: [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) y
+  Supertonic 3, sobre
+  [React Native ExecuTorch](https://github.com/software-mansion/react-native-executorch).
+- Inspiración del resumen de lectura: el plugin
+  [ReadingInsights](https://github.com/peterboda236/readinginsights.koplugin)
+  de KOReader; la capa de lectura se inspiró en la app de referencia
+  _Heavenly Novel 2.1.1_.
 - Licencia: [MIT](LICENSE).
 
 Heavenly Novel no está afiliado a las fuentes, editoriales ni sitios de

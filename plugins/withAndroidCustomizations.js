@@ -160,7 +160,18 @@ const withSystemBarStyles = config =>
     return config;
   });
 
-const withGradleJvmArgs = config =>
+const setGradleProperty = (contents, key, value) => {
+  const line = `${key}=${value}`;
+  const matcher = new RegExp(`^${key.replace(/\./g, '\\.')}=.*$`, 'm');
+
+  if (matcher.test(contents)) {
+    return contents.replace(matcher, line);
+  }
+
+  return `${contents.trimEnd()}\n${line}\n`;
+};
+
+const withGradleProperties = config =>
   withDangerousMod(config, [
     'android',
     config => {
@@ -169,22 +180,27 @@ const withGradleJvmArgs = config =>
         'gradle.properties',
       );
 
-      const jvmArgsLine =
-        'org.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError';
-
       let contents = '';
       if (fs.existsSync(gradlePropertiesPath)) {
         contents = fs.readFileSync(gradlePropertiesPath, 'utf8');
       }
 
-      if (/^org\.gradle\.jvmargs=/m.test(contents)) {
-        contents = contents.replace(
-          /^org\.gradle\.jvmargs=.*/m,
-          jvmArgsLine,
-        );
-      } else {
-        contents = `${contents.trimEnd()}\n${jvmArgsLine}\n`;
-      }
+      contents = setGradleProperty(
+        contents,
+        'org.gradle.jvmargs',
+        '-Xmx5120m -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError',
+      );
+      // The JS bundle is stored uncompressed by default; deflating it shaves
+      // several MB off the APK at the cost of a slightly slower cold start.
+      contents = setGradleProperty(
+        contents,
+        'android.enableBundleCompression',
+        'true',
+      );
+      // Legacy packaging stores the native libraries deflated in the APK and
+      // extracts them on install: a much smaller download (the user downloads
+      // updates over a 50 MB mobile plan) at the cost of more installed disk.
+      contents = setGradleProperty(contents, 'expo.useLegacyPackaging', 'true');
 
       fs.writeFileSync(gradlePropertiesPath, contents);
       return config;
@@ -332,7 +348,7 @@ const withFontWeightAdjustmentDisabled = config =>
   });
 
 module.exports = config => {
-  config = withGradleJvmArgs(config);
+  config = withGradleProperties(config);
   config = withBuildGradleCustomizations(config);
   config = withFontWeightAdjustmentDisabled(config);
   config = withWindowBackgroundColors(config);

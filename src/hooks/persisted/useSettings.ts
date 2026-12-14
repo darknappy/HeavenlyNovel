@@ -261,7 +261,11 @@ export interface ChapterReaderSettings {
      * because streaming starts much sooner.
      */
     kokoroPrecache?: boolean;
-    /** Kitten voice id, used while `provider` is `kitten`. */
+    /**
+     * Legacy Kitten voice id. The Kitten engine was removed to shrink the APK;
+     * the field stays so stored settings from older builds still parse, and a
+     * stored `provider` of `kitten` now falls back to the system voice.
+     */
     kittenVoice?: string;
     /** Android only: the selected engine, or the system default when absent. */
     engine?: TtsEngine;

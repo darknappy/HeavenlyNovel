@@ -15,7 +15,6 @@ import {
 } from '@services/tts/kokoro/session';
 import type { TtsPrepareProgress } from '@services/tts/localSession';
 import { createSupertonicSession } from '@services/tts/supertonic/session';
-import { createKittenSession } from '@services/tts/kitten/session';
 import type { TtsProvider } from '@services/tts/kokoro';
 
 type TtsCommand = 'next' | 'pause' | 'play' | 'previous' | 'replay' | 'stop';
@@ -51,7 +50,7 @@ const takeSpeech = (owner: object) => {
 };
 
 const isLocalProvider = (provider: TtsProvider | null) =>
-  provider === 'kokoro' || provider === 'supertonic' || provider === 'kitten';
+  provider === 'kokoro' || provider === 'supertonic';
 
 export const useTtsSession = ({
   provider = 'system',
@@ -111,8 +110,6 @@ export const useTtsSession = ({
           ? Promise.resolve(createKokoroSession())
           : desired === 'supertonic'
           ? Promise.resolve(createSupertonicSession(getLanguage))
-          : desired === 'kitten'
-          ? Promise.resolve(createKittenSession())
           : Tts.createSession().then(
               session => session as unknown as TtsSessionLike,
             )
