@@ -38,7 +38,7 @@ export type BottomNavigatorParamList = {
   Updates: undefined;
   History: undefined;
   Browse: undefined;
-  Cultivation: undefined;
+  ReadingInsights: undefined;
   More: undefined;
 };
 
@@ -73,7 +73,6 @@ export type MoreStackParamList = {
   Downloads: undefined;
   Categories: undefined;
   Statistics: undefined;
-  Cultivation: undefined;
 };
 
 export type SettingsStackParamList = {

@@ -5,7 +5,7 @@ import Library from '../screens/library/LibraryScreen';
 import Updates from '../screens/updates/UpdatesScreen';
 import History from '../screens/history/HistoryScreen';
 import Browse from '../screens/browse/BrowseScreen';
-import Cultivation from '../screens/CultivationScreen/CultivationScreen';
+import ReadingInsights from '../screens/ReadingInsightsScreen/ReadingInsightsScreen';
 import More from '../screens/more/MoreScreen';
 
 import { getString } from '@i18n/translations';
@@ -21,8 +21,8 @@ import { BottomTabBar } from '@components';
 
 const Tab = createBottomTabNavigator<BottomNavigatorParamList>();
 
-// Mi cultivo is its own tab, so it never shows a back button there.
-const CultivationTab = () => <Cultivation showBackButton={false} />;
+// Reading summary is its own tab, so it never shows a back button there.
+const ReadingInsightsTab = () => <ReadingInsights showBackButton={false} />;
 
 const BottomNavigator = () => {
   const theme = useTheme();
@@ -55,8 +55,8 @@ const BottomNavigator = () => {
         case 'Browse':
           iconName = 'compass-outline';
           break;
-        case 'Cultivation':
-          iconName = 'meditation';
+        case 'ReadingInsights':
+          iconName = 'chart-bar';
           break;
         case 'More':
           iconName = 'menu';
@@ -130,10 +130,10 @@ const BottomNavigator = () => {
         }}
       />
       <Tab.Screen
-        name="Cultivation"
-        component={CultivationTab}
+        name="ReadingInsights"
+        component={ReadingInsightsTab}
         options={{
-          title: 'Mi cultivo',
+          title: 'Resumen',
         }}
       />
       <Tab.Screen
