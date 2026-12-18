@@ -1,3 +1,4 @@
+import { getString } from '@i18n/translations';
 import { getMMKVObject, setMMKVObject } from '@utils/mmkv/mmkv';
 
 export interface ReadingDayInput {
@@ -108,7 +109,7 @@ export interface Last7Summary {
   previousSeconds: number;
   /** Percentage change vs the previous 7 days, or null when there is no previous data. */
   deltaPercent: number | null;
-  days: ReadingDayInput[];
+  days: { day: string; seconds: number; chapters: number }[];
 }
 
 export const summarizeLast7 = (
@@ -150,8 +151,81 @@ export const summarizeLast7 = (
       previousSeconds > 0
         ? Math.round(((seconds - previousSeconds) / previousSeconds) * 100)
         : null,
-    days: keys.map(day => ({ day, seconds: secondsByDay.get(day) ?? 0 })),
+    days: keys.map(day => ({
+      day,
+      seconds: secondsByDay.get(day) ?? 0,
+      chapters: chaptersByDayMap.get(day) ?? 0,
+    })),
   };
+};
+
+export interface WeekSummary {
+  /** Monday of the week, as a `YYYY-MM-DD` key. */
+  weekStart: string;
+  seconds: number;
+  chapters: number;
+  activeDays: number;
+  /** Days elapsed in this week (1-7); the current week is partial. */
+  elapsedDays: number;
+}
+
+/** The most recent `weekCount` Monday-start weeks, oldest first. */
+export const summarizeWeeks = (
+  days: ReadingDayInput[],
+  chaptersByDay: ChaptersDayInput[],
+  todayKey: string,
+  weekCount = 8,
+): WeekSummary[] => {
+  const secondsByDay = new Map(
+    days.map(day => [day.day, Math.max(0, day.seconds)]),
+  );
+  const chaptersByDayMap = new Map(
+    chaptersByDay.map(entry => [entry.day, entry.chapters]),
+  );
+  const today = dayNumber(todayKey);
+  const currentWeekStart = weekStartOf(today);
+  const weeks: WeekSummary[] = [];
+
+  for (let offset = weekCount - 1; offset >= 0; offset--) {
+    const start = currentWeekStart - offset * 7;
+    let seconds = 0;
+    let chapters = 0;
+    let activeDays = 0;
+    for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+      const key = dayKeyFromNumber(start + dayOffset);
+      const daySeconds = secondsByDay.get(key) ?? 0;
+      seconds += daySeconds;
+      if (daySeconds > 0) {
+        activeDays += 1;
+      }
+      chapters += chaptersByDayMap.get(key) ?? 0;
+    }
+    weeks.push({
+      weekStart: dayKeyFromNumber(start),
+      seconds,
+      chapters,
+      activeDays,
+      elapsedDays: offset === 0 ? weekdayMon0(today) + 1 : 7,
+    });
+  }
+  return weeks;
+};
+
+/** Reading time so far in the current Monday-start week. */
+export const summarizeCurrentWeek = (
+  days: ReadingDayInput[],
+  todayKey: string,
+): { weekStart: string; seconds: number } => {
+  const today = dayNumber(todayKey);
+  const start = weekStartOf(today);
+  const secondsByDay = new Map(
+    days.map(day => [day.day, Math.max(0, day.seconds)]),
+  );
+  let seconds = 0;
+  for (let value = start; value <= today; value++) {
+    seconds += secondsByDay.get(dayKeyFromNumber(value)) ?? 0;
+  }
+  return { weekStart: dayKeyFromNumber(start), seconds };
 };
 
 export interface StreakRange {
@@ -223,6 +297,167 @@ export const computeWeeklyStreaks = (
   }
 
   return { current, best };
+};
+
+export interface GoalStreaks {
+  daily: WeeklyStreaks;
+  weekly: WeeklyStreaks;
+}
+
+/**
+ * Streaks of actually meeting the goals (not just reading at all). The
+ * current period never breaks a streak until it ends: today/this week not
+ * meeting the goal yet simply does not count yet.
+ */
+export const computeGoalStreaks = (
+  days: ReadingDayInput[],
+  dailyGoalSeconds: number,
+  weeklyGoalSeconds: number,
+  todayKey: string,
+): GoalStreaks => {
+  const active = activeDaysSorted(days);
+  const today = dayNumber(todayKey);
+
+  const metDays = active
+    .filter(day => day.seconds >= dailyGoalSeconds && dailyGoalSeconds > 0)
+    .map(day => dayNumber(day.day))
+    .sort((a, b) => a - b);
+  const metDaySet = new Set(metDays);
+  let dailyCurrent = 0;
+  let cursor = metDaySet.has(today) ? today : today - 1;
+  while (metDaySet.has(cursor)) {
+    dailyCurrent += 1;
+    cursor -= 1;
+  }
+
+  const secondsByWeek = new Map<number, number>();
+  for (const day of active) {
+    const week = weekStartOf(dayNumber(day.day));
+    secondsByWeek.set(week, (secondsByWeek.get(week) ?? 0) + day.seconds);
+  }
+  const metWeeks = [...secondsByWeek.entries()]
+    .filter(
+      ([, seconds]) => weeklyGoalSeconds > 0 && seconds >= weeklyGoalSeconds,
+    )
+    .map(([week]) => week)
+    .sort((a, b) => a - b);
+  const metWeekSet = new Set(metWeeks);
+  const thisWeek = weekStartOf(today);
+  let weeklyCursor: number | undefined;
+  if (metWeekSet.has(thisWeek)) {
+    weeklyCursor = thisWeek;
+  } else if (metWeekSet.has(thisWeek - 7)) {
+    weeklyCursor = thisWeek - 7;
+  }
+  let weeklyCurrent = 0;
+  while (weeklyCursor !== undefined && metWeekSet.has(weeklyCursor)) {
+    weeklyCurrent += 1;
+    weeklyCursor -= 7;
+  }
+
+  return {
+    daily: {
+      current: dailyCurrent,
+      best: longestRun(metDays).days,
+    },
+    weekly: {
+      current: weeklyCurrent,
+      best: longestRun(metWeeks.map(week => week / 7)).days,
+    },
+  };
+};
+
+export const SIX_HOUR_BANDS = [
+  'la madrugada',
+  'la mañana',
+  'la tarde',
+  'la noche',
+] as const;
+
+export interface ReadingHabits {
+  /** Reading seconds per weekday, Monday first. */
+  weekdaySeconds: number[];
+  averageSecondsPerActiveDay: number;
+  weekendPercent: number;
+  /** Index into SIX_HOUR_BANDS with most chapters opened. */
+  peakSixHourBand: number;
+  /** Starting hour (even) of the busiest 2-hour band by chapters opened. */
+  peakTwoHourStart: number;
+  /** Chapters opened per 2-hour band, 12 entries from midnight. */
+  twoHourBandChapters: number[];
+}
+
+export const computeHabits = (
+  days: ReadingDayInput[],
+  chaptersByHour: number[],
+): ReadingHabits => {
+  const weekdaySeconds = Array.from({ length: 7 }, () => 0);
+  let totalSeconds = 0;
+  let activeDays = 0;
+  for (const day of activeDaysSorted(days)) {
+    weekdaySeconds[weekdayMon0(dayNumber(day.day))] += day.seconds;
+    totalSeconds += day.seconds;
+    activeDays += 1;
+  }
+
+  const twoHourBandChapters = Array.from(
+    { length: 12 },
+    (_, band) =>
+      (chaptersByHour[band * 2] ?? 0) + (chaptersByHour[band * 2 + 1] ?? 0),
+  );
+  const sixHourChapters = [0, 1, 2, 3].map(band =>
+    [0, 1, 2].reduce(
+      (total, offset) => total + (twoHourBandChapters[band * 3 + offset] ?? 0),
+      0,
+    ),
+  );
+
+  const peakIndex = (values: number[]): number =>
+    values.reduce(
+      (best, value, index) => (value > (values[best] ?? 0) ? index : best),
+      0,
+    );
+
+  return {
+    weekdaySeconds,
+    averageSecondsPerActiveDay: activeDays > 0 ? totalSeconds / activeDays : 0,
+    weekendPercent:
+      totalSeconds > 0
+        ? Math.round(
+            ((weekdaySeconds[5] + weekdaySeconds[6]) / totalSeconds) * 100,
+          )
+        : 0,
+    peakSixHourBand: peakIndex(sixHourChapters),
+    peakTwoHourStart: peakIndex(twoHourBandChapters) * 2,
+    twoHourBandChapters,
+  };
+};
+
+export interface AnnualGoalPace {
+  /** Novels expected by now to be on track. */
+  expected: number;
+  remaining: number;
+  onTrack: boolean;
+  percent: number;
+}
+
+/** Where the annual novel goal stands against the elapsed part of the year. */
+export const annualGoalPace = (
+  completed: number,
+  goal: number,
+  todayKey: string,
+): AnnualGoalPace => {
+  const year = Number(todayKey.slice(0, 4));
+  const dayOfYear = dayNumber(todayKey) - dayNumber(`${year}-01-01`) + 1;
+  const daysInYear =
+    (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / MS_PER_DAY;
+  const expected = goal > 0 ? (goal * dayOfYear) / daysInYear : 0;
+  return {
+    expected: Math.round(expected * 10) / 10,
+    remaining: Math.max(0, goal - completed),
+    onTrack: completed >= expected,
+    percent: goal > 0 ? completed / goal : 0,
+  };
 };
 
 export const MILESTONE_HOURS = [
@@ -523,22 +758,13 @@ export const buildAchievements = (
     });
 
   const totalHours = metrics.totalSeconds / 3600;
-  const hourTitles: Record<number, string> = {
-    1: 'Primera hora',
-    5: 'Cinco horas',
-    10: 'Diez horas',
-    25: 'Veinticinco horas',
-    50: 'Cincuenta horas',
-    100: 'Cien horas',
-    250: 'Doscientas cincuenta horas',
-    500: 'Quinientas horas',
-    1000: 'Mil horas',
-  };
-  for (const hours of [1, 5, 10, 25, 50, 100, 250, 500, 1000]) {
+  for (const hours of [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]) {
     add(
       `hours_${hours}`,
-      hourTitles[hours],
-      `Acumula ${hours} ${hours === 1 ? 'hora' : 'horas'} de lectura.`,
+      getString('readingInsights.achievements.seriesHours', { count: hours }),
+      getString('readingInsights.achievements.hoursDescription', {
+        count: hours,
+      }),
       'timer-sand',
       'tiempo',
       totalHours,
@@ -548,8 +774,8 @@ export const buildAchievements = (
 
   add(
     'day_1h',
-    'Maratón de un día',
-    'Lee durante 1 hora en un solo día.',
+    getString('readingInsights.achievements.day_1h.title'),
+    getString('readingInsights.achievements.day_1h.description'),
     'timer-outline',
     'tiempo',
     metrics.maxDaySeconds / 3600,
@@ -557,8 +783,8 @@ export const buildAchievements = (
   );
   add(
     'day_3h',
-    'Absorbido',
-    'Lee durante 3 horas en un solo día.',
+    getString('readingInsights.achievements.day_3h.title'),
+    getString('readingInsights.achievements.day_3h.description'),
     'fire',
     'tiempo',
     metrics.maxDaySeconds / 3600,
@@ -566,8 +792,8 @@ export const buildAchievements = (
   );
   add(
     'day_5h',
-    'Día de maratón',
-    'Lee durante 5 horas en un solo día.',
+    getString('readingInsights.achievements.day_5h.title'),
+    getString('readingInsights.achievements.day_5h.description'),
     'flash',
     'tiempo',
     metrics.maxDaySeconds / 3600,
@@ -575,8 +801,8 @@ export const buildAchievements = (
   );
   add(
     'week_20h',
-    'Semana intensa',
-    'Acumula 20 horas de lectura en una semana.',
+    getString('readingInsights.achievements.week_20h.title'),
+    getString('readingInsights.achievements.week_20h.description'),
     'calendar-week',
     'tiempo',
     metrics.maxWeekSeconds / 3600,
@@ -584,8 +810,8 @@ export const buildAchievements = (
   );
   add(
     'month_50h',
-    'Mes intenso',
-    'Acumula 50 horas de lectura en un mes.',
+    getString('readingInsights.achievements.month_50h.title'),
+    getString('readingInsights.achievements.month_50h.description'),
     'calendar-month',
     'tiempo',
     metrics.maxMonthSeconds / 3600,
@@ -593,8 +819,8 @@ export const buildAchievements = (
   );
   add(
     'year_100h',
-    'Cien horas en un año',
-    'Acumula 100 horas de lectura en un año.',
+    getString('readingInsights.achievements.year_100h.title'),
+    getString('readingInsights.achievements.year_100h.description'),
     'calendar-star',
     'tiempo',
     metrics.maxYearSeconds / 3600,
@@ -602,30 +828,23 @@ export const buildAchievements = (
   );
   add(
     'book_20h',
-    'Libro devorado',
-    'Dedica 20 horas a una sola novela.',
+    getString('readingInsights.achievements.book_20h.title'),
+    getString('readingInsights.achievements.book_20h.description'),
     'book-open-page-variant-outline',
     'tiempo',
     metrics.maxBookSeconds / 3600,
     20,
   );
 
-  const chapterTitles: Record<number, string> = {
-    1: 'Primer capítulo',
-    10: 'Diez capítulos',
-    50: 'Cincuenta capítulos',
-    100: 'Cien capítulos',
-    250: 'Doscientos cincuenta capítulos',
-    500: 'Quinientos capítulos',
-    1000: 'Mil capítulos',
-    2500: 'Dos mil quinientos capítulos',
-    5000: 'Cinco mil capítulos',
-  };
   for (const chapters of [1, 10, 50, 100, 250, 500, 1000, 2500, 5000]) {
     add(
       `chapters_${chapters}`,
-      chapterTitles[chapters],
-      `Abre ${chapters} ${chapters === 1 ? 'capítulo' : 'capítulos'} en total.`,
+      getString('readingInsights.achievements.seriesChapters', {
+        count: chapters,
+      }),
+      getString('readingInsights.achievements.chaptersDescription', {
+        count: chapters,
+      }),
       'book-open-page-variant-outline',
       'capitulos',
       metrics.chaptersRead,
@@ -634,8 +853,10 @@ export const buildAchievements = (
   }
   add(
     'chapters_day_10',
-    'Diez en un día',
-    'Abre 10 capítulos en un solo día.',
+    getString('readingInsights.achievements.chapters_day_10.title'),
+    getString('readingInsights.achievements.chaptersDayDescription', {
+      count: 10,
+    }),
     'book-multiple-outline',
     'capitulos',
     metrics.maxChaptersInDay,
@@ -643,8 +864,10 @@ export const buildAchievements = (
   );
   add(
     'chapters_day_25',
-    'Veinticinco en un día',
-    'Abre 25 capítulos en un solo día.',
+    getString('readingInsights.achievements.chapters_day_25.title'),
+    getString('readingInsights.achievements.chaptersDayDescription', {
+      count: 25,
+    }),
     'book-multiple-outline',
     'capitulos',
     metrics.maxChaptersInDay,
@@ -652,8 +875,10 @@ export const buildAchievements = (
   );
   add(
     'chapters_day_50',
-    'Devorador',
-    'Abre 50 capítulos en un solo día.',
+    getString('readingInsights.achievements.chapters_day_50.title'),
+    getString('readingInsights.achievements.chaptersDayDescription', {
+      count: 50,
+    }),
     'book-multiple-outline',
     'capitulos',
     metrics.maxChaptersInDay,
@@ -661,27 +886,25 @@ export const buildAchievements = (
   );
   add(
     'chapters_day_100',
-    'Imparable',
-    'Abre 100 capítulos en un solo día.',
+    getString('readingInsights.achievements.chapters_day_100.title'),
+    getString('readingInsights.achievements.chaptersDayDescription', {
+      count: 100,
+    }),
     'book-multiple-outline',
     'capitulos',
     metrics.maxChaptersInDay,
     100,
   );
 
-  const novelTitles: Record<number, string> = {
-    1: 'Primera novela',
-    5: 'Cinco novelas',
-    10: 'Diez novelas',
-    25: 'Coleccionista',
-    50: 'Bibliófilo',
-    100: 'Cien novelas',
-  };
   for (const novels of [1, 5, 10, 25, 50, 100]) {
     add(
       `novels_${novels}`,
-      novelTitles[novels],
-      `Termina ${novels} ${novels === 1 ? 'novela' : 'novelas'}.`,
+      getString('readingInsights.achievements.seriesNovels', {
+        count: novels,
+      }),
+      getString('readingInsights.achievements.novelsDescription', {
+        count: novels,
+      }),
       'bookshelf',
       'novelas',
       metrics.completedNovels,
@@ -690,8 +913,10 @@ export const buildAchievements = (
   }
   add(
     'distinct_10',
-    'Explorador',
-    'Lee 10 novelas distintas.',
+    getString('readingInsights.achievements.distinct_10.title'),
+    getString('readingInsights.achievements.distinctDescription', {
+      count: 10,
+    }),
     'compass-outline',
     'novelas',
     metrics.distinctNovelsRead,
@@ -699,8 +924,10 @@ export const buildAchievements = (
   );
   add(
     'distinct_50',
-    'Aventurero',
-    'Lee 50 novelas distintas.',
+    getString('readingInsights.achievements.distinct_50.title'),
+    getString('readingInsights.achievements.distinctDescription', {
+      count: 50,
+    }),
     'compass-outline',
     'novelas',
     metrics.distinctNovelsRead,
@@ -708,8 +935,10 @@ export const buildAchievements = (
   );
   add(
     'distinct_100',
-    'Cartógrafo',
-    'Lee 100 novelas distintas.',
+    getString('readingInsights.achievements.distinct_100.title'),
+    getString('readingInsights.achievements.distinctDescription', {
+      count: 100,
+    }),
     'compass-outline',
     'novelas',
     metrics.distinctNovelsRead,
@@ -717,8 +946,10 @@ export const buildAchievements = (
   );
   add(
     'authors_5',
-    'Bien leído',
-    'Termina novelas de 5 autores distintos.',
+    getString('readingInsights.achievements.authors_5.title'),
+    getString('readingInsights.achievements.authorsDescription', {
+      count: 5,
+    }),
     'account-multiple-outline',
     'novelas',
     metrics.completedAuthors,
@@ -726,8 +957,10 @@ export const buildAchievements = (
   );
   add(
     'authors_25',
-    'Literario',
-    'Termina novelas de 25 autores distintos.',
+    getString('readingInsights.achievements.authors_25.title'),
+    getString('readingInsights.achievements.authorsDescription', {
+      count: 25,
+    }),
     'account-multiple-outline',
     'novelas',
     metrics.completedAuthors,
@@ -735,27 +968,21 @@ export const buildAchievements = (
   );
   add(
     'author_loyalty',
-    'Fiel a un autor',
-    'Termina 5 novelas del mismo autor.',
+    getString('readingInsights.achievements.author_loyalty.title'),
+    getString('readingInsights.achievements.author_loyalty.description'),
     'account-star-outline',
     'novelas',
     metrics.maxBooksOneAuthor,
     5,
   );
 
-  const streakTitles: Record<number, string> = {
-    3: 'Entrando en ritmo',
-    7: 'Racha semanal',
-    14: 'Dos semanas',
-    30: 'Racha mensual',
-    100: 'Cien días seguidos',
-    365: 'Un año entero',
-  };
   for (const days of [3, 7, 14, 30, 100, 365]) {
     add(
       `streak_${days}`,
-      streakTitles[days],
-      `Lee ${days} días seguidos.`,
+      getString('readingInsights.achievements.seriesDays', { count: days }),
+      getString('readingInsights.achievements.streakDescription', {
+        count: days,
+      }),
       'fire',
       'rachas',
       metrics.bestStreakDays,
@@ -764,8 +991,10 @@ export const buildAchievements = (
   }
   add(
     'weekly_4',
-    'Ritmo mensual',
-    'Lee al menos un día durante 4 semanas seguidas.',
+    getString('readingInsights.achievements.weekly_4.title'),
+    getString('readingInsights.achievements.weeklyDescription', {
+      count: 4,
+    }),
     'calendar-check-outline',
     'rachas',
     metrics.bestStreakWeeks,
@@ -773,8 +1002,10 @@ export const buildAchievements = (
   );
   add(
     'weekly_12',
-    'Un trimestre constante',
-    'Lee al menos un día durante 12 semanas seguidas.',
+    getString('readingInsights.achievements.weekly_12.title'),
+    getString('readingInsights.achievements.weeklyDescription', {
+      count: 12,
+    }),
     'calendar-check-outline',
     'rachas',
     metrics.bestStreakWeeks,
@@ -782,8 +1013,10 @@ export const buildAchievements = (
   );
   add(
     'weekly_52',
-    'Un año de semanas',
-    'Lee al menos un día durante 52 semanas seguidas.',
+    getString('readingInsights.achievements.weekly_52.title'),
+    getString('readingInsights.achievements.weeklyDescription', {
+      count: 52,
+    }),
     'calendar-check-outline',
     'rachas',
     metrics.bestStreakWeeks,
@@ -791,8 +1024,10 @@ export const buildAchievements = (
   );
   add(
     'days_100',
-    'Cien días de lectura',
-    'Lee en 100 días distintos.',
+    getString('readingInsights.achievements.seriesDays', { count: 100 }),
+    getString('readingInsights.achievements.daysDescription', {
+      count: 100,
+    }),
     'calendar-outline',
     'rachas',
     metrics.totalActiveDays,
@@ -800,8 +1035,10 @@ export const buildAchievements = (
   );
   add(
     'days_365',
-    'Trescientos sesenta y cinco días',
-    'Lee en 365 días distintos.',
+    getString('readingInsights.achievements.seriesDays', { count: 365 }),
+    getString('readingInsights.achievements.daysDescription', {
+      count: 365,
+    }),
     'calendar-outline',
     'rachas',
     metrics.totalActiveDays,
@@ -809,8 +1046,10 @@ export const buildAchievements = (
   );
   add(
     'days_1000',
-    'Mil días de lectura',
-    'Lee en 1000 días distintos.',
+    getString('readingInsights.achievements.seriesDays', { count: 1000 }),
+    getString('readingInsights.achievements.daysDescription', {
+      count: 1000,
+    }),
     'calendar-outline',
     'rachas',
     metrics.totalActiveDays,
@@ -819,8 +1058,8 @@ export const buildAchievements = (
 
   add(
     'night_owl',
-    'Búho nocturno',
-    'Lee entre medianoche y las 4 de la madrugada.',
+    getString('readingInsights.achievements.night_owl.title'),
+    getString('readingInsights.achievements.night_owl.description'),
     'weather-night',
     'calendario',
     metrics.nightOwlChapters > 0 ? 1 : 0,
@@ -828,8 +1067,8 @@ export const buildAchievements = (
   );
   add(
     'early_bird',
-    'Madrugador',
-    'Lee entre las 5 y las 7 de la mañana.',
+    getString('readingInsights.achievements.early_bird.title'),
+    getString('readingInsights.achievements.early_bird.description'),
     'weather-sunset-up',
     'calendario',
     metrics.earlyBirdChapters > 0 ? 1 : 0,
@@ -837,8 +1076,8 @@ export const buildAchievements = (
   );
   add(
     'lunch_reader',
-    'Lector de sobremesa',
-    'Lee a la hora de comer (12-13).',
+    getString('readingInsights.achievements.lunch_reader.title'),
+    getString('readingInsights.achievements.lunch_reader.description'),
     'coffee-outline',
     'calendario',
     metrics.lunchChapters > 0 ? 1 : 0,
@@ -846,8 +1085,8 @@ export const buildAchievements = (
   );
   add(
     'all_hours',
-    'A todas horas',
-    'Lee en las 24 horas del día.',
+    getString('readingInsights.achievements.all_hours.title'),
+    getString('readingInsights.achievements.all_hours.description'),
     'clock-outline',
     'calendario',
     metrics.distinctHours,
@@ -855,8 +1094,8 @@ export const buildAchievements = (
   );
   add(
     'all_weekdays',
-    'Semana completa',
-    'Lee los siete días de la semana.',
+    getString('readingInsights.achievements.all_weekdays.title'),
+    getString('readingInsights.achievements.all_weekdays.description'),
     'calendar-week',
     'calendario',
     metrics.distinctWeekdays,
@@ -864,8 +1103,8 @@ export const buildAchievements = (
   );
   add(
     'dec31',
-    'Último día del año',
-    'Lee un 31 de diciembre.',
+    getString('readingInsights.achievements.dec31.title'),
+    getString('readingInsights.achievements.dec31.description'),
     'calendar-star',
     'calendario',
     metrics.readDec31 ? 1 : 0,
@@ -873,8 +1112,8 @@ export const buildAchievements = (
   );
   add(
     'jan1',
-    'Primer día del año',
-    'Lee un 1 de enero.',
+    getString('readingInsights.achievements.jan1.title'),
+    getString('readingInsights.achievements.jan1.description'),
     'calendar-star',
     'calendario',
     metrics.readJan1 ? 1 : 0,
@@ -882,8 +1121,8 @@ export const buildAchievements = (
   );
   add(
     'perfect_month',
-    'Mes perfecto',
-    'Lee todos los días de un mes.',
+    getString('readingInsights.achievements.perfect_month.title'),
+    getString('readingInsights.achievements.perfect_month.description'),
     'calendar-check-outline',
     'calendario',
     metrics.perfectMonth ? 1 : 0,
@@ -891,8 +1130,8 @@ export const buildAchievements = (
   );
   add(
     'every_month',
-    'Los doce meses',
-    'Lee en los 12 meses de un mismo año.',
+    getString('readingInsights.achievements.every_month.title'),
+    getString('readingInsights.achievements.every_month.description'),
     'calendar-month',
     'calendario',
     metrics.everyMonthInYear ? 1 : 0,
@@ -900,8 +1139,8 @@ export const buildAchievements = (
   );
   add(
     'four_seasons',
-    'Las cuatro estaciones',
-    'Lee en invierno, primavera, verano y otoño.',
+    getString('readingInsights.achievements.four_seasons.title'),
+    getString('readingInsights.achievements.four_seasons.description'),
     'weather-partly-cloudy',
     'calendario',
     metrics.fourSeasons ? 1 : 0,
@@ -909,8 +1148,8 @@ export const buildAchievements = (
   );
   add(
     'complete_week',
-    'Semana completa',
-    'Lee los siete días de una misma semana (de lunes a domingo).',
+    getString('readingInsights.achievements.complete_week.title'),
+    getString('readingInsights.achievements.complete_week.description'),
     'calendar-week',
     'calendario',
     metrics.completeWeek ? 1 : 0,
@@ -918,8 +1157,8 @@ export const buildAchievements = (
   );
   add(
     'weekend_warrior',
-    'Guerrero del fin de semana',
-    'Lee sábado y domingo durante 4 fines de semana seguidos.',
+    getString('readingInsights.achievements.weekend_warrior.title'),
+    getString('readingInsights.achievements.weekend_warrior.description'),
     'calendar-check-outline',
     'calendario',
     metrics.weekendWarrior ? 1 : 0,
@@ -927,8 +1166,8 @@ export const buildAchievements = (
   );
   add(
     'comeback',
-    'El regreso',
-    'Vuelve a leer después de más de 30 días sin tocar un libro.',
+    getString('readingInsights.achievements.comeback.title'),
+    getString('readingInsights.achievements.comeback.description'),
     'restart',
     'calendario',
     metrics.hadComeback ? 1 : 0,
@@ -936,8 +1175,8 @@ export const buildAchievements = (
   );
   add(
     'anniversary',
-    'Aniversario lector',
-    'Tu historia de lectura abarca al menos un año.',
+    getString('readingInsights.achievements.anniversary.title'),
+    getString('readingInsights.achievements.anniversary.description'),
     'cake-variant-outline',
     'calendario',
     metrics.historySpanDays,
@@ -945,8 +1184,8 @@ export const buildAchievements = (
   );
   add(
     'veteran',
-    'Veterano',
-    'Lee en cinco años distintos.',
+    getString('readingInsights.achievements.veteran.title'),
+    getString('readingInsights.achievements.veteran.description'),
     'medal-outline',
     'calendario',
     metrics.spanYears,
@@ -960,15 +1199,27 @@ const GOALS_KEY = 'READING_INSIGHTS_GOALS';
 
 export interface ReadingGoals {
   dailyMinutes: number;
+  weeklyMinutes: number;
   yearlyNovels: number;
 }
 
-const DEFAULT_GOALS: ReadingGoals = { dailyMinutes: 30, yearlyNovels: 12 };
+const DEFAULT_GOALS: ReadingGoals = {
+  dailyMinutes: 30,
+  weeklyMinutes: 180,
+  yearlyNovels: 12,
+};
 
 const clampGoals = (goals: Partial<ReadingGoals>): ReadingGoals => ({
   dailyMinutes: Math.min(
     480,
     Math.max(5, Math.round(goals.dailyMinutes ?? DEFAULT_GOALS.dailyMinutes)),
+  ),
+  weeklyMinutes: Math.min(
+    3360,
+    Math.max(
+      30,
+      Math.round(goals.weeklyMinutes ?? DEFAULT_GOALS.weeklyMinutes),
+    ),
   ),
   yearlyNovels: Math.min(
     200,
@@ -988,4 +1239,44 @@ export const setReadingGoals = (goals: Partial<ReadingGoals>): ReadingGoals => {
   const next = clampGoals({ ...getReadingGoals(), ...goals });
   setMMKVObject(GOALS_KEY, next);
   return next;
+};
+
+const ACHIEVEMENTS_SEEN_KEY = 'READING_ACHIEVEMENTS_SEEN';
+
+/** Achievement ids the user has already seen, mapped to when they were seen. */
+export const getSeenAchievements = (): Record<string, number> => {
+  try {
+    return getMMKVObject<Record<string, number>>(ACHIEVEMENTS_SEEN_KEY) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * On first use, every already-unlocked achievement becomes the baseline so
+ * the user is not greeted by dozens of "new" stars at once.
+ */
+export const initializeSeenAchievements = (
+  unlockedIds: string[],
+): Record<string, number> => {
+  const stored = getSeenAchievements();
+  if (Object.keys(stored).length > 0) {
+    return stored;
+  }
+  const now = Date.now();
+  const baseline = Object.fromEntries(unlockedIds.map(id => [id, now]));
+  setMMKVObject(ACHIEVEMENTS_SEEN_KEY, baseline);
+  return baseline;
+};
+
+export const markAchievementsSeen = (ids: string[]): Record<string, number> => {
+  const seen = getSeenAchievements();
+  const now = Date.now();
+  for (const id of ids) {
+    if (seen[id] === undefined) {
+      seen[id] = now;
+    }
+  }
+  setMMKVObject(ACHIEVEMENTS_SEEN_KEY, seen);
+  return seen;
 };

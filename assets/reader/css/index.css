@@ -4,6 +4,15 @@ html {
   word-wrap: break-word;
 }
 
+/* Justified text without hyphenation leaves rivers of white space between
+   words (very noticeable in Spanish). The html lang attribute (set from the
+   app locale in WebViewReader) selects the hyphenation dictionary. */
+html.justify-text #LNReader-chapter p,
+html.justify-text .LNReader-chapter-continued p {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
 html.no-animation,
 html.no-animation *,
 html.no-animation *::before,

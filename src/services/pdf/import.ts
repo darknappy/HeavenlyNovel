@@ -1,5 +1,6 @@
 import { File } from 'expo-file-system';
 
+import { getString } from '@i18n/translations';
 import type {
   EpubImportFile,
   TaskProgressUpdater,
@@ -26,16 +27,48 @@ export const importPdf = async (
   try {
     await NativeFile.copyFile(uri, cachePath);
     const bytes = new Uint8Array(await new File(cachePath).arrayBuffer());
-    const book = extractPdfBook(bytes);
+
+    let book: ReturnType<typeof extractPdfBook> | undefined;
+    let jsError: unknown;
+    try {
+      book = extractPdfBook(bytes);
+    } catch (error) {
+      jsError = error;
+    }
+
+    if (!book?.chapters.length) {
+      // The JS extractor is strict about streams/filters; the native
+      // extractor (platform Inflater) copes with documents it rejects.
+      try {
+        const nativeBook = await NativeFile.extractPdfText(cachePath);
+        const chapters = nativeBook.chapters.filter(
+          chapter => chapter.text.trim().length > 0,
+        );
+        if (chapters.length) {
+          book = {
+            title: nativeBook.title || book?.title || '',
+            author: nativeBook.author || book?.author || '',
+            pages: nativeBook.pages || book?.pages || 0,
+            chapters,
+          };
+        }
+      } catch {
+        // Keep the JS result/error below.
+      }
+    }
+
+    if (!book) {
+      throw jsError instanceof Error
+        ? jsError
+        : new Error(getString('pdfImport.corruptFile'));
+    }
     const title =
       book.title.trim() ||
       filename.replace(/\.pdf$/i, '').trim() ||
-      'Documento sin título';
+      getString('pdfImport.untitled');
 
     if (!book.chapters.length) {
-      throw new Error(
-        'Este documento no tiene texto legible (por ejemplo, un PDF escaneado).',
-      );
+      throw new Error(getString('pdfImport.noReadableText'));
     }
 
     const novelId = await insertLocalNovel(title, uri, undefined, book.author);
@@ -50,12 +83,14 @@ export const importPdf = async (
     setMeta(meta => ({
       ...meta,
       progress: 1,
-      progressText: `${book.chapters.length} partes`,
+      progressText: getString('pdfImport.parts', {
+        count: book.chapters.length,
+      }),
       isRunning: false,
     }));
   } catch (error) {
     showToast(
-      'No se pudo importar el PDF',
+      getString('pdfImport.importFailed'),
       error instanceof Error ? error.message : String(error),
     );
     setMeta(meta => ({ ...meta, progress: 1, isRunning: false }));

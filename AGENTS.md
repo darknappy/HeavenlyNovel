@@ -198,7 +198,7 @@ pre-push hook runs `type-check`, so failures here will also block commits/pushes
 - `src/plugins` – plugin manager and plugin type definitions (not the plugin
   source scrapers themselves, which live in the separate lnreader-plugins repo)
 - `src/screens` – feature screens (library, browse, novel, reader, settings,
-  reading insights, stats, etc.)
+  reading insights, etc.)
 - `src/services` – background tasks, downloads, backups, trackers, EPUB export,
   updates
 - `src/services/translation` – providers, batching, cache and glossary injection

@@ -34,6 +34,9 @@ export const useNovelRefresh = ({
       await updateNovel(novel.pluginId, novel.path, novel.id, {
         downloadNewChapters,
         refreshNovelMetadata,
+        // Refreshing this novel is the user's explicit cue to also pick up a
+        // new cover; background updates only fill missing covers.
+        refreshCover: true,
         enqueue,
         manual: true,
       });

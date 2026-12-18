@@ -214,9 +214,11 @@ export const importEpubBatch = async (
 
   if (failures.length) {
     throw new Error(
-      `${failures.length} of ${
-        files.length
-      } local book imports failed: ${failures.join('; ')}`,
+      getString('advancedSettingsScreen.importBatchFailed', {
+        count: failures.length,
+        total: files.length,
+        failures: failures.join('; '),
+      }),
     );
   }
 };

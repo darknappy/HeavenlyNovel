@@ -28,6 +28,7 @@ import { getMMKVObject } from '@utils/mmkv/mmkv';
 import type { TranslationSettings } from '@services/translation/types';
 import { getErrorMessage } from '@utils/error';
 import { showToast } from '@utils/showToast';
+import { getString } from '@i18n/translations';
 import { MaterialDesignIconName } from '@type/icon';
 
 import { useNovelActions } from '../NovelContext';
@@ -124,7 +125,7 @@ export const useNovelScreenActions = ({
         sourceUri: asset.uri,
         novelId: novel.id,
       });
-      showToast('Audiolibro importado');
+      showToast(getString('novelTranslation.audiobookImported'));
     } catch (error) {
       showToast(getErrorMessage(error));
     }
@@ -140,7 +141,7 @@ export const useNovelScreenActions = ({
       DEFAULT_TRANSLATION_SETTINGS;
 
     if (getNovelTranslationProgress(backgroundTasks.getSnapshot(), novel.id)) {
-      showToast('Ya hay una traducción en curso para esta novela.');
+      showToast(getString('novelTranslation.alreadyInProgress'));
       return;
     }
 
@@ -156,7 +157,7 @@ export const useNovelScreenActions = ({
       );
 
       if (!pendingChapters.length) {
-        showToast('Todos los capítulos ya están traducidos.');
+        showToast(getString('novelTranslation.allTranslated'));
         return;
       }
 
@@ -175,7 +176,11 @@ export const useNovelScreenActions = ({
           })),
         },
       });
-      showToast(`Traducción en cola: ${pendingChapters.length} capítulos.`);
+      showToast(
+        getString('novelTranslation.queuedToast', {
+          count: pendingChapters.length,
+        }),
+      );
     } catch (error) {
       showToast(getErrorMessage(error));
     }
@@ -197,14 +202,14 @@ export const useNovelScreenActions = ({
       DEFAULT_TRANSLATION_SETTINGS;
 
     if (getNovelTranslationProgress(backgroundTasks.getSnapshot(), novel.id)) {
-      showToast('Ya hay una traducción en curso para esta novela.');
+      showToast(getString('novelTranslation.alreadyInProgress'));
       return;
     }
 
     try {
       const allChapters = await getAllNovelChaptersForBackup(novel.id);
       if (!allChapters.length) {
-        showToast('Esta novela no tiene capítulos.');
+        showToast(getString('novelTranslation.noChapters'));
         return;
       }
 
@@ -230,7 +235,11 @@ export const useNovelScreenActions = ({
           })),
         },
       });
-      showToast(`Regeneración en cola: ${allChapters.length} capítulos.`);
+      showToast(
+        getString('novelTranslation.regenerationQueued', {
+          count: allChapters.length,
+        }),
+      );
     } catch (error) {
       showToast(getErrorMessage(error));
     }

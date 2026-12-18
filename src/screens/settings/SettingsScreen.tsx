@@ -59,8 +59,8 @@ const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
           theme={theme}
         />
         <List.Item
-          title="Traducción"
-          description="Proveedor, idioma y caché"
+          title={getString('translationSettings.title')}
+          description={getString('translationSettings.entryDesc')}
           icon="translate"
           onPress={() =>
             navigation.navigate('SettingsStack', {

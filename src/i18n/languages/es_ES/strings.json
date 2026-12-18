@@ -6,7 +6,8 @@
     "helpTranslate": "Ayuda a traducir",
     "plugins": "Plugins",
     "version": "Versión",
-    "whatsNew": "Novedades"
+    "whatsNew": "Novedades",
+    "originalProject": "Proyecto original"
   },
   "advancedSettings": "Avanzado",
   "advancedSettingsScreen": {
@@ -41,7 +42,8 @@
     "restartRequired": "Restart LNReader to apply this change.",
     "shareCrashLogs": "Share crash logs",
     "shareCrashLogsDescription": "Create a diagnostic report with app, device, plugin, exception, and app-accessible logcat information.",
-    "shareCrashLogsFailed": "Failed to create crash logs."
+    "shareCrashLogsFailed": "Failed to create crash logs.",
+    "importBatchFailed": "Fallaron %{count} de %{total} importaciones locales: %{failures}"
   },
   "appearance": "Apariencia",
   "appearanceScreen": {
@@ -326,6 +328,7 @@
     "name": "Nombre",
     "newUpdateAvailable": "Nueva actualización disponible",
     "none": "Ninguno",
+    "notAvailableWhileLoading": "No disponible mientras se carga",
     "ok": "Ok",
     "close": "Cerrar",
     "pause": "Pausa",
@@ -524,6 +527,14 @@
       "updateCategory": "Update Category",
       "updateLibrary": "Actualizar biblioteca"
     },
+    "bookshelf": {
+      "continueReading": "Seguir leyendo",
+      "quickActions": "Acciones rápidas",
+      "chaptersLeft": {
+        "one": "Queda %{count} capítulo",
+        "other": "Quedan %{count} capítulos"
+      }
+    },
     "searchbar": "Buscar en la biblioteca"
   },
   "more": "Más",
@@ -532,7 +543,12 @@
     "downloadOnlyDesc": "Filters all novels in your library",
     "downloadQueue": "Download queue",
     "incognitoMode": "Modo Incógnito",
-    "incognitoModeDesc": "Pauses reading history"
+    "incognitoModeDesc": "Pauses reading history",
+    "checkUpdates": "Comprobar actualizaciones",
+    "checkingUpdates": "Comprobando actualizaciones…",
+    "updateAvailable": "Hay una nueva versión disponible.",
+    "updateLatest": "Ya estás en la versión más reciente.",
+    "updateCheckFailed": "No se pudieron comprobar las actualizaciones. Revisa tu conexión."
   },
   "novelScreen": {
     "addToLibaray": "Añadir a la biblioteca",
@@ -555,6 +571,7 @@
     "chapterChapnum": "Chapter %{num}",
     "chapters": "capítulos",
     "continueReading": "Continuar leyendo",
+    "downloadUnread": "Descargar no leídos",
     "exportEpubModal": {
       "applyReaderTheme": "Apply reader theme to EPUB",
       "customJSWarning": "Custom JS may not be supported by all EPUB readers",
@@ -700,11 +717,355 @@
     },
     "emptyChapterMessage": "<h2>Chapter couldn't be loaded</h2><p>No readable content was found. Check the chapter in WebView; if it loads there, <a href='%{reportUrl}'>report the plugin issue</a>.</p><p><a href='%{refreshUrl}'>Refresh chapter</a></p><p>Plugin: %{pluginId}<br>Novel: %{novelName}<br>Chapter: %{chapterName}</p>",
     "finished": "Finalizado",
+    "lookUpText": "Definir",
+    "bookmark": "Marcador",
+    "footer": {
+      "previous": "Ant.",
+      "next": "Sig.",
+      "top": "Arriba"
+    },
     "nextChapter": "Next: %{name}",
     "noNextChapter": "No hay próximo capítulo",
     "noPreviousChapter": "There's no previous chapter",
     "searchMinLength": "Enter at least %{count} characters to search",
-    "searchPlaceholder": "Search chapter"
+    "searchPlaceholder": "Search chapter",
+    "showOriginalText": "Mostrar texto original",
+    "translateChapter": "Traducir capítulo"
+  },
+  "readingInsights": {
+    "tabTitle": "Resumen",
+    "title": "Resumen de lectura",
+    "noData": "Sin datos de lectura",
+    "unknownAuthor": "Autor desconocido",
+    "decreaseGoal": "Reducir meta",
+    "increaseGoal": "Aumentar meta",
+    "chaptersOpened": {
+      "one": "%{count} capítulo abierto",
+      "other": "%{count} capítulos abiertos"
+    },
+    "duration": {
+      "days": {
+        "one": "%{count} día",
+        "other": "%{count} días"
+      },
+      "weeks": {
+        "one": "%{count} semana",
+        "other": "%{count} semanas"
+      },
+      "seconds": {
+        "one": "%{count} seg",
+        "other": "%{count} seg"
+      }
+    },
+    "hero": {
+      "last7Days": "ÚLTIMOS 7 DÍAS",
+      "time": "Tiempo",
+      "chapters": "Capítulos",
+      "heroSubTime": "Promedio de %{avg} al día · %{chapters} capítulos abiertos",
+      "heroSubChapters": "Promedio de %{avg} capítulos al día · %{time} de lectura",
+      "vsPrevious7": "%{percent} frente a los 7 días anteriores",
+      "trendTitle": "Tendencia · 8 semanas (tiempo por semana)",
+      "weekOf": "Semana del %{date}: %{value}"
+    },
+    "goals": {
+      "daily": "Meta diaria",
+      "weekly": "Meta semanal",
+      "todayOf": "Hoy: %{done} de %{minutes} min",
+      "thisWeekOf": "Esta semana: %{done} de %{minutes} min"
+    },
+    "currentBook": {
+      "title": "Libro actual",
+      "chaptersOf": "%{read} de %{total} capítulos",
+      "remainingPace": "Te quedan %{count} capítulos · a tu ritmo acabarías hacia el %{date}",
+      "remaining": "Te quedan %{count} capítulos",
+      "inThisBook": "%{time} en este libro",
+      "pace30": "Ritmo en 30 días: ~%{value} capítulos al día"
+    },
+    "streaks": {
+      "title": "Rachas",
+      "currentDaily": "Racha diaria actual",
+      "bestDaily": "Mejor racha diaria",
+      "currentWeekly": "Racha semanal actual",
+      "bestWeekly": "Mejor racha semanal",
+      "goalDaily": "Cumpliendo tu meta diaria: %{current} (mejor: %{best})",
+      "goalWeekly": "semanal: %{current} (mejor: %{best})"
+    },
+    "calendar": {
+      "title": "Calendario",
+      "lastNDays": "Tiempo de lectura en los últimos %{days} días",
+      "less": "Menos",
+      "more": "Más"
+    },
+    "habits": {
+      "title": "Hábitos",
+      "timeByWeekday": "Tiempo por día de la semana",
+      "readMostIn": "Lees más %{band}, sobre todo entre las %{from} y las %{to}",
+      "averagePerActiveDay": "Promedio por día activo: %{value}",
+      "weekendShare": "el fin de semana concentra %{percent} de tu tiempo",
+      "chaptersBy2hBand": "Capítulos abiertos por franja de 2 horas",
+      "bandRange": "Entre las %{from} y las %{to}: %{count} capítulos",
+      "band0": "de madrugada",
+      "band1": "por la mañana",
+      "band2": "por la tarde",
+      "band3": "por la noche"
+    },
+    "year": {
+      "previousYear": "Año anterior",
+      "nextYear": "Año siguiente",
+      "timeInYear": "Tiempo en el año",
+      "daysRead": "Días leídos",
+      "percentOfYearElapsed": "%{percent} del año transcurrido",
+      "novelsRead": "Novelas leídas",
+      "timeByMonths": "Tiempo por meses en %{year} · toca un mes para ver sus libros"
+    },
+    "month": {
+      "booksInMonth": "Libros en %{month} de %{year}",
+      "noChapters": "Sin capítulos abiertos en este mes."
+    },
+    "shelf": {
+      "hide": "Ocultar estantería del año",
+      "show": "Estantería de %{year}",
+      "noReading": "Sin lectura registrada en %{year}."
+    },
+    "annualGoal": {
+      "title": "Meta anual",
+      "progress": "%{done} de %{goal} novelas terminadas en %{year}",
+      "percentOfGoal": "%{percent} de la meta",
+      "missing": " · te faltan %{count}",
+      "goalReached": " · meta alcanzada",
+      "aheadOfExpected": "Por delante de lo esperado: a estas alturas serían %{expected} novelas",
+      "expectedByNow": "Lo esperado a estas alturas del año: %{expected} novelas",
+      "perYearGoal": "Meta de novelas al año",
+      "novelsCount": {
+        "one": "%{count} novela",
+        "other": "%{count} novelas"
+      }
+    },
+    "records": {
+      "title": "Récords",
+      "mostTimeDay": "Más tiempo en un día",
+      "mostChaptersDay": "Más capítulos en un día",
+      "lastMilestone": "Último hito de horas",
+      "firstHourNotReached": "Aún no alcanzas la primera hora",
+      "nextMilestone": "Siguiente hito",
+      "allReached": "Todos alcanzados",
+      "stillToGo": "Faltan %{time}",
+      "totalTime": "Tiempo total",
+      "daysWithReading": {
+        "one": "%{count} día con lectura",
+        "other": "%{count} días con lectura"
+      }
+    },
+    "achievementsSection": {
+      "title": "Logros",
+      "newCount": " · ★ %{count} nuevos",
+      "markAsSeen": "Marcar como vistos"
+    },
+    "filters": {
+      "all": "Todos",
+      "time": "Tiempo",
+      "chapters": "Capítulos",
+      "novels": "Novelas",
+      "streaks": "Rachas",
+      "calendar": "Calendario"
+    },
+    "footerNote": "Los capítulos por día se cuentan por el último día en que abriste cada capítulo, así que releer uno mueve su fecha. Todo se calcula en este dispositivo: sin servidor y sin descargas.",
+    "achievements": {
+      "hoursDescription": "Acumula %{count} horas de lectura.",
+      "chaptersDescription": "Abre %{count} capítulos en total.",
+      "chaptersDayDescription": "Abre %{count} capítulos en un solo día.",
+      "novelsDescription": "Termina %{count} novelas.",
+      "streakDescription": "Lee %{count} días seguidos.",
+      "daysDescription": "Lee en %{count} días distintos.",
+      "weeklyDescription": "Lee al menos un día durante %{count} semanas seguidas.",
+      "distinctDescription": "Lee %{count} novelas distintas.",
+      "authorsDescription": "Termina novelas de %{count} autores distintos.",
+      "seriesHours": {
+        "one": "%{count} hora",
+        "other": "%{count} horas"
+      },
+      "seriesChapters": {
+        "one": "%{count} capítulo",
+        "other": "%{count} capítulos"
+      },
+      "seriesNovels": {
+        "one": "%{count} novela",
+        "other": "%{count} novelas"
+      },
+      "seriesDays": {
+        "one": "%{count} día",
+        "other": "%{count} días"
+      },
+      "day_1h": {
+        "title": "Maratón de un día",
+        "description": "Lee durante 1 hora en un solo día."
+      },
+      "day_3h": {
+        "title": "Absorbido",
+        "description": "Lee durante 3 horas en un solo día."
+      },
+      "day_5h": {
+        "title": "Día de maratón",
+        "description": "Lee durante 5 horas en un solo día."
+      },
+      "week_20h": {
+        "title": "Semana intensa",
+        "description": "Acumula 20 horas de lectura en una semana."
+      },
+      "month_50h": {
+        "title": "Mes intenso",
+        "description": "Acumula 50 horas de lectura en un mes."
+      },
+      "year_100h": {
+        "title": "100 horas en un año",
+        "description": "Acumula 100 horas de lectura en un año."
+      },
+      "book_20h": {
+        "title": "Libro dedicado",
+        "description": "Dedica 20 horas a una sola novela."
+      },
+      "chapters_day_10": {
+        "title": "Diez en un día",
+        "description": "Abre 10 capítulos en un solo día."
+      },
+      "chapters_day_25": {
+        "title": "Veinticinco en un día",
+        "description": "Abre 25 capítulos en un solo día."
+      },
+      "chapters_day_50": {
+        "title": "Devorador",
+        "description": "Abre 50 capítulos en un solo día."
+      },
+      "chapters_day_100": {
+        "title": "Imparable",
+        "description": "Abre 100 capítulos en un solo día."
+      },
+      "distinct_10": {
+        "title": "Explorador",
+        "description": "Lee 10 novelas distintas."
+      },
+      "distinct_50": {
+        "title": "Aventurero",
+        "description": "Lee 50 novelas distintas."
+      },
+      "distinct_100": {
+        "title": "Cartógrafo",
+        "description": "Lee 100 novelas distintas."
+      },
+      "authors_5": {
+        "title": "Bien leído",
+        "description": "Termina novelas de 5 autores distintos."
+      },
+      "authors_25": {
+        "title": "Literario",
+        "description": "Termina novelas de 25 autores distintos."
+      },
+      "author_loyalty": {
+        "title": "Fidelidad al autor",
+        "description": "Termina 5 novelas del mismo autor."
+      },
+      "weekly_4": {
+        "title": "Ritmo mensual",
+        "description": "Lee al menos un día durante 4 semanas seguidas."
+      },
+      "weekly_12": {
+        "title": "Un trimestre constante",
+        "description": "Lee al menos un día durante 12 semanas seguidas."
+      },
+      "weekly_52": {
+        "title": "Un año de semanas",
+        "description": "Lee al menos un día durante 52 semanas seguidas."
+      },
+      "night_owl": {
+        "title": "Búho nocturno",
+        "description": "Lee entre medianoche y las 4 de la mañana."
+      },
+      "early_bird": {
+        "title": "Madrugador",
+        "description": "Lee entre las 5 y las 7 de la mañana."
+      },
+      "lunch_reader": {
+        "title": "Lector de sobremesa",
+        "description": "Lee a la hora de comer (12-13)."
+      },
+      "all_hours": {
+        "title": "A todas horas",
+        "description": "Lee en las 24 horas del día."
+      },
+      "all_weekdays": {
+        "title": "Semana completa",
+        "description": "Lee los siete días de la semana."
+      },
+      "dec31": {
+        "title": "Último día del año",
+        "description": "Lee el 31 de diciembre."
+      },
+      "jan1": {
+        "title": "Primer día del año",
+        "description": "Lee el 1 de enero."
+      },
+      "perfect_month": {
+        "title": "Mes perfecto",
+        "description": "Lee todos los días de un mes."
+      },
+      "every_month": {
+        "title": "Los doce meses",
+        "description": "Lee en los 12 meses del mismo año."
+      },
+      "four_seasons": {
+        "title": "Cuatro estaciones",
+        "description": "Lee en invierno, primavera, verano y otoño."
+      },
+      "complete_week": {
+        "title": "Semana completa",
+        "description": "Lee los siete días de la misma semana (de lunes a domingo)."
+      },
+      "weekend_warrior": {
+        "title": "Guerrero del fin de semana",
+        "description": "Lee los sábados y domingos durante 4 fines de semana seguidos."
+      },
+      "comeback": {
+        "title": "El regreso",
+        "description": "Vuelve a leer después de más de 30 días sin tocar un libro."
+      },
+      "anniversary": {
+        "title": "Aniversario de lectura",
+        "description": "Tu historial de lectura abarca al menos un año."
+      },
+      "veteran": {
+        "title": "Veterano",
+        "description": "Lee en cinco años distintos."
+      }
+    }
+  },
+  "dictionary": {
+    "title": "Consultar",
+    "localDefinitions": "Definiciones locales",
+    "noLocalResults": "Sin definiciones locales.",
+    "importDictionary": "Importar diccionario local",
+    "importHelp": "Elige una carpeta con un diccionario StarDict (.ifo/.idx/.dict) o de texto (.tsv/.txt: palabra, tabulador, definición). Los archivos se copian dentro de la app.",
+    "dzUnsupported": "Aún no se admiten diccionarios dictzip (.dz). Usa un StarDict sin comprimir (.dict) o un diccionario .tsv/.txt.",
+    "importUnsupported": "No se encontró ningún diccionario admitido en esa carpeta. Busca archivos .ifo/.idx/.dict (StarDict) o .tsv/.txt.",
+    "imported": "Diccionario importado",
+    "removed": "Diccionario eliminado",
+    "myDictionaries": "Diccionarios locales",
+    "onlineDefinition": "Definición en línea",
+    "translate": "Traducir",
+    "noOnlineResults": "Sin resultados en línea.",
+    "loading": "Buscando…",
+    "close": "Cerrar",
+    "words": "%{count} palabras",
+    "downloadTitle": "Descargar un diccionario",
+    "downloadHelp": "Pega un enlace directo a un diccionario .zip (StarDict), .txt o .tsv. No se descarga nada hasta que confirmes, y los diccionarios nunca van dentro de la app.",
+    "urlPlaceholder": "https://…/diccionario.zip",
+    "checkSize": "Comprobar tamaño",
+    "sizeLabel": "Tamaño: %{size}",
+    "sizeUnknown": "Tamaño desconocido",
+    "confirmDownload": "Descargar",
+    "downloading": "Descargando…",
+    "invalidUrl": "URL no válida",
+    "downloadFailed": "La descarga falló. Revisa tu conexión y el enlace.",
+    "unsupportedFormat": "Tipo de archivo no admitido. Usa un enlace .zip, .txt o .tsv."
   },
   "readerSettings": {
     "autoScrollInterval": "Scroll interval (seconds)",
@@ -759,7 +1120,19 @@
     "showNovels": "Group by novel",
     "showCategories": "Group by category",
     "plugins": "Plugins",
-    "pluginDistribution": "Plugin distribution"
+    "pluginDistribution": "Plugin distribution",
+    "activityTitle": "Actividad",
+    "activity": {
+      "title": "Actividad de lectura",
+      "subtitle": "Tiempo registrado en los últimos %{days} días",
+      "currentStreak": "Racha actual",
+      "bestStreak": "Mejor racha",
+      "today": "Hoy",
+      "last7Days": "Últimos 7 días",
+      "less": "Menos",
+      "more": "Más",
+      "totalRecorded": "Tiempo total registrado: %{time}"
+    }
   },
   "tracking": "Tracking",
   "trackingScreen": {
@@ -916,5 +1289,164 @@
     "normalizationValuePlaceholder": "e.g. Sci-Fi",
     "noCategories": "No genre groups yet",
     "noNormalization": "No normalization rules configured"
+  },
+  "tts": {
+    "title": "Texto a voz",
+    "enable": "Activar TTS",
+    "engine": "Motor",
+    "voice": "Voz",
+    "selectVoice": "Seleccionar voz",
+    "selectEngine": "Seleccionar motor",
+    "systemDefault": "Predeterminado del sistema",
+    "filterByLanguage": "Filtrar por idioma:",
+    "systemSuffix": "(Sistema)",
+    "noVoicesForLanguages": "No hay voces para los idiomas seleccionados",
+    "kokoroLocal": "Kokoro local",
+    "kokoroLocalDesc": "Voz neuronal en el dispositivo, sin conexión ni voces del sistema.",
+    "supertonicLocal": "Supertonic local",
+    "supertonicLocalDesc": "Voz neuronal multilingüe en el dispositivo (Supertonic).",
+    "modelTitle": "Modelo %{model} · %{size}",
+    "modelDownloadedOnce": "Se descarga una sola vez y queda guardado en el dispositivo. Sin él, este motor no puede leer en voz alta.",
+    "modelUnsupportedBuild": "Esta compilación no incluye el motor local.",
+    "modelManualImported": "Modelo manual importado. Se usa sin descargar.",
+    "modelReady": "Modelo listo.",
+    "modelDownloading": "Descargando %{percent}%",
+    "modelError": "Error: %{error}",
+    "modelPending": "Modelo pendiente de descarga.",
+    "downloadModel": "Descargar modelo",
+    "openLink": "Abrir enlace",
+    "chapterPrecache": "Precarga del capítulo",
+    "chapterPrecacheDesc": "Prepara todo el audio antes de empezar. Desactívala para que Kokoro empiece antes; si el móvil sintetiza más despacio que la reproducción, puede haber pausas.",
+    "qualitySteps": "Calidad (pasos): %{value}",
+    "qualityStepsA11y": "Pasos de calidad de Supertonic",
+    "speed": "Velocidad: %{value}x",
+    "speedA11y": "Velocidad de la lectura en voz alta",
+    "pitch": "Tono: %{value}",
+    "pitchA11y": "Tono de la lectura en voz alta",
+    "autoPageAdvance": "Avance automático de página",
+    "scrollToTop": "Volver arriba al cargar el capítulo",
+    "manualCopyFailed": "No se pudo copiar %{name}",
+    "audioPlayerUnavailable": "El reproductor de audio no está disponible en esta compilación de la app.",
+    "manual": {
+      "title": "Modelos locales manuales",
+      "description": "Si descargaste Kokoro o Supertonic por tu cuenta, selecciona la carpeta donde están los archivos. Se detecta el modelo y se copia al almacenamiento de la app.",
+      "importButton": "Importar desde carpeta",
+      "importing": "Importando…",
+      "noFilesFound": "No se detectaron archivos de Kokoro ni Supertonic en esa carpeta.",
+      "importedToast": "Modelo %{model} importado.",
+      "importedRow": "%{model} · modelo manual importado",
+      "removedToast": "Modelo %{model} manual eliminado."
+    }
+  },
+  "pdfImport": {
+    "untitled": "Documento sin título",
+    "noReadableText": "Este documento no tiene texto legible (por ejemplo, un PDF escaneado).",
+    "parts": "%{count} partes",
+    "partName": "Parte %{count}",
+    "importFailed": "No se pudo importar el PDF",
+    "tooLarge": "Este PDF es demasiado grande para importarlo.",
+    "invalidPdf": "Este archivo no es un PDF válido.",
+    "protectedPdf": "Este PDF está protegido y no se puede importar.",
+    "corruptFile": "El PDF está dañado o usa compresión no compatible."
+  },
+  "translationErrors": {
+    "providerStatus": "%{provider} respondió %{status}",
+    "emptyTranslation": "%{provider} devolvió una traducción vacía",
+    "missingGeminiKey": "Falta la clave de API de Gemini",
+    "missingLibreUrl": "Falta la URL de LibreTranslate",
+    "geminiNotJson": "Gemini devolvió una respuesta que no es JSON",
+    "geminiInvalidList": "Gemini devolvió una lista de traducciones no válida",
+    "googleUnexpected": "Google Translate devolvió una respuesta inesperada",
+    "libreUnexpected": "LibreTranslate devolvió una respuesta inesperada",
+    "microsoftUnexpected": "Edge Translator devolvió una respuesta inesperada"
+  },
+  "translationSettings": {
+    "title": "Traducción",
+    "entryDesc": "Proveedor, idioma y caché",
+    "chaptersSection": "Traducción de capítulos",
+    "autoTranslate": "Traducir automáticamente",
+    "autoTranslateDesc": "Traduce cada capítulo cuando lo abres. Si está desactivado, puedes traducirlo manualmente desde el lector.",
+    "provider": "Proveedor",
+    "targetLanguage": "Idioma de destino",
+    "clearCache": "Borrar caché de traducción",
+    "cachedChapters": "%{count} capítulos guardados",
+    "cacheCleared": "Caché de traducción borrada",
+    "cacheAlreadyEmpty": "La caché ya estaba vacía",
+    "serverUrl": "URL del servidor",
+    "apiKeyOptional": "Clave de API (opcional)",
+    "geminiApiKey": "Clave de API de Gemini",
+    "microsoftApiKeyOptional": "Clave de API de Microsoft Translator (opcional, vacío = Edge)",
+    "libreInfo": "Puedes usar una instancia pública o alojar la tuya. Algunas instancias públicas requieren clave.",
+    "geminiInfo": "Gemini traduce el capítulo entero de una vez y suele dar mejor calidad literaria. Necesitas una clave gratuita de Google AI Studio.",
+    "microsoftInfo": "Si dejas la clave vacía se usa el endpoint gratuito de Edge (sin registro). Con una clave de Microsoft Translator se usa el servicio oficial.",
+    "googleInfo": "Google Translate es gratuito y no necesita configuración, pero puede limitar la velocidad si traduces muchos capítulos seguidos.",
+    "providerDialogTitle": "Proveedor de traducción"
+  },
+  "novelTranslation": {
+    "glossary": "Glosario",
+    "importAudiobook": "Importar audiolibro",
+    "translateWhole": "Traducir novela completa",
+    "regenerateWithGlossary": "Regenerar traducción (aplica el glosario)",
+    "regenerateTitle": "Regenerar traducción",
+    "regenerateMessage": "Se borrarán las traducciones guardadas de esta novela y se regenerará cada capítulo con el glosario actual. El lector mostrará el texto nuevo cuando reabras cada capítulo.",
+    "regenerate": "Regenerar",
+    "cardTitle": "Traducción de la novela",
+    "queued": "En cola",
+    "translating": "Traduciendo",
+    "paused": "En pausa",
+    "resume": "Reanudar traducción",
+    "pause": "Pausar traducción",
+    "cancel": "Cancelar traducción",
+    "cancelMessage": "Se detendrá la traducción de esta novela. Los capítulos ya traducidos se conservarán.",
+    "cancelConfirm": "Cancelar traducción",
+    "keepGoing": "Continuar",
+    "alreadyInProgress": "Ya hay una traducción en curso para esta novela.",
+    "allTranslated": "Todos los capítulos ya están traducidos.",
+    "queuedToast": "Traducción en cola: %{count} capítulos.",
+    "noChapters": "Esta novela no tiene capítulos.",
+    "regenerationQueued": "Regeneración en cola: %{count} capítulos.",
+    "chapterInProgress": "La traducción de este capítulo ya está en curso",
+    "chapterFailed": "No se pudo traducir el capítulo: %{error}",
+    "audiobookImported": "Audiolibro importado"
+  },
+  "glossary": {
+    "title": "Glosario",
+    "addEntry": "Añadir una entrada",
+    "source": "Origen",
+    "translation": "Traducción",
+    "bulkImport": "Importación masiva (%{count} detectadas)",
+    "bulkHint": "Una entrada por línea. Formatos admitidos: origen => traducción, origen = traducción, origen[TAB]traducción.",
+    "placeholderExample": "Ejemplo:\nSect => Facción\nSword = Espada",
+    "importing": "Importando…",
+    "importCount": "Importar %{count}",
+    "entryCount": "%{filtered} de %{total} entradas",
+    "empty": "Sin entradas",
+    "geminiNote": "El glosario se aplica con Gemini; Google, LibreTranslate y Microsoft lo ignoran. Tras editarlo, usa «Regenerar traducción» en el menú para rehacer los capítulos."
+  },
+  "opds": {
+    "title": "Catálogo OPDS",
+    "serverUrl": "URL del servidor OPDS",
+    "serverUrlPlaceholder": "https://tu-servidor/api/Opds/your-api-key/",
+    "serverHint": "Pega la URL OPDS completa de tus preferencias de usuario en Kavita (en Kavita: Preferencias → OPDS). Ya incluye tu clave API, así que el usuario y la contraseña solo hacen falta si tu servidor pide autenticación Basic.",
+    "username": "Usuario (opcional)",
+    "password": "Contraseña (opcional)",
+    "save": "Guardar",
+    "connect": "Conectar",
+    "useDifferentServer": "Usar otro servidor",
+    "searchPlaceholder": "Buscar en el catálogo…",
+    "nextPage": "Página siguiente",
+    "download": "Descargar",
+    "downloading": "Descargando…",
+    "checkingSize": "Comprobando tamaño…",
+    "confirmDownload": "Descargar igualmente",
+    "downloadSize": "Tamaño: %{size}",
+    "sizeUnknown": "Tamaño desconocido",
+    "largeDownloadConfirm": "Este libro puede ser grande. ¿Descargarlo ahora?",
+    "importing": "Importando…",
+    "imported": "Libro importado",
+    "downloadFailed": "La descarga falló",
+    "loadFailed": "No se pudo cargar el catálogo: %{error}",
+    "invalidUrl": "URL del servidor no válida",
+    "emptyCatalog": "Este catálogo está vacío."
   }
 }

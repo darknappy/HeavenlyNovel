@@ -44,10 +44,10 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
       const result = await checkForUpdate();
       showToast(
         result === 'update'
-          ? 'Hay una nueva versión disponible.'
+          ? getString('moreScreen.updateAvailable')
           : result === 'latest'
-          ? 'Ya tienes la última versión.'
-          : 'No se pudo comprobar la actualización. Revisa tu conexión.',
+          ? getString('moreScreen.updateLatest')
+          : getString('moreScreen.updateCheckFailed'),
       );
     } finally {
       setCheckingUpdate(false);
@@ -176,16 +176,6 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
             }
             theme={theme}
           />
-          <List.Item
-            title={getString('statsScreen.title')}
-            icon="chart-line"
-            onPress={() =>
-              navigation.navigate('MoreStack', {
-                screen: 'Statistics',
-              })
-            }
-            theme={theme}
-          />
           <List.Divider theme={theme} />
           <List.Item
             title={getString('common.settings')}
@@ -203,8 +193,8 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
           <List.Item
             title={
               checkingUpdate
-                ? 'Comprobando actualizaciones…'
-                : 'Comprobar actualizaciones'
+                ? getString('moreScreen.checkingUpdates')
+                : getString('moreScreen.checkUpdates')
             }
             icon="update"
             disabled={checkingUpdate}

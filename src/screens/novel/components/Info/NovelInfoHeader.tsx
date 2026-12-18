@@ -63,6 +63,8 @@ interface NovelInfoHeaderProps {
   theme: ThemeColors;
   totalChapters?: number;
   trackerSheetRef: React.RefObject<BottomSheetRef | null>;
+  onDownloadUnread?: () => void;
+  onTranslateNovel?: () => void;
 }
 
 const STATUS_ICON_MAP = {
@@ -81,7 +83,7 @@ const getStatusIcon = (status?: string) =>
   STATUS_ICON_MAP[status as keyof typeof STATUS_ICON_MAP] ?? 'help';
 
 const showNotAvailable = () => {
-  showToast('Not available while loading');
+  showToast(getString('common.notAvailableWhileLoading'));
 };
 
 const NovelInfoHeader = ({
@@ -100,6 +102,8 @@ const NovelInfoHeader = ({
   theme,
   totalChapters,
   trackerSheetRef,
+  onDownloadUnread,
+  onTranslateNovel,
 }: NovelInfoHeaderProps) => {
   const { hideBackdrop = false } = useAppSettings();
   const navigation = useNavigation<NovelScreenProps['navigation']>();
@@ -265,6 +269,70 @@ const NovelInfoHeader = ({
             theme={theme}
           />
         )}
+        {!novel.isLocal && (onDownloadUnread || onTranslateNovel) ? (
+          <View style={styles.primaryActions}>
+            {onDownloadUnread ? (
+              <Pressable
+                onPress={onDownloadUnread}
+                accessibilityRole="button"
+                accessibilityLabel={getString('novelScreen.downloadUnread')}
+                style={[
+                  styles.primaryAction,
+                  {
+                    borderColor: theme.primary,
+                    backgroundColor: theme.primaryContainer,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="cloud-download-outline"
+                  size={20}
+                  color={theme.onPrimaryContainer}
+                />
+                <Text
+                  style={[
+                    styles.primaryActionText,
+                    { color: theme.onPrimaryContainer },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {getString('novelScreen.downloadUnread')}
+                </Text>
+              </Pressable>
+            ) : null}
+            {onTranslateNovel ? (
+              <Pressable
+                onPress={onTranslateNovel}
+                accessibilityRole="button"
+                accessibilityLabel={getString(
+                  'novelTranslation.translateWhole',
+                )}
+                style={[
+                  styles.primaryAction,
+                  {
+                    borderColor: theme.primary,
+                    backgroundColor: theme.primaryContainer,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="translate"
+                  size={20}
+                  color={theme.onPrimaryContainer}
+                />
+                <Text
+                  style={[
+                    styles.primaryActionText,
+                    { color: theme.onPrimaryContainer },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {getString('novelTranslation.translateWhole')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {isLoading && (!novel.genres || !novel.summary) ? (
           <NovelMetaSkeleton />
         ) : (
@@ -350,5 +418,27 @@ const styles = StyleSheet.create({
   },
   infoRow: {
     marginBottom: 8,
+  },
+  primaryActions: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  primaryAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minHeight: 44,
+  },
+  primaryActionText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

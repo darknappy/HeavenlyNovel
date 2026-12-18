@@ -36,6 +36,11 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
           iconName: 'book-search',
           onPress: () => navigation.navigate('GlobalSearchScreen', {}),
         },
+        {
+          accessibilityLabel: getString('opds.title'),
+          iconName: 'server-network-outline',
+          onPress: () => navigation.navigate('OPDS'),
+        },
       ] as const,
     [navigation],
   );
@@ -137,7 +142,7 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
   );
 
   return (
-    <SafeAreaView excludeBottom>
+    <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
         searchText={searchText}
         placeholder={getString('browseScreen.searchbar')}

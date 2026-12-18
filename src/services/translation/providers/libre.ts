@@ -1,3 +1,5 @@
+import { getString } from '@i18n/translations';
+
 import { fetchWithRetry } from '../utils';
 
 interface LibreResponse {
@@ -13,7 +15,7 @@ export const translateWithLibre = async (
   apiKey: string,
 ): Promise<string> => {
   if (!baseUrl.trim()) {
-    throw new Error('Falta la URL de LibreTranslate');
+    throw new Error(getString('translationErrors.missingLibreUrl'));
   }
 
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/translate`;
@@ -34,14 +36,22 @@ export const translateWithLibre = async (
   );
 
   if (!response.ok) {
-    throw new Error(`LibreTranslate respondió ${response.status}`);
+    throw new Error(
+      getString('translationErrors.providerStatus', {
+        provider: 'LibreTranslate',
+        status: response.status,
+      }),
+    );
   }
 
   const data = (await response.json()) as LibreResponse;
   const translated = data.translatedText ?? data.translation;
   if (!translated?.trim()) {
     throw new Error(
-      data.error || 'LibreTranslate devolvió una traducción vacía',
+      data.error ||
+        getString('translationErrors.emptyTranslation', {
+          provider: 'LibreTranslate',
+        }),
     );
   }
 

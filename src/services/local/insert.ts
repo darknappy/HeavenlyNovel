@@ -40,10 +40,18 @@ export const insertLocalNovel = async (
     await NativeFile.mkdir(novelDir);
     const newCoverPath = `file://${novelDir}/${cover?.split(/[/\\]/).pop()}`;
 
+    let storedCover: string | undefined;
     if (cover) {
       const decodedPath = decodePath(cover);
       if (await NativeFile.exists(decodedPath)) {
         await NativeFile.moveFile(decodedPath, newCoverPath);
+        // Only point the database at the file once it really exists there;
+        // a phantom path would show a permanent placeholder. (exists()
+        // takes a raw path, not a file:// URI.)
+        const destPath = `${novelDir}/${cover.split(/[/\\]/).pop()}`;
+        storedCover = (await NativeFile.exists(destPath))
+          ? newCoverPath
+          : undefined;
       }
     }
     await updateNovelInfo({
@@ -53,7 +61,7 @@ export const insertLocalNovel = async (
       artist: artist,
       summary: summary,
       path: NOVEL_STORAGE + '/local/' + insertId,
-      cover: cover ? newCoverPath : undefined,
+      cover: storedCover,
       name: name,
       inLibrary: true,
       isLocal: true,

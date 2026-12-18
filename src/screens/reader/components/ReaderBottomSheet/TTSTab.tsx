@@ -121,11 +121,11 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
       onDismiss={handleDismiss}
       surfaceStyle={styles.modalContent}
     >
-      <Dialog.Title>Select Voice</Dialog.Title>
+      <Dialog.Title>{getString('tts.selectVoice')}</Dialog.Title>
       <Dialog.Content>
         <View style={styles.languageFilterContainer}>
           <Text style={[styles.filterLabel, { color: theme.onSurfaceVariant }]}>
-            Filter by language:
+            {getString('tts.filterByLanguage')}
           </Text>
           <ScrollView
             horizontal
@@ -154,7 +154,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
                   ]}
                 >
                   {lang.toUpperCase()}
-                  {isSystemLang && ' (System)'}
+                  {isSystemLang ? ` ${getString('tts.systemSuffix')}` : null}
                 </Chip>
               );
             })}
@@ -175,7 +175,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
           >
             <View style={styles.voiceItemContent}>
               <Text style={[styles.voiceItemText, { color: theme.onSurface }]}>
-                System default
+                {getString('tts.systemDefault')}
               </Text>
             </View>
             {!currentVoice ? (
@@ -188,7 +188,7 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
             <Text
               style={[styles.noVoicesText, { color: theme.onSurfaceVariant }]}
             >
-              No voices available for selected languages
+              {getString('tts.noVoicesForLanguages')}
             </Text>
           ) : (
             filteredVoices.map((voice: TtsVoice, index: number) => (
@@ -233,7 +233,9 @@ const VoicePickerModal: React.FC<VoicePickerModalProps> = ({
         </ScrollView>
       </Dialog.ScrollArea>
       <Dialog.Actions>
-        <Dialog.Action onPress={handleDismiss}>Cancel</Dialog.Action>
+        <Dialog.Action onPress={handleDismiss}>
+          {getString('common.cancel')}
+        </Dialog.Action>
       </Dialog.Actions>
     </Dialog.Root>
   );
@@ -262,7 +264,7 @@ const EnginePickerModal: React.FC<EnginePickerModalProps> = ({
       onDismiss={onDismiss}
       surfaceStyle={styles.modalContent}
     >
-      <Dialog.Title>Select Engine</Dialog.Title>
+      <Dialog.Title>{getString('tts.selectEngine')}</Dialog.Title>
       <Dialog.ScrollArea>
         <ScrollView style={styles.voiceList}>
           <Pressable
@@ -277,7 +279,7 @@ const EnginePickerModal: React.FC<EnginePickerModalProps> = ({
           >
             <View style={styles.voiceItemContent}>
               <Text style={[styles.voiceItemText, { color: theme.onSurface }]}>
-                System default
+                {getString('tts.systemDefault')}
               </Text>
             </View>
             {!currentEngine ? (
@@ -317,7 +319,9 @@ const EnginePickerModal: React.FC<EnginePickerModalProps> = ({
         </ScrollView>
       </Dialog.ScrollArea>
       <Dialog.Actions>
-        <Dialog.Action onPress={onDismiss}>Cancel</Dialog.Action>
+        <Dialog.Action onPress={onDismiss}>
+          {getString('common.cancel')}
+        </Dialog.Action>
       </Dialog.Actions>
     </Dialog.Root>
   );
@@ -428,10 +432,12 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
         contentContainerStyle={styles.contentContainer}
       >
         <View style={styles.section}>
-          <List.SubHeader theme={theme}>Text to Speech</List.SubHeader>
+          <List.SubHeader theme={theme}>
+            {getString('tts.title')}
+          </List.SubHeader>
 
           <ReaderSheetPreferenceItem
-            label="Enable TTS"
+            label={getString('tts.enable')}
             value={TTSEnable}
             onPress={() => setChapterGeneralSettings({ TTSEnable: !TTSEnable })}
             theme={theme}
@@ -441,8 +447,10 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
             <>
               {engines.length > 0 && provider === 'system' ? (
                 <List.Item
-                  title="Engine"
-                  description={tts?.engine?.label || 'System default'}
+                  title={getString('tts.engine')}
+                  description={
+                    tts?.engine?.label || getString('tts.systemDefault')
+                  }
                   onPress={() => setEngineModalVisible(true)}
                   right="chevron-right"
                   theme={theme}
@@ -450,8 +458,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
               ) : null}
 
               <ReaderSheetPreferenceItem
-                label="Kokoro local"
-                description="Voz neuronal en el dispositivo, sin conexión ni voces del sistema."
+                label={getString('tts.kokoroLocal')}
+                description={getString('tts.kokoroLocalDesc')}
                 value={provider === 'kokoro'}
                 onPress={() =>
                   setProvider(provider === 'kokoro' ? 'system' : 'kokoro')
@@ -460,8 +468,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
               />
 
               <ReaderSheetPreferenceItem
-                label="Supertonic local"
-                description="Voz neuronal multilingüe en el dispositivo (Supertonic)."
+                label={getString('tts.supertonicLocal')}
+                description={getString('tts.supertonicLocalDesc')}
                 value={provider === 'supertonic'}
                 onPress={() =>
                   setProvider(
@@ -479,8 +487,10 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
 
               {provider === 'system' ? (
                 <List.Item
-                  title="Voice"
-                  description={tts?.voice?.name || 'System default'}
+                  title={getString('tts.voice')}
+                  description={
+                    tts?.voice?.name || getString('tts.systemDefault')
+                  }
                   onPress={() => setVoiceModalVisible(true)}
                   right="chevron-right"
                   theme={theme}
@@ -500,7 +510,10 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   <Text
                     style={[styles.kokoroTitle, { color: theme.onSurface }]}
                   >
-                    Modelo Kokoro {'\u00b7'} {KOKORO_MODEL_SIZE_LABEL}
+                    {getString('tts.modelTitle', {
+                      model: 'Kokoro',
+                      size: KOKORO_MODEL_SIZE_LABEL,
+                    })}
                   </Text>
                   <Text
                     style={[
@@ -508,8 +521,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       { color: theme.onSurfaceVariant },
                     ]}
                   >
-                    Se descarga una sola vez y queda guardado en el dispositivo.
-                    Sin él, Kokoro no puede leer en voz alta.
+                    {getString('tts.modelDownloadedOnce')}
                   </Text>
                   <Text
                     style={[
@@ -523,16 +535,20 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     ]}
                   >
                     {!isKokoroSupported()
-                      ? 'Esta compilación no incluye el motor local.'
+                      ? getString('tts.modelUnsupportedBuild')
                       : manualKokoro
-                      ? 'Modelo manual importado. Se usa sin descargar.'
+                      ? getString('tts.modelManualImported')
                       : modelState.status === 'ready'
-                      ? 'Modelo listo.'
+                      ? getString('tts.modelReady')
                       : modelState.status === 'downloading'
-                      ? `Descargando ${Math.round(modelState.progress * 100)}%`
+                      ? getString('tts.modelDownloading', {
+                          percent: Math.round(modelState.progress * 100),
+                        })
                       : modelState.error
-                      ? `Error: ${modelState.error}`
-                      : 'Modelo pendiente de descarga.'}
+                      ? getString('tts.modelError', {
+                          error: modelState.error,
+                        })
+                      : getString('tts.modelPending')}
                   </Text>
                   <View style={styles.kokoroActions}>
                     {!manualKokoro ? (
@@ -553,7 +569,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                             { color: theme.onPrimary },
                           ]}
                         >
-                          Descargar modelo
+                          {getString('tts.downloadModel')}
                         </Text>
                       </Pressable>
                     ) : null}
@@ -571,12 +587,12 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                           { color: theme.onSurface },
                         ]}
                       >
-                        Abrir enlace
+                        {getString('tts.openLink')}
                       </Text>
                     </Pressable>
                   </View>
                   <Text style={[styles.kokoroHint, { color: theme.outline }]}>
-                    Voz
+                    {getString('tts.voice')}
                   </Text>
                   <View style={styles.kokoroVoices}>
                     {KOKORO_VOICES.map(voice => {
@@ -608,8 +624,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     })}
                   </View>
                   <ReaderSheetPreferenceItem
-                    label="Precarga del capítulo"
-                    description="Prepara todo el audio antes de empezar. Desactívala para que Kokoro empiece antes; si el móvil sintetiza más lento que la lectura, puede hacer pausas."
+                    label={getString('tts.chapterPrecache')}
+                    description={getString('tts.chapterPrecacheDesc')}
                     value={tts?.kokoroPrecache === true}
                     onPress={() =>
                       setChapterReaderSettings({
@@ -637,7 +653,10 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   <Text
                     style={[styles.kokoroTitle, { color: theme.onSurface }]}
                   >
-                    Modelo Supertonic {'\u00b7'} {SUPERTONIC_MODEL_SIZE_LABEL}
+                    {getString('tts.modelTitle', {
+                      model: 'Supertonic',
+                      size: SUPERTONIC_MODEL_SIZE_LABEL,
+                    })}
                   </Text>
                   <Text
                     style={[
@@ -651,18 +670,22 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     ]}
                   >
                     {!isSupertonicSupported()
-                      ? 'Esta compilación no incluye el motor local.'
+                      ? getString('tts.modelUnsupportedBuild')
                       : manualSupertonic
-                      ? 'Modelo manual importado. Se usa sin descargar.'
+                      ? getString('tts.modelManualImported')
                       : supertonicModelState.status === 'ready'
-                      ? 'Modelo listo.'
+                      ? getString('tts.modelReady')
                       : supertonicModelState.status === 'downloading'
-                      ? `Descargando ${Math.round(
-                          supertonicModelState.progress * 100,
-                        )}%`
+                      ? getString('tts.modelDownloading', {
+                          percent: Math.round(
+                            supertonicModelState.progress * 100,
+                          ),
+                        })
                       : supertonicModelState.error
-                      ? `Error: ${supertonicModelState.error}`
-                      : 'Modelo pendiente de descarga.'}
+                      ? getString('tts.modelError', {
+                          error: supertonicModelState.error,
+                        })
+                      : getString('tts.modelPending')}
                   </Text>
                   {!manualSupertonic ? (
                     <View style={styles.kokoroActions}>
@@ -683,13 +706,13 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                             { color: theme.onPrimary },
                           ]}
                         >
-                          Descargar modelo
+                          {getString('tts.downloadModel')}
                         </Text>
                       </Pressable>
                     </View>
                   ) : null}
                   <Text style={[styles.kokoroHint, { color: theme.outline }]}>
-                    Voz
+                    {getString('tts.voice')}
                   </Text>
                   <View style={styles.kokoroVoices}>
                     {SUPERTONIC_VOICES.map(voice => {
@@ -725,14 +748,16 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     <Text
                       style={[styles.sliderLabel, { color: theme.onSurface }]}
                     >
-                      Calidad (pasos): {tts?.supertonicSteps ?? 10}
+                      {getString('tts.qualitySteps', {
+                        value: tts?.supertonicSteps ?? 10,
+                      })}
                     </Text>
                     <Slider
                       value={tts?.supertonicSteps ?? 10}
                       min={2}
                       max={12}
                       step={1}
-                      accessibilityLabel="Supertonic quality steps"
+                      accessibilityLabel={getString('tts.qualityStepsA11y')}
                       onSlidingComplete={value =>
                         setChapterReaderSettings({
                           tts: { ...tts, supertonicSteps: value },
@@ -745,14 +770,16 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
 
               <View style={styles.sliderSection}>
                 <Text style={[styles.sliderLabel, { color: theme.onSurface }]}>
-                  Speed: {(dragRate ?? tts?.rate ?? 1).toFixed(1)}x
+                  {getString('tts.speed', {
+                    value: (dragRate ?? tts?.rate ?? 1).toFixed(1),
+                  })}
                 </Text>
                 <Slider
                   value={tts?.rate || 1}
                   min={0.1}
                   max={5}
                   step={0.1}
-                  accessibilityLabel="Text to speech speed"
+                  accessibilityLabel={getString('tts.speedA11y')}
                   onValueChange={setDragRate}
                   onSlidingComplete={value => {
                     setDragRate(undefined);
@@ -766,14 +793,16 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   <Text
                     style={[styles.sliderLabel, { color: theme.onSurface }]}
                   >
-                    Pitch: {(dragPitch ?? tts?.pitch ?? 1).toFixed(1)}
+                    {getString('tts.pitch', {
+                      value: (dragPitch ?? tts?.pitch ?? 1).toFixed(1),
+                    })}
                   </Text>
                   <Slider
                     value={tts?.pitch || 1}
                     min={0.1}
                     max={5}
                     step={0.1}
-                    accessibilityLabel="Text to speech pitch"
+                    accessibilityLabel={getString('tts.pitchA11y')}
                     onValueChange={setDragPitch}
                     onSlidingComplete={value => {
                       setDragPitch(undefined);
@@ -789,7 +818,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 description={getString(
                   'readerScreen.bottomSheet.ttsAutoPageAdvanceDescription',
                 )}
-                label="Auto Page Advance"
+                label={getString('tts.autoPageAdvance')}
                 value={tts?.autoPageAdvance === true}
                 onPress={() =>
                   setChapterReaderSettings({
@@ -806,7 +835,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                 description={getString(
                   'readerScreen.bottomSheet.ttsScrollToTopDescription',
                 )}
-                label="Scroll to Top"
+                label={getString('tts.scrollToTop')}
                 value={tts?.scrollToTop !== false}
                 onPress={() =>
                   setChapterReaderSettings({

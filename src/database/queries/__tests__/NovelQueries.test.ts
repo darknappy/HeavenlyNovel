@@ -1024,6 +1024,45 @@ describe('NovelQueries', () => {
       const novel = await getNovelById(novelId);
       expect(novel?.name).toBe('New Name');
       expect(novel?.author).toBe('New Author');
+      expect(novel?.cover).toBe('new-cover.png');
+    });
+
+    it('keeps the stored cover when the incoming cover is empty', async () => {
+      const testDb = getTestDb();
+      const novelId = await insertTestNovel(testDb, {
+        name: 'With Cover',
+        cover: 'file:///novels/1/cover.png?1',
+      });
+
+      const base = {
+        id: novelId,
+        name: 'With Cover',
+        path: '/test/novel',
+        pluginId: 'test-plugin',
+        summary: '',
+        author: '',
+        artist: '',
+        genres: '',
+        status: '',
+        isLocal: false,
+        inLibrary: true,
+        totalPages: 0,
+        chaptersDownloaded: 0,
+        chaptersUnread: 0,
+        totalChapters: 0,
+        lastReadAt: null,
+        lastUpdatedAt: null,
+      };
+
+      for (const cover of [undefined, null, '', '   ']) {
+        await updateNovelInfo({ ...base, cover });
+        const novel = await getNovelById(novelId);
+        expect(novel?.cover).toBe('file:///novels/1/cover.png?1');
+      }
+
+      await updateNovelInfo({ ...base, cover: 'file:///novels/1/cover.png?2' });
+      const novel = await getNovelById(novelId);
+      expect(novel?.cover).toBe('file:///novels/1/cover.png?2');
     });
   });
 

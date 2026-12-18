@@ -20,6 +20,38 @@ export interface NovelsReadByYear {
   novels: number;
 }
 
+export interface PeriodNovel {
+  id: number;
+  name: string;
+  author: string | null;
+  cover: string | null;
+  path: string;
+  pluginId: string;
+  /** Chapters of this novel opened in the period (by last opening day). */
+  chaptersOpened: number;
+  totalChapters: number;
+  readChapters: number;
+  timeSpentMilliseconds: number;
+  completed: boolean;
+  lastReadAt: string | null;
+}
+
+export interface CurrentBookProgress {
+  id: number;
+  name: string;
+  author: string | null;
+  cover: string | null;
+  path: string;
+  pluginId: string;
+  totalChapters: number;
+  readChapters: number;
+  timeSpentMilliseconds: number;
+  /** Chapters opened in the last 30 days, for the reading pace estimate. */
+  pace30Chapters: number;
+  lastReadAt: string | null;
+  completed: boolean;
+}
+
 export interface ReadingInsightsDbData {
   activity: ReadingActivity;
   /** Every day with recorded reading time, oldest first. */
@@ -36,6 +68,8 @@ export interface ReadingInsightsDbData {
   completedAuthors: string[];
   maxBookMilliseconds: number;
   novelsReadByYear: NovelsReadByYear[];
+  /** Most recently read novel still in the library, if any. */
+  currentBook: CurrentBookProgress | null;
 }
 
 const completedCaseSql = sql<number>`CASE WHEN ${novelSchema.totalChapters} > 0
@@ -58,6 +92,136 @@ const completedThisYearSql = sql<number>`CASE WHEN ${novelSchema.totalChapters} 
   )) AS INTEGER) = CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)
 THEN 1 ELSE 0 END`;
 
+/**
+ * Novels opened in a local day range (`YYYY-MM-DD` inclusive), most opened
+ * first. Chapter counts are by last opening day (`readTime`), so they are a
+ * proxy: rereading a chapter moves it to the later period.
+ */
+export const getNovelsInPeriodFromDb = async (
+  fromDay: string,
+  toDay: string,
+): Promise<PeriodNovel[]> => {
+  const rows = await dbManager
+    .select({
+      id: novelSchema.id,
+      name: novelSchema.name,
+      author: novelSchema.author,
+      cover: novelSchema.cover,
+      path: novelSchema.path,
+      pluginId: novelSchema.pluginId,
+      chaptersOpened: sql<number>`COUNT(*)`,
+      totalChapters: novelSchema.totalChapters,
+      readChapters: sql<number>`(
+        SELECT COUNT(*) FROM Chapter AS all_ch
+        WHERE all_ch.novelId = Novel.id AND all_ch.readTime IS NOT NULL
+      )`,
+      timeSpentMilliseconds: sql<number>`COALESCE((
+        SELECT SUM(all_ch.timeSpent) FROM Chapter AS all_ch
+        WHERE all_ch.novelId = Novel.id
+      ), 0)`,
+      completedFlag: completedCaseSql,
+      lastReadAt: sql<string | null>`MAX(${chapterSchema.readTime})`,
+    })
+    .from(chapterSchema)
+    .innerJoin(novelSchema, eq(chapterSchema.novelId, novelSchema.id))
+    .where(
+      sql`${novelSchema.inLibrary} = 1
+        AND ${chapterSchema.readTime} IS NOT NULL
+        AND DATE(${chapterSchema.readTime}) BETWEEN ${fromDay} AND ${toDay}`,
+    )
+    .groupBy(novelSchema.id)
+    .orderBy(
+      desc(sql<number>`COUNT(*)`),
+      desc(sql`MAX(${chapterSchema.readTime})`),
+    )
+    .limit(60)
+    .all();
+
+  return rows.map(row => ({
+    id: row.id,
+    name: row.name,
+    author: row.author,
+    cover: row.cover,
+    path: row.path,
+    pluginId: row.pluginId,
+    chaptersOpened: row.chaptersOpened,
+    totalChapters: row.totalChapters ?? 0,
+    readChapters: row.readChapters,
+    timeSpentMilliseconds: row.timeSpentMilliseconds,
+    completed: row.completedFlag === 1,
+    lastReadAt: row.lastReadAt,
+  }));
+};
+
+/** The novel read most recently (by `lastReadAt`), with pace data. */
+export const getCurrentBookProgressFromDb =
+  async (): Promise<CurrentBookProgress | null> => {
+    const row = await dbManager
+      .select({
+        id: novelSchema.id,
+        name: novelSchema.name,
+        author: novelSchema.author,
+        cover: novelSchema.cover,
+        path: novelSchema.path,
+        pluginId: novelSchema.pluginId,
+        totalChapters: novelSchema.totalChapters,
+        // MAX(readTime) per novel instead of the lastReadAt column, which a
+        // trigger only maintains on chapter updates.
+        lastReadAt: sql<string | null>`(
+          SELECT MAX(Chapter.readTime) FROM Chapter
+          WHERE Chapter.novelId = Novel.id
+        )`,
+        completedFlag: completedCaseSql,
+        readChapters: sql<number>`(
+          SELECT COUNT(*) FROM Chapter
+          WHERE Chapter.novelId = Novel.id AND Chapter.readTime IS NOT NULL
+        )`,
+        timeSpentMilliseconds: sql<number>`COALESCE((
+          SELECT SUM(Chapter.timeSpent) FROM Chapter
+          WHERE Chapter.novelId = Novel.id
+        ), 0)`,
+        pace30Chapters: sql<number>`(
+          SELECT COUNT(*) FROM Chapter
+          WHERE Chapter.novelId = Novel.id
+            AND Chapter.readTime IS NOT NULL
+            AND DATE(Chapter.readTime) >= DATE('now', 'localtime', '-30 days')
+        )`,
+      })
+      .from(novelSchema)
+      .where(
+        sql`${novelSchema.inLibrary} = 1 AND EXISTS (
+          SELECT 1 FROM Chapter
+          WHERE Chapter.novelId = Novel.id AND Chapter.readTime IS NOT NULL
+        )`,
+      )
+      .orderBy(
+        desc(sql`(
+          SELECT MAX(Chapter.readTime) FROM Chapter
+          WHERE Chapter.novelId = Novel.id
+        )`),
+      )
+      .limit(1)
+      .get();
+
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      name: row.name,
+      author: row.author,
+      cover: row.cover,
+      path: row.path,
+      pluginId: row.pluginId,
+      totalChapters: row.totalChapters ?? 0,
+      readChapters: row.readChapters,
+      timeSpentMilliseconds: row.timeSpentMilliseconds,
+      pace30Chapters: row.pace30Chapters,
+      lastReadAt: row.lastReadAt,
+      completed: row.completedFlag === 1,
+    };
+  };
+
 export const getReadingInsightsDataFromDb =
   async (): Promise<ReadingInsightsDbData> => {
     const daySql = sql<string>`DATE(${chapterSchema.readTime})`;
@@ -70,6 +234,7 @@ export const getReadingInsightsDataFromDb =
       totals,
       novelsByYearRows,
       completedAuthorRows,
+      currentBook,
     ] = await Promise.all([
       getReadingActivity(),
       getAllReadingDays(),
@@ -150,6 +315,7 @@ export const getReadingInsightsDataFromDb =
           sql`${novelSchema.inLibrary} = 1 AND ${novelSchema.author} IS NOT NULL AND TRIM(${novelSchema.author}) != ''`,
         )
         .all(),
+      getCurrentBookProgressFromDb(),
     ]);
 
     const chaptersByHour = Array.from({ length: 24 }, () => 0);
@@ -173,5 +339,6 @@ export const getReadingInsightsDataFromDb =
         .map(row => row.author as string),
       maxBookMilliseconds: totals?.maxBookMilliseconds ?? 0,
       novelsReadByYear: novelsByYearRows.filter(row => row.year != null),
+      currentBook,
     };
   };

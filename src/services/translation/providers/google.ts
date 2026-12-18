@@ -1,3 +1,5 @@
+import { getString } from '@i18n/translations';
+
 import { fetchWithRetry } from '../utils';
 
 /**
@@ -87,7 +89,7 @@ const parseBatch = (data: unknown, expected: number): string[] => {
     }
   }
 
-  throw new Error('Google Translate devolvió una respuesta inesperada');
+  throw new Error(getString('translationErrors.googleUnexpected'));
 };
 
 const requestPost = async (
@@ -112,7 +114,12 @@ const requestPost = async (
   });
 
   if (!response.ok) {
-    throw new Error(`Google Translate respondió ${response.status}`);
+    throw new Error(
+      getString('translationErrors.providerStatus', {
+        provider: 'Google Translate',
+        status: response.status,
+      }),
+    );
   }
 
   return parseBatch(await response.json(), texts.length);
@@ -160,7 +167,12 @@ const requestClients5 = async (
   );
 
   if (!response.ok) {
-    throw new Error(`Google Translate respondió ${response.status}`);
+    throw new Error(
+      getString('translationErrors.providerStatus', {
+        provider: 'Google Translate',
+        status: response.status,
+      }),
+    );
   }
 
   const data = (await response.json()) as unknown;
@@ -171,7 +183,7 @@ const requestClients5 = async (
     translations.length !== texts.length ||
     translations.some(translation => !translation.trim())
   ) {
-    throw new Error('Google Translate devolvió una respuesta inesperada');
+    throw new Error(getString('translationErrors.googleUnexpected'));
   }
 
   return translations;
@@ -199,12 +211,21 @@ const requestGoogleApi = async (
   });
 
   if (!response.ok) {
-    throw new Error(`Google Translate respondió ${response.status}`);
+    throw new Error(
+      getString('translationErrors.providerStatus', {
+        provider: 'Google Translate',
+        status: response.status,
+      }),
+    );
   }
 
   const [translated] = parseBatch(await response.json(), 1);
   if (!translated.trim()) {
-    throw new Error('Google Translate devolvió una traducción vacía');
+    throw new Error(
+      getString('translationErrors.emptyTranslation', {
+        provider: 'Google Translate',
+      }),
+    );
   }
   return translated;
 };

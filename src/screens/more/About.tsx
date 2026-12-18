@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import * as Linking from 'expo-linking';
 import { version } from '../../../package.json';
 
-import { getString } from '@i18n/translations';
+import { getString, localization } from '@i18n/translations';
 import { setStringAsync } from 'expo-clipboard';
 import { useTheme } from '@hooks/persisted';
 import { List, SafeAreaView } from '@components';
@@ -26,7 +26,7 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
     } else {
       const localDateTime = isNaN(Number(RELEASE_DATE))
         ? RELEASE_DATE
-        : new Date(Number(RELEASE_DATE)).toLocaleString();
+        : new Date(Number(RELEASE_DATE)).toLocaleString(localization);
       if (BUILD_TYPE === 'Release') {
         return `${BUILD_TYPE} ${version} (${localDateTime})`;
       }
@@ -62,7 +62,7 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
           />
           <List.Divider theme={theme} />
           <List.Item
-            title="Proyecto original"
+            title={getString('aboutScreen.originalProject')}
             description="https://github.com/lnreader/lnreader"
             onPress={() =>
               Linking.openURL('https://github.com/lnreader/lnreader')

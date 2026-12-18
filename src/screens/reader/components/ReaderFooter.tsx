@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import color from 'color';
 import Animated, {
@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useChapterContext } from '../ChapterContext';
+import { getString } from '@i18n/translations';
 import { useTheme } from '@hooks/persisted';
 import { useNovelLayout } from '@screens/novel/NovelContext';
 
@@ -105,6 +106,9 @@ const ChapterFooter = ({
           android_ripple={rippleConfig}
           style={styles.buttonStyles}
           onPress={() => navigateChapter('PREV')}
+          accessibilityRole="button"
+          accessibilityLabel={getString('readerScreen.footer.previous')}
+          accessibilityState={{ disabled: !prevChapter }}
         >
           <IconButton
             icon="chevron-left"
@@ -112,44 +116,65 @@ const ChapterFooter = ({
             disabled={!prevChapter}
             iconColor={theme.onSurface}
           />
+          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
+            {getString('readerScreen.footer.previous')}
+          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
           style={styles.buttonStyles}
           onPress={() => scrollToStart()}
+          accessibilityRole="button"
+          accessibilityLabel={getString('readerScreen.footer.top')}
         >
           <IconButton
             icon="arrow-collapse-up"
             size={26}
             iconColor={theme.onSurface}
           />
+          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
+            {getString('readerScreen.footer.top')}
+          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
           style={styles.buttonStyles}
           onPress={() => openDrawer()}
+          accessibilityRole="button"
+          accessibilityLabel={getString('common.chapters')}
         >
           <IconButton
             icon="format-list-bulleted"
             size={26}
             iconColor={theme.onSurface}
           />
+          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
+            {getString('common.chapters')}
+          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
           style={styles.buttonStyles}
           onPress={openReaderSheet}
+          accessibilityRole="button"
+          accessibilityLabel={getString('common.settings')}
         >
           <IconButton
             icon="cog-outline"
             size={26}
             iconColor={theme.onSurface}
           />
+          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
+            {getString('common.settings')}
+          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
           style={styles.buttonStyles}
           onPress={() => navigateChapter('NEXT')}
+          accessibilityRole="button"
+          accessibilityLabel={getString('readerScreen.footer.next')}
+          accessibilityState={{ disabled: !nextChapter }}
         >
           <IconButton
             icon="chevron-right"
@@ -157,6 +182,9 @@ const ChapterFooter = ({
             disabled={!nextChapter}
             iconColor={theme.onSurface}
           />
+          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
+            {getString('readerScreen.footer.next')}
+          </Text>
         </Pressable>
       </View>
     </Animated.View>
@@ -175,6 +203,11 @@ const styles = StyleSheet.create({
   },
   buttonsContainer: {
     flexDirection: 'row',
+  },
+  buttonLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: -6,
   },
   footer: {
     bottom: 0,

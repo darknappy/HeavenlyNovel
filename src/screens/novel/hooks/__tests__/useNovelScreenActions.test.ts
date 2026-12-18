@@ -185,7 +185,7 @@ describe('translateNovel', () => {
       },
     });
     expect(mockShowToast).toHaveBeenCalledWith(
-      'Traducción en cola: 2 capítulos.',
+      'Translation queued: 2 chapters.',
     );
   });
 
@@ -199,7 +199,7 @@ describe('translateNovel', () => {
 
     expect(mockEnqueue).not.toHaveBeenCalled();
     expect(mockShowToast).toHaveBeenCalledWith(
-      'Todos los capítulos ya están traducidos.',
+      'All chapters are already translated.',
     );
   });
 
@@ -218,7 +218,7 @@ describe('translateNovel', () => {
     expect(mockGetAllNovelChapters).not.toHaveBeenCalled();
     expect(mockEnqueue).not.toHaveBeenCalled();
     expect(mockShowToast).toHaveBeenCalledWith(
-      'Ya hay una traducción en curso para esta novela.',
+      'A translation is already in progress for this novel.',
     );
   });
 });
@@ -274,7 +274,7 @@ describe('regenerateTranslations', () => {
       }),
     });
     expect(mockShowToast).toHaveBeenCalledWith(
-      'Regeneración en cola: 3 capítulos.',
+      'Regeneration queued: 3 chapters.',
     );
   });
 
@@ -305,8 +305,6 @@ describe('regenerateTranslations', () => {
 
     expect(mockInvalidateNovelTranslations).not.toHaveBeenCalled();
     expect(mockEnqueue).not.toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalledWith(
-      'Esta novela no tiene capítulos.',
-    );
+    expect(mockShowToast).toHaveBeenCalledWith('This novel has no chapters.');
   });
 });

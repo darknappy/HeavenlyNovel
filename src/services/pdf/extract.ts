@@ -1,4 +1,13 @@
-import { inflateZlib } from './inflate';
+import { getString } from '@i18n/translations';
+
+import {
+  applyPdfPredictor,
+  decodeAscii85,
+  decodeAsciiHex,
+  decodeLzw,
+  decodeRunLength,
+  inflateZlib,
+} from './inflate';
 
 /**
  * Small PDF text extractor for the import flow.
@@ -1517,6 +1526,38 @@ class PdfFile {
     return this.streamData(value.object);
   }
 
+  private decodeParmsList(
+    dictionary: PdfDict | undefined,
+    filterCount: number,
+  ): (PdfDict | undefined)[] {
+    if (!dictionary) {
+      return Array.from({ length: filterCount }, () => undefined);
+    }
+    const value =
+      dictionary.entries.get('DecodeParms') ?? dictionary.entries.get('DP');
+    if (!value) {
+      return Array.from({ length: filterCount }, () => undefined);
+    }
+    if (Array.isArray(value)) {
+      return value.map(item => this.dict(item));
+    }
+    const single = this.dict(value);
+    return Array.from({ length: filterCount }, (_, index) =>
+      index === 0 ? single : undefined,
+    );
+  }
+
+  private parmsNumber(
+    parms: PdfDict | undefined,
+    key: string,
+    fallback: number,
+  ): number {
+    const value = parms?.entries.get(key);
+    return typeof value === 'number' && Number.isFinite(value)
+      ? value
+      : fallback;
+  }
+
   private streamData(number: number): Uint8Array | undefined {
     const object = this.objects.get(number);
     if (!object?.stream) {
@@ -1524,17 +1565,57 @@ class PdfFile {
     }
     const dictionary = this.dictionary(number);
     let data = object.stream;
-    for (const filter of streamFilters(
+    const filters = streamFilters(
       dictionary ?? { type: 'dict', entries: new Map() },
-    )) {
-      if (filter !== 'FlateDecode') {
-        return undefined;
+    );
+    const parmsList = this.decodeParmsList(dictionary, filters.length);
+
+    for (let index = 0; index < filters.length; index++) {
+      const filter = filters[index];
+      const parms = parmsList[index];
+      const predictorOptions = {
+        predictor: this.parmsNumber(parms, 'Predictor', 1),
+        columns: this.parmsNumber(parms, 'Columns', 1),
+        colors: this.parmsNumber(parms, 'Colors', 1),
+        bitsPerComponent: this.parmsNumber(parms, 'BitsPerComponent', 8),
+      };
+      switch (filter) {
+        case 'FlateDecode':
+        case 'Fl': {
+          const inflated = inflateZlib(data);
+          if (!inflated) {
+            return undefined;
+          }
+          data = applyPdfPredictor(inflated, predictorOptions);
+          break;
+        }
+        case 'LZWDecode':
+        case 'LZW': {
+          const decoded = decodeLzw(
+            data,
+            this.parmsNumber(parms, 'EarlyChange', 1),
+          );
+          if (!decoded) {
+            return undefined;
+          }
+          data = applyPdfPredictor(decoded, predictorOptions);
+          break;
+        }
+        case 'ASCII85Decode':
+        case 'A85':
+          data = decodeAscii85(data);
+          break;
+        case 'ASCIIHexDecode':
+        case 'AHx':
+          data = decodeAsciiHex(data);
+          break;
+        case 'RunLengthDecode':
+        case 'RL':
+          data = decodeRunLength(data);
+          break;
+        default:
+          return undefined;
       }
-      const inflated = inflateZlib(data);
-      if (!inflated) {
-        return undefined;
-      }
-      data = inflated;
     }
     return data;
   }
@@ -1595,7 +1676,10 @@ export const chunkPdfText = (text: string): PdfChapter[] => {
     }
     const chunk = trimmed.slice(start, end).trim();
     if (chunk) {
-      chapters.push({ name: `Parte ${part}`, text: chunk });
+      chapters.push({
+        name: getString('pdfImport.partName', { count: part }),
+        text: chunk,
+      });
     }
     part++;
     start = end;
@@ -1608,18 +1692,18 @@ export const chunkPdfText = (text: string): PdfChapter[] => {
 
 export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
   if (bytes.length > MAX_PDF_BYTES) {
-    throw new Error('El PDF es demasiado grande para importarlo.');
+    throw new Error(getString('pdfImport.tooLarge'));
   }
 
   const header = latin1FromBytes(bytes.subarray(0, 2048));
   if (!header.includes('%PDF-')) {
-    throw new Error('El archivo no es un PDF válido.');
+    throw new Error(getString('pdfImport.invalidPdf'));
   }
   const trailer = latin1FromBytes(
     bytes.subarray(Math.max(0, bytes.length - 4096)),
   );
   if (trailer.includes('/Encrypt')) {
-    throw new Error('Este PDF está protegido y no se puede importar.');
+    throw new Error(getString('pdfImport.protectedPdf'));
   }
 
   const file = new PdfFile(bytes);

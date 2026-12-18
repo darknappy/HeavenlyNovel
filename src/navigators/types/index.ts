@@ -31,6 +31,7 @@ export type RootStackParamList = {
     isNovel?: boolean;
   };
   Upcoming: undefined;
+  OPDS: undefined;
 };
 
 export type BottomNavigatorParamList = {
@@ -72,7 +73,6 @@ export type MoreStackParamList = {
   TaskQueue: undefined;
   Downloads: undefined;
   Categories: undefined;
-  Statistics: undefined;
 };
 
 export type SettingsStackParamList = {

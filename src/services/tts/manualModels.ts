@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { getString } from '@i18n/translations';
 import { getMMKVObject, setMMKVObject } from '@utils/mmkv/mmkv';
 
 /**
@@ -378,7 +379,7 @@ const buildModel = (
   const pathFor = (file: ScannedFile): string => {
     const path = copied.get(file);
     if (!path) {
-      throw new Error(`No se pudo copiar ${file.name}`);
+      throw new Error(getString('tts.manualCopyFailed', { name: file.name }));
     }
     return path;
   };

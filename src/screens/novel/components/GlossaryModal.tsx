@@ -10,6 +10,7 @@ import {
 import { TextInput } from 'react-native-paper';
 
 import { Dialog } from '@components';
+import { getString } from '@i18n/translations';
 
 import { ThemeColors } from '@theme/types';
 import {
@@ -146,21 +147,23 @@ const GlossaryModal = ({ visible, onDismiss, novelId }: GlossaryModalProps) => {
 
   return (
     <Dialog.Root visible={visible} onDismiss={onDismiss}>
-      <Dialog.Title>Glosario</Dialog.Title>
+      <Dialog.Title>{getString('glossary.title')}</Dialog.Title>
       <Dialog.Content>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Añadir una entrada</Text>
+          <Text style={styles.sectionTitle}>
+            {getString('glossary.addEntry')}
+          </Text>
           <View style={styles.row}>
             <TextInput
               mode="outlined"
-              label="Origen"
+              label={getString('glossary.source')}
               value={source}
               onChangeText={setSource}
               style={styles.input}
             />
             <TextInput
               mode="outlined"
-              label="Traducción"
+              label={getString('glossary.translation')}
               value={target}
               onChangeText={setTarget}
               style={styles.input}
@@ -177,17 +180,14 @@ const GlossaryModal = ({ visible, onDismiss, novelId }: GlossaryModalProps) => {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            Importación masiva ({bulkCount} detectadas)
+            {getString('glossary.bulkImport', { count: bulkCount })}
           </Text>
-          <Text style={styles.hint}>
-            Una entrada por linea. Formatos soportados: origen =&gt; traduccion,
-            origen = traduccion, origen[TAB]traduccion.
-          </Text>
+          <Text style={styles.hint}>{getString('glossary.bulkHint')}</Text>
           <RNTextInput
             multiline
             value={bulkText}
             onChangeText={setBulkText}
-            placeholder="Ejemplo:\nHéroe => Hero\nEspada = Sword"
+            placeholder={getString('glossary.placeholderExample')}
             style={styles.bulkInput}
           />
           <Pressable
@@ -199,7 +199,9 @@ const GlossaryModal = ({ visible, onDismiss, novelId }: GlossaryModalProps) => {
             disabled={importing || bulkCount === 0}
           >
             <Text style={styles.importButtonText}>
-              {importing ? 'Importando...' : `Importar ${bulkCount}`}
+              {importing
+                ? getString('glossary.importing')
+                : getString('glossary.importCount', { count: bulkCount })}
             </Text>
           </Pressable>
         </View>
@@ -207,13 +209,16 @@ const GlossaryModal = ({ visible, onDismiss, novelId }: GlossaryModalProps) => {
         <View style={styles.section}>
           <TextInput
             mode="outlined"
-            label="Buscar"
+            label={getString('common.search')}
             value={search}
             onChangeText={setSearch}
             style={styles.searchInput}
           />
           <Text style={styles.countText}>
-            {filteredEntries.length} de {entries.length} entradas
+            {getString('glossary.entryCount', {
+              filtered: filteredEntries.length,
+              total: entries.length,
+            })}
           </Text>
           <FlatList
             data={filteredEntries}
@@ -236,18 +241,18 @@ const GlossaryModal = ({ visible, onDismiss, novelId }: GlossaryModalProps) => {
               </View>
             )}
             ListEmptyComponent={
-              <Text style={styles.emptyText}>Sin entradas</Text>
+              <Text style={styles.emptyText}>
+                {getString('glossary.empty')}
+              </Text>
             }
           />
         </View>
-        <Text style={styles.hint}>
-          El glosario se aplica con Gemini; Google, LibreTranslate y Microsoft
-          lo ignoran. Tras editarlo, usa «Regenerar traducción» en el menú para
-          rehacer los capítulos.
-        </Text>
+        <Text style={styles.hint}>{getString('glossary.geminiNote')}</Text>
       </Dialog.Content>
       <Dialog.Actions>
-        <Dialog.Action onPress={onDismiss}>Cerrar</Dialog.Action>
+        <Dialog.Action onPress={onDismiss}>
+          {getString('common.close')}
+        </Dialog.Action>
       </Dialog.Actions>
     </Dialog.Root>
   );

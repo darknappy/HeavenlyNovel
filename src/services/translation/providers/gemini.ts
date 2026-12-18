@@ -1,3 +1,5 @@
+import { getString } from '@i18n/translations';
+
 import { fetchWithRetry } from '../utils';
 
 interface GeminiResponse {
@@ -41,7 +43,7 @@ export const translateWithGemini = async (
   glossary?: { source: string; target: string }[],
 ): Promise<string[]> => {
   if (!apiKey.trim()) {
-    throw new Error('Falta la clave de API de Gemini');
+    throw new Error(getString('translationErrors.missingGeminiKey'));
   }
 
   const modelId = model.trim() || 'gemini-2.5-flash';
@@ -73,7 +75,11 @@ export const translateWithGemini = async (
   const data = (await response.json()) as GeminiResponse;
   if (!response.ok) {
     throw new Error(
-      data.error?.message || `Gemini respondió ${response.status}`,
+      data.error?.message ||
+        getString('translationErrors.providerStatus', {
+          provider: 'Gemini',
+          status: response.status,
+        }),
     );
   }
 
@@ -90,7 +96,7 @@ export const translateWithGemini = async (
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    throw new Error('Gemini devolvió una respuesta que no es JSON');
+    throw new Error(getString('translationErrors.geminiNotJson'));
   }
 
   if (
@@ -98,7 +104,7 @@ export const translateWithGemini = async (
     parsed.length !== texts.length ||
     !parsed.every(item => typeof item === 'string')
   ) {
-    throw new Error('Gemini devolvió una lista de traducciones inválida');
+    throw new Error(getString('translationErrors.geminiInvalidList'));
   }
 
   return parsed as string[];

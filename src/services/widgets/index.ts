@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 
 import NativeWidgets from '@modules/native-widgets';
-import { getString } from '@i18n/translations';
+import { getString, localization } from '@i18n/translations';
 import { getMMKVObject } from '@utils/mmkv/mmkv';
 import { parseChapterNumber } from '@utils/parseChapterNumber';
 import {
@@ -62,7 +62,7 @@ export interface WidgetSnapshot {
 /** Empty when unknown; the widgets then show the chapter name instead. */
 const formatChapterNumber = (value: number) =>
   value >= 0
-    ? value.toLocaleString(undefined, { maximumFractionDigits: 1 })
+    ? value.toLocaleString(localization, { maximumFractionDigits: 1 })
     : '';
 
 const resolveChapterNumber = (

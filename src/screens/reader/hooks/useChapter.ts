@@ -240,7 +240,7 @@ export default function useChapter(
       const translated = await translateLoadedChapter(chap, html);
       if (!translated) {
         if (translatingChaptersRef.current.has(chap.id)) {
-          showToast('La traducción de este capítulo ya está en curso');
+          showToast(getString('novelTranslation.chapterInProgress'));
         }
         return;
       }
@@ -254,7 +254,9 @@ export default function useChapter(
       }
     } catch (err) {
       showToast(
-        `No se pudo traducir el capítulo: ${translationErrorMessage(err)}`,
+        getString('novelTranslation.chapterFailed', {
+          error: translationErrorMessage(err),
+        }),
       );
     }
   }, [chapterTextCache, markChapterTranslated, translateLoadedChapter]);
@@ -640,9 +642,9 @@ export default function useChapter(
             })
             .catch(err => {
               showToast(
-                `No se pudo traducir el capítulo: ${translationErrorMessage(
-                  err,
-                )}`,
+                getString('novelTranslation.chapterFailed', {
+                  error: translationErrorMessage(err),
+                }),
               );
             });
         }
@@ -807,7 +809,9 @@ export default function useChapter(
           html = (await translateLoadedChapter(next, html)) ?? html;
         } catch (err) {
           showToast(
-            `No se pudo traducir el capítulo: ${translationErrorMessage(err)}`,
+            getString('novelTranslation.chapterFailed', {
+              error: translationErrorMessage(err),
+            }),
           );
         }
       }

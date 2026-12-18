@@ -9,7 +9,11 @@ import { setupTestDatabase, getTestDb, teardownTestDatabase } from './setup';
 import { insertTestNovel, insertTestChapter, clearAllTables } from './testData';
 
 import { readingSessionSchema } from '@database/schema';
-import { getReadingInsightsDataFromDb } from '../ReadingInsightsQueries';
+import {
+  getCurrentBookProgressFromDb,
+  getNovelsInPeriodFromDb,
+  getReadingInsightsDataFromDb,
+} from '../ReadingInsightsQueries';
 
 describe('ReadingInsightsQueries', () => {
   beforeEach(() => {
@@ -97,6 +101,79 @@ describe('ReadingInsightsQueries', () => {
     expect(result.completedAuthors).toEqual(['Autor Uno']);
     expect(result.maxBookMilliseconds).toBe(3_600_000 + 1_800_000 + 600_000);
     expect(result.novelsReadByYear).toEqual([{ year, novels: 2 }]);
+  });
+
+  it('lists novels opened in a period and the current book', async () => {
+    const testDb = getTestDb();
+    const year = new Date().getFullYear();
+
+    const novelId = await insertTestNovel(testDb, {
+      inLibrary: true,
+      author: 'Autor Uno',
+      name: 'Novela completada',
+      cover: 'file:///covers/uno.png',
+    });
+    await insertTestChapter(testDb, novelId, {
+      readTime: `${year}-01-05 02:30:00`,
+      unread: false,
+      timeSpent: 3_600_000,
+    });
+    await insertTestChapter(testDb, novelId, {
+      readTime: `${year}-01-05 03:10:00`,
+      unread: false,
+      timeSpent: 1_800_000,
+    });
+    await insertTestChapter(testDb, novelId, {
+      readTime: `${year}-02-01 12:15:00`,
+      unread: false,
+      timeSpent: 600_000,
+    });
+
+    const otherNovelId = await insertTestNovel(testDb, {
+      inLibrary: true,
+      name: 'Novela en curso',
+    });
+    await insertTestChapter(testDb, otherNovelId, {
+      readTime: `${year}-02-01 09:00:00`,
+      unread: false,
+      timeSpent: 300_000,
+    });
+    await insertTestChapter(testDb, otherNovelId, { unread: true });
+
+    const january = await getNovelsInPeriodFromDb(
+      `${year}-01-01`,
+      `${year}-01-31`,
+    );
+    expect(january).toHaveLength(1);
+    expect(january[0]).toMatchObject({
+      id: novelId,
+      name: 'Novela completada',
+      chaptersOpened: 2,
+      readChapters: 3,
+      timeSpentMilliseconds: 6_000_000,
+      completed: true,
+    });
+
+    const february = await getNovelsInPeriodFromDb(
+      `${year}-02-01`,
+      `${year}-02-28`,
+    );
+    expect(february.map(novel => novel.name)).toEqual([
+      'Novela completada',
+      'Novela en curso',
+    ]);
+
+    const current = await getCurrentBookProgressFromDb();
+    expect(current).toMatchObject({
+      id: novelId,
+      name: 'Novela completada',
+      readChapters: 3,
+      timeSpentMilliseconds: 6_000_000,
+      completed: true,
+    });
+
+    const data = await getReadingInsightsDataFromDb();
+    expect(data.currentBook?.id).toBe(novelId);
   });
 
   it('returns zeros for an empty library', async () => {

@@ -11,6 +11,8 @@ import type {
   TtsSleepTimerState,
 } from '@modules/nitro-tts';
 
+import { getString } from '@i18n/translations';
+
 import { setPlaybackKeepAwake, sleepFor } from './backgroundTimer';
 import {
   cachedParagraphSeconds,
@@ -455,9 +457,7 @@ export const createLocalTtsSession = <
       }
       const ctx = ensureContext();
       if (!ctx) {
-        throw new Error(
-          'El reproductor de audio no está disponible en esta compilación de la app.',
-        );
+        throw new Error(getString('tts.audioPlayerUnavailable'));
       }
       await ctx.resume?.();
       if (token !== generation || !playing) {
@@ -830,9 +830,7 @@ export const createLocalTtsSession = <
       producerError = null;
       const ctx = ensureContext();
       if (!ctx) {
-        throw new Error(
-          'El reproductor de audio no está disponible en esta compilación de la app.',
-        );
+        throw new Error(getString('tts.audioPlayerUnavailable'));
       }
       await ctx.resume?.();
       if (token !== generation || !playing) {

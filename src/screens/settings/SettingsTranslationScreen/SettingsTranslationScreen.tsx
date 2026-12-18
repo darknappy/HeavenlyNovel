@@ -63,8 +63,8 @@ const SettingsTranslationScreen = ({
     setCacheCount(getTranslationCacheSize());
     showToast(
       removed > 0
-        ? `Caché de traducción borrada (${removed})`
-        : 'La caché ya estaba vacía',
+        ? getString('translationSettings.cacheCleared')
+        : getString('translationSettings.cacheAlreadyEmpty'),
     );
   };
 
@@ -72,16 +72,18 @@ const SettingsTranslationScreen = ({
     <SafeAreaView excludeTop>
       <Appbar
         mode="small"
-        title="Traducción"
+        title={getString('translationSettings.title')}
         handleGoBack={navigation.goBack}
         theme={theme}
       />
       <ScrollView contentContainerStyle={styles.paddingBottom}>
         <List.Section>
-          <List.SubHeader theme={theme}>Traducción de capítulos</List.SubHeader>
+          <List.SubHeader theme={theme}>
+            {getString('translationSettings.chaptersSection')}
+          </List.SubHeader>
           <SettingSwitch
-            label="Traducir automáticamente"
-            description="Traduce cada capítulo al abrirlo. Si se desactiva, puedes traducirlo manualmente desde el lector."
+            label={getString('translationSettings.autoTranslate')}
+            description={getString('translationSettings.autoTranslateDesc')}
             value={autoTranslate}
             onPress={() =>
               setTranslationSettings({ autoTranslate: !autoTranslate })
@@ -89,20 +91,22 @@ const SettingsTranslationScreen = ({
             theme={theme}
           />
           <List.Item
-            title="Proveedor"
+            title={getString('translationSettings.provider')}
             description={PROVIDER_LABELS[provider]}
             onPress={() => setProviderDialog(true)}
             theme={theme}
           />
           <List.Item
-            title="Idioma de destino"
+            title={getString('translationSettings.targetLanguage')}
             description={targetLanguageLabel}
             onPress={() => setLanguageDialog(true)}
             theme={theme}
           />
           <List.Item
-            title="Borrar caché de traducción"
-            description={`${cacheCount} capítulos guardados`}
+            title={getString('translationSettings.clearCache')}
+            description={getString('translationSettings.cachedChapters', {
+              count: cacheCount,
+            })}
             onPress={handleClearCache}
             theme={theme}
           />
@@ -112,7 +116,7 @@ const SettingsTranslationScreen = ({
           <List.Section>
             <List.SubHeader theme={theme}>LibreTranslate</List.SubHeader>
             <List.Item
-              title="URL del servidor"
+              title={getString('translationSettings.serverUrl')}
               description={libreUrl}
               theme={theme}
             />
@@ -135,7 +139,7 @@ const SettingsTranslationScreen = ({
               onChangeText={value =>
                 setTranslationSettings({ libreApiKey: value })
               }
-              placeholder="Clave de API (opcional)"
+              placeholder={getString('translationSettings.apiKeyOptional')}
               placeholderTextColor={theme.onSurfaceVariant}
               autoCapitalize="none"
               autoCorrect={false}
@@ -146,7 +150,7 @@ const SettingsTranslationScreen = ({
               ]}
             />
             <List.InfoItem
-              title="Puedes usar una instancia pública o alojar la tuya. Algunas instancias públicas requieren clave."
+              title={getString('translationSettings.libreInfo')}
               theme={theme}
             />
           </List.Section>
@@ -160,7 +164,7 @@ const SettingsTranslationScreen = ({
               onChangeText={value =>
                 setTranslationSettings({ geminiApiKey: value })
               }
-              placeholder="Clave de API de Gemini"
+              placeholder={getString('translationSettings.geminiApiKey')}
               placeholderTextColor={theme.onSurfaceVariant}
               autoCapitalize="none"
               autoCorrect={false}
@@ -185,7 +189,7 @@ const SettingsTranslationScreen = ({
               ]}
             />
             <List.InfoItem
-              title="Gemini traduce el capítulo completo de una vez y suele dar mejor calidad literaria. Necesitas una clave gratuita de Google AI Studio."
+              title={getString('translationSettings.geminiInfo')}
               theme={theme}
             />
           </List.Section>
@@ -199,7 +203,9 @@ const SettingsTranslationScreen = ({
               onChangeText={value =>
                 setTranslationSettings({ microsoftApiKey: value })
               }
-              placeholder="Clave de Microsoft Translator (opcional, vacío = Edge)"
+              placeholder={getString(
+                'translationSettings.microsoftApiKeyOptional',
+              )}
               placeholderTextColor={theme.onSurfaceVariant}
               autoCapitalize="none"
               autoCorrect={false}
@@ -210,7 +216,7 @@ const SettingsTranslationScreen = ({
               ]}
             />
             <List.InfoItem
-              title="Si dejas la clave vacía se usa el endpoint gratuito de Edge (sin registro). Con una clave de Microsoft Translator se usa el servicio oficial."
+              title={getString('translationSettings.microsoftInfo')}
               theme={theme}
             />
           </List.Section>
@@ -218,7 +224,7 @@ const SettingsTranslationScreen = ({
 
         {provider === 'google' ? (
           <List.InfoItem
-            title="Google Translate es gratuito y no necesita configuración, pero puede limitar la velocidad si traduces muchos capítulos seguidos."
+            title={getString('translationSettings.googleInfo')}
             theme={theme}
           />
         ) : null}
@@ -228,7 +234,9 @@ const SettingsTranslationScreen = ({
         visible={providerDialog}
         onDismiss={() => setProviderDialog(false)}
       >
-        <Dialog.Title>Proveedor de traducción</Dialog.Title>
+        <Dialog.Title>
+          {getString('translationSettings.providerDialogTitle')}
+        </Dialog.Title>
         <Dialog.List>
           {PROVIDERS.map(item => (
             <RadioButton
@@ -255,7 +263,9 @@ const SettingsTranslationScreen = ({
         visible={languageDialog}
         onDismiss={() => setLanguageDialog(false)}
       >
-        <Dialog.Title>Idioma de destino</Dialog.Title>
+        <Dialog.Title>
+          {getString('translationSettings.targetLanguage')}
+        </Dialog.Title>
         <Dialog.List>
           {TARGET_LANGUAGES.map(language => (
             <RadioButton

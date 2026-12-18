@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, type ReactElement } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { EmptyView } from '@components/index';
@@ -24,6 +24,7 @@ interface Props {
   showContinueReadingButton: boolean;
   navigation: LibraryScreenProps['navigation'];
   pickAndImport: () => void;
+  listHeader?: ReactElement | null;
 }
 
 export const LibraryView: React.FC<Props> = ({
@@ -34,6 +35,7 @@ export const LibraryView: React.FC<Props> = ({
   novels,
   historyByNovelId,
   showContinueReadingButton,
+  listHeader,
 }) => {
   const theme = useTheme();
   const { selectedIdsSet, hasSelection, toggleSelection } =
@@ -154,6 +156,7 @@ export const LibraryView: React.FC<Props> = ({
         extraData={extraData}
         renderItem={renderItem as NovelListRenderItem}
         ListEmptyComponent={listEmptyComponent}
+        ListHeaderComponent={listHeader}
         refreshControl={refreshControl}
       />
     </View>
