@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View, Pressable } from 'react-native';
-import { ImageBackground, type ImageSource } from 'expo-image';
+import { Image, type ImageSource } from 'expo-image';
 import color from 'color';
 import { IconButton, Portal } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -46,7 +46,7 @@ const CoverImage = memo(
     const [failedUri, setFailedUri] = useState<string>();
     const { reduceAppAnimations = false } = useAppSettings();
     const overlayBg = useMemo(
-      () => color(theme.background).alpha(0.7).string(),
+      () => color(theme.background).alpha(0.5).string(),
       [theme.background],
     );
     const overlayStyle = useMemo(
@@ -54,7 +54,12 @@ const CoverImage = memo(
       [overlayBg],
     );
     const gradientColors = useMemo(
-      () => ['rgba(0,0,0,0)', theme.background] as const,
+      () =>
+        [
+          'rgba(0,0,0,0)',
+          color(theme.background).alpha(0.45).string(),
+          theme.background,
+        ] as const,
       [theme.background],
     );
 
@@ -90,22 +95,29 @@ const CoverImage = memo(
       );
     }
 
+    // Melo-style ambient backdrop: the cover fills the whole header blurred
+    // (contentFit cover crops, it never stretches/distorts) and slightly
+    // overscaled so the blur does not reveal transparent edges. The sharp,
+    // undistorted cover is the separate thumbnail rendered by the header.
     return (
-      <ImageBackground
-        cachePolicy="memory-disk"
-        contentFit="cover"
-        onError={() => setFailedUri(source.uri)}
-        source={source}
-        style={styles.coverImage}
-        transition={reduceAppAnimations ? 0 : 150}
-      >
+      <View style={[styles.coverImage, { backgroundColor: theme.background }]}>
+        <Image
+          cachePolicy="memory-disk"
+          contentFit="cover"
+          blurRadius={42}
+          onError={() => setFailedUri(source.uri)}
+          recyclingKey={source.uri}
+          source={source}
+          style={[styles.absoluteFill, styles.backdropImage]}
+          transition={reduceAppAnimations ? 0 : 150}
+        />
         {content}
-      </ImageBackground>
+      </View>
     );
   },
 );
 
-const GRADIENT_LOCATIONS = [0, 1] as const;
+const GRADIENT_LOCATIONS = [0, 0.55, 1] as const;
 
 const NovelThumbnail = ({
   recyclingKey,
@@ -333,7 +345,20 @@ const styles = StyleSheet.create({
   flex1: {
     flex: 1,
   },
-  coverImage: {},
+  coverImage: {
+    position: 'relative',
+  },
+  absoluteFill: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  backdropImage: {
+    transform: [{ scale: 1.18 }],
+    opacity: 0.85,
+  },
   absoluteIcon: {
     position: 'absolute',
   },

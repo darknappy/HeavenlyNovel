@@ -115,6 +115,7 @@ const ChapterFooter = ({
             size={26}
             disabled={!prevChapter}
             iconColor={theme.onSurface}
+            accessible={false}
           />
           <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
             {getString('readerScreen.footer.previous')}
@@ -131,6 +132,7 @@ const ChapterFooter = ({
             icon="arrow-collapse-up"
             size={26}
             iconColor={theme.onSurface}
+            accessible={false}
           />
           <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
             {getString('readerScreen.footer.top')}
@@ -147,6 +149,7 @@ const ChapterFooter = ({
             icon="format-list-bulleted"
             size={26}
             iconColor={theme.onSurface}
+            accessible={false}
           />
           <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
             {getString('common.chapters')}
@@ -163,6 +166,7 @@ const ChapterFooter = ({
             icon="cog-outline"
             size={26}
             iconColor={theme.onSurface}
+            accessible={false}
           />
           <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
             {getString('common.settings')}
@@ -181,6 +185,7 @@ const ChapterFooter = ({
             size={26}
             disabled={!nextChapter}
             iconColor={theme.onSurface}
+            accessible={false}
           />
           <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
             {getString('readerScreen.footer.next')}

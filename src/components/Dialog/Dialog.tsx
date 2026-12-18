@@ -242,7 +242,6 @@ const styles = StyleSheet.create({
     gap: 16,
     maxHeight: '90%',
     maxWidth: 560,
-    minWidth: 280,
     padding: 24,
     width: '100%',
   },

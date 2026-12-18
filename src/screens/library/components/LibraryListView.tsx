@@ -157,6 +157,7 @@ export const LibraryView: React.FC<Props> = ({
         renderItem={renderItem as NovelListRenderItem}
         ListEmptyComponent={listEmptyComponent}
         ListHeaderComponent={listHeader}
+        estimatedHeaderSize={listHeader ? 400 : undefined}
         refreshControl={refreshControl}
       />
     </View>

@@ -36,7 +36,12 @@ function CustomBottomTabBar({
       style={[
         styles.container,
         {
-          backgroundColor: theme.surface2 || theme.surface,
+          // Frosted-glass bar: translucent surface over the app background
+          // with a hairline separator (no native blur dependency needed).
+          backgroundColor: Color(theme.surface2 || theme.surface)
+            .alpha(0.82)
+            .string(),
+          borderTopColor: Color(theme.outlineVariant).alpha(0.6).string(),
           paddingBottom: 12 + (insets?.bottom || 0),
         },
       ]}
@@ -142,6 +147,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     paddingHorizontal: 0,
     minHeight: 64,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   pressable: {
     flex: 1,
@@ -154,7 +160,8 @@ const styles = StyleSheet.create({
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    width: 64,
+    width: '100%',
+    maxWidth: 48,
     height: 32,
   },
   indicator: {

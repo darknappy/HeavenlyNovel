@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Color from 'color';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -61,7 +62,11 @@ const MainTopBar = ({
     <View
       style={[
         styles.topBar,
-        { paddingTop: insets.top, backgroundColor: theme.background },
+        {
+          paddingTop: insets.top,
+          backgroundColor: Color(theme.surface).alpha(0.82).string(),
+          borderBottomColor: Color(theme.outlineVariant).alpha(0.6).string(),
+        },
       ]}
     >
       <Text style={[styles.brand, { color: theme.onSurface }]}>
@@ -74,7 +79,7 @@ const MainTopBar = ({
       {action('server-network-outline', getString('opds.title'), () =>
         navigation.navigate('OPDS'),
       )}
-      {action('cog-outline', getString('common.settings'), () =>
+      {action('cog-outline', getString('more'), () =>
         navigation.navigate('BottomNavigator', { screen: 'More' }),
       )}
     </View>
@@ -171,7 +176,7 @@ const BottomNavigator = ({
             name="Updates"
             component={Updates}
             options={{
-              title: getString('updates'),
+              title: getString('updatesShort'),
             }}
           />
         ) : null}
@@ -226,6 +231,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingBottom: 4,
     minHeight: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   brand: {
     fontSize: 18,

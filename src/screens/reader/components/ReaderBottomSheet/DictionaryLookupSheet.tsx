@@ -234,7 +234,11 @@ const DictionaryLookupSheet = ({
         <Dialog.Description numberOfLines={3}>{text}</Dialog.Description>
       </Dialog.Header>
       <Dialog.Content>
-        <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <Text style={[styles.section, { color: theme.primary }]}>
             {getString('dictionary.localDefinitions')}
           </Text>
@@ -266,24 +270,24 @@ const DictionaryLookupSheet = ({
             </Text>
           )}
 
-          {shownTranslation ? (
+          {translation && translation.text === text ? (
             <View style={styles.result}>
               <Text style={[styles.section, { color: theme.primary }]}>
                 {getString('dictionary.translate')}
               </Text>
               <Text style={[styles.body, { color: theme.onSurfaceVariant }]}>
-                {shownTranslation}
+                {shownTranslation ?? getString('dictionary.noOnlineResults')}
               </Text>
             </View>
           ) : null}
 
-          {shownDefinition ? (
+          {onlineDefinition && onlineDefinition.text === text ? (
             <View style={styles.result}>
               <Text style={[styles.section, { color: theme.primary }]}>
                 {getString('dictionary.onlineDefinition')}
               </Text>
               <Text style={[styles.body, { color: theme.onSurfaceVariant }]}>
-                {shownDefinition}
+                {shownDefinition ?? getString('dictionary.noOnlineResults')}
               </Text>
             </View>
           ) : null}
@@ -345,7 +349,12 @@ const DictionaryLookupSheet = ({
                         })}`
                       : ''}
                   </Text>
-                  <Pressable onPress={() => handleRemove(dictionary.id)}>
+                  <Pressable
+                    onPress={() => handleRemove(dictionary.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={getString('common.remove')}
+                    style={styles.removeButton}
+                  >
                     <Text style={[styles.removeText, { color: theme.error }]}>
                       {getString('common.remove')}
                     </Text>
@@ -452,6 +461,7 @@ export default DictionaryLookupSheet;
 
 const styles = StyleSheet.create({
   scroll: {
+    flexShrink: 1,
     maxHeight: 420,
   },
   section: {
@@ -488,6 +498,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   actionText: {
     fontSize: 13,
@@ -511,6 +523,11 @@ const styles = StyleSheet.create({
   removeText: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  removeButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
   urlInput: {
     marginBottom: 10,

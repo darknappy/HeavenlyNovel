@@ -4,7 +4,6 @@ import { getString } from '@i18n/translations';
 
 import { List, SafeAreaView } from '@components';
 
-import { MoreHeader } from './components/MoreHeader';
 import { useLibrarySettings, useTheme } from '@hooks/persisted';
 import { useAppUpdateChecker } from '@components/AppUpdateChecker/useAppUpdateChecker';
 import AppUpdateDialog from '@components/AppUpdateChecker/AppUpdateDialog';
@@ -74,12 +73,6 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
   return (
     <SafeAreaView excludeTop excludeBottom>
       <ScrollView>
-        <MoreHeader
-          // status bar is translucent, text could be mess with it
-          title={''}
-          navigation={navigation}
-          theme={theme}
-        />
         <List.Section>
           <Pressable
             android_ripple={{ color: theme.rippleColor }}

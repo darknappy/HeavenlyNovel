@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 
 import { NovelCoverImage } from '@components';
+import { useNovelCoverLayoutValue } from '@components/NovelCoverLayoutContext';
+import { DisplayModes } from '@screens/library/constants/constants';
 import { getString } from '@i18n/translations';
 import type { DBNovelInfo, History, NovelInfo } from '@database/types';
 import type { ThemeColors } from '@theme/types';
@@ -14,6 +16,7 @@ export interface ContinueReadingItem {
 
 interface BookshelfHeaderProps {
   continueItems: ContinueReadingItem[];
+  hasNovels?: boolean;
   theme: ThemeColors;
   onOpenNovel: (novel: NovelInfo) => void;
   onContinue: (novel: NovelInfo, chapter: History) => void;
@@ -27,6 +30,7 @@ const QuickAction = ({
   icon,
   label,
   onPress,
+  disabled,
   theme,
 }: {
   icon:
@@ -36,16 +40,23 @@ const QuickAction = ({
     | 'server-network-outline';
   label: string;
   onPress: () => void;
+  disabled?: boolean;
   theme: ThemeColors;
 }) => (
   <Pressable
     onPress={onPress}
-    style={styles.quickAction}
+    disabled={disabled}
+    style={[styles.quickAction, disabled ? styles.quickActionDisabled : null]}
     accessibilityRole="button"
     accessibilityLabel={label}
+    accessibilityState={{ disabled: !!disabled }}
   >
     <View style={[styles.quickIcon, { backgroundColor: theme.surfaceVariant }]}>
-      <MaterialCommunityIcons name={icon} size={24} color={theme.primary} />
+      <MaterialCommunityIcons
+        name={icon}
+        size={24}
+        color={disabled ? theme.outline : theme.primary}
+      />
     </View>
     <Text
       style={[styles.quickLabel, { color: theme.onSurfaceVariant }]}
@@ -63,6 +74,7 @@ const QuickAction = ({
  */
 const BookshelfHeader = ({
   continueItems,
+  hasNovels = true,
   theme,
   onOpenNovel,
   onContinue,
@@ -70,121 +82,144 @@ const BookshelfHeader = ({
   onUpdateLibrary,
   onRandom,
   onOpenOpds,
-}: BookshelfHeaderProps) => (
-  <View style={styles.container}>
-    {continueItems.length ? (
-      <>
-        <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
-          {getString('libraryScreen.bookshelf.continueReading')}
-        </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.shelfContent}
-        >
-          {continueItems.map(({ novel, chapter }) => {
-            const total = novel.totalChapters ?? 0;
-            const unread = novel.chaptersUnread ?? 0;
-            const read = Math.max(0, total - unread);
-            const progress = total > 0 ? read / total : 0;
-            return (
-              <View key={novel.id} style={styles.shelfItem}>
-                <Pressable onPress={() => onOpenNovel(novel)}>
-                  <NovelCoverImage
-                    uri={novel.cover}
-                    theme={theme}
-                    iconSize={28}
-                    recyclingKey={`${novel.pluginId}:${novel.path}`}
-                    style={styles.shelfCover}
-                  />
-                </Pressable>
-                {chapter ? (
+}: BookshelfHeaderProps) => {
+  const { displayMode } = useNovelCoverLayoutValue();
+  return (
+    <View
+      style={[
+        styles.container,
+        displayMode !== DisplayModes.List ? styles.containerGrid : null,
+      ]}
+    >
+      {continueItems.length ? (
+        <>
+          <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+            {getString('libraryScreen.bookshelf.continueReading')}
+          </Text>
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.shelfContent}
+          >
+            {continueItems.map(({ novel, chapter }) => {
+              const total = novel.totalChapters ?? 0;
+              const unread = novel.chaptersUnread ?? 0;
+              const read = Math.max(0, total - unread);
+              const progress = total > 0 ? read / total : 0;
+              return (
+                <View key={novel.id} style={styles.shelfItem}>
+                  <View style={styles.coverWrap}>
+                    <Pressable
+                      onPress={() => onOpenNovel(novel)}
+                      accessibilityRole="button"
+                      accessibilityLabel={novel.name}
+                    >
+                      <NovelCoverImage
+                        uri={novel.cover}
+                        theme={theme}
+                        iconSize={28}
+                        style={styles.shelfCover}
+                      />
+                    </Pressable>
+                    {chapter ? (
+                      <Pressable
+                        onPress={() => onContinue(novel, chapter)}
+                        accessibilityRole="button"
+                        accessibilityLabel={getString('common.resume')}
+                        style={[
+                          styles.playButton,
+                          { backgroundColor: theme.primary },
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name="play"
+                          size={22}
+                          color={theme.onPrimary}
+                        />
+                      </Pressable>
+                    ) : null}
+                  </View>
                   <Pressable
-                    onPress={() => onContinue(novel, chapter)}
+                    onPress={() => onOpenNovel(novel)}
                     accessibilityRole="button"
-                    accessibilityLabel={getString('common.resume')}
-                    style={[
-                      styles.playButton,
-                      { backgroundColor: theme.primary },
-                    ]}
+                    accessibilityLabel={novel.name}
                   >
-                    <MaterialCommunityIcons
-                      name="play"
-                      size={22}
-                      color={theme.onPrimary}
-                    />
-                  </Pressable>
-                ) : null}
-                <Pressable onPress={() => onOpenNovel(novel)}>
-                  <Text
-                    style={[styles.shelfTitle, { color: theme.onSurface }]}
-                    numberOfLines={2}
-                  >
-                    {novel.name}
-                  </Text>
-                  <View
-                    style={[
-                      styles.progressTrack,
-                      { backgroundColor: theme.surfaceVariant },
-                    ]}
-                  >
+                    <Text
+                      style={[styles.shelfTitle, { color: theme.onSurface }]}
+                      numberOfLines={2}
+                    >
+                      {novel.name}
+                    </Text>
                     <View
                       style={[
-                        styles.progressFill,
-                        {
-                          backgroundColor: theme.primary,
-                          width: `${Math.min(1, progress) * 100}%`,
-                        },
+                        styles.progressTrack,
+                        { backgroundColor: theme.surfaceVariant },
                       ]}
-                    />
-                  </View>
-                  <Text
-                    style={[styles.shelfSub, { color: theme.onSurfaceVariant }]}
-                    numberOfLines={1}
-                  >
-                    {getString('libraryScreen.bookshelf.chaptersLeft', {
-                      count: unread,
-                    })}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          })}
-        </ScrollView>
-      </>
-    ) : null}
+                    >
+                      <View
+                        style={[
+                          styles.progressFill,
+                          {
+                            backgroundColor: theme.primary,
+                            width: `${Math.min(1, progress) * 100}%`,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.shelfSub,
+                        { color: theme.onSurfaceVariant },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {getString('libraryScreen.bookshelf.chaptersLeft', {
+                        count: unread,
+                      })}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </>
+      ) : null}
 
-    <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
-      {getString('libraryScreen.bookshelf.quickActions')}
-    </Text>
-    <View style={styles.quickRow}>
-      <QuickAction
-        icon="book-arrow-up-outline"
-        label={getString('libraryScreen.extraMenu.importEpub')}
-        onPress={onImport}
-        theme={theme}
-      />
-      <QuickAction
-        icon="cloud-refresh-outline"
-        label={getString('libraryScreen.extraMenu.updateLibrary')}
-        onPress={onUpdateLibrary}
-        theme={theme}
-      />
-      <QuickAction
-        icon="shuffle-variant"
-        label={getString('libraryScreen.extraMenu.openRandom')}
-        onPress={onRandom}
-        theme={theme}
-      />
-      <QuickAction
-        icon="server-network-outline"
-        label={getString('opds.title')}
-        onPress={onOpenOpds}
-        theme={theme}
-      />
+      <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+        {getString('libraryScreen.bookshelf.quickActions')}
+      </Text>
+      <View style={styles.quickRow}>
+        <QuickAction
+          icon="book-arrow-up-outline"
+          label={getString('libraryScreen.bookshelf.importShort')}
+          onPress={onImport}
+          theme={theme}
+        />
+        <QuickAction
+          icon="cloud-refresh-outline"
+          label={getString('libraryScreen.extraMenu.updateLibrary')}
+          onPress={onUpdateLibrary}
+          disabled={!hasNovels}
+          theme={theme}
+        />
+        <QuickAction
+          icon="shuffle-variant"
+          label={getString('libraryScreen.extraMenu.openRandom')}
+          onPress={onRandom}
+          disabled={!hasNovels}
+          theme={theme}
+        />
+        <QuickAction
+          icon="server-network-outline"
+          label={getString('opds.title')}
+          onPress={onOpenOpds}
+          theme={theme}
+        />
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 export default memo(BookshelfHeader);
 
@@ -193,6 +228,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 4,
+  },
+  containerGrid: {
+    paddingHorizontal: 12,
+  },
+  coverWrap: {
+    position: 'relative',
+  },
+  quickActionDisabled: {
+    opacity: 0.45,
   },
   sectionTitle: {
     fontSize: 17,
@@ -214,7 +258,7 @@ const styles = StyleSheet.create({
   playButton: {
     position: 'absolute',
     right: 8,
-    bottom: 64,
+    bottom: 8,
     width: 44,
     height: 44,
     borderRadius: 22,

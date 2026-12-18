@@ -561,7 +561,8 @@
       "chaptersLeft": {
         "one": "%{count} chapter left",
         "other": "%{count} chapters left"
-      }
+      },
+      "importShort": "Import"
     },
     "searchbar": "Search library"
   },
@@ -643,6 +644,7 @@
       "next": "Next chapter",
       "next10": "Next 10 chapters",
       "next5": "Next 5 chapters",
+      "redownload": "Re-download all chapters",
       "unread": "Unread"
     },
     "edit": {
@@ -699,7 +701,9 @@
     "tracked": "Tracked",
     "tracking": "Tracking",
     "unknownStatus": "Unknown status",
-    "updatedToast": "Updated %{name}"
+    "updatedToast": "Updated %{name}",
+    "downloadShort": "Download",
+    "translateShort": "Translate all"
   },
   "readerScreen": {
     "bottomSheet": {
@@ -1092,7 +1096,10 @@
         "title": "Veteran",
         "description": "Read in five different years."
       }
-    }
+    },
+    "emptyStateTitle": "No reading yet",
+    "emptyStateDesc": "Open a chapter and your reading time, streaks and achievements will appear here.",
+    "emptyStateCta": "Start reading"
   },
   "dictionary": {
     "title": "Look up",
@@ -1538,7 +1545,8 @@
     "downloadFailed": "Download failed",
     "loadFailed": "Couldn't load the catalog: %{error}",
     "invalidUrl": "Invalid server URL",
-    "emptyCatalog": "This catalog is empty."
+    "emptyCatalog": "This catalog is empty.",
+    "connecting": "Connecting…"
   },
   "translationErrors": {
     "providerStatus": "%{provider} responded %{status}",
@@ -1550,5 +1558,6 @@
     "googleUnexpected": "Google Translate returned an unexpected response",
     "libreUnexpected": "LibreTranslate returned an unexpected response",
     "microsoftUnexpected": "Edge Translator returned an unexpected response"
-  }
+  },
+  "updatesShort": "Updates"
 }

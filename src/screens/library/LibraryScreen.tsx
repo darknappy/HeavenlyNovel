@@ -333,6 +333,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
               !searchText && route.id === categories[0]?.id ? (
                 <BookshelfHeader
                   continueItems={continueItems}
+                  hasNovels={library.length > 0}
                   theme={theme}
                   onOpenNovel={item =>
                     navigation.navigate('ReaderStack', {
