@@ -90,6 +90,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
 
   const {
     deleteDownloadedChapters,
+    redownloadAllChapters,
     downloadAvailableChapters,
     downloadChapters,
     importAudiobook,
@@ -150,6 +151,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
             <NovelAppbar
               novel={novel}
               deleteChapters={deleteDownloadedChapters}
+              redownloadChapters={redownloadAllChapters}
               downloadChapters={downloadAvailableChapters}
               showEditInfoModal={showEditInfoModal}
               setCustomNovelCover={setCustomNovelCover}

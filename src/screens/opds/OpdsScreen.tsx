@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -74,8 +75,10 @@ const OpdsScreen = () => {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingDownload | null>(null);
   const settingsRef = useRef<OpdsSettings | undefined>(getOpdsSettings());
+  const lastAttemptedUrlRef = useRef('');
 
   const loadFeed = useCallback(async (url: string, pushHistory = true) => {
+    lastAttemptedUrlRef.current = url;
     setLoading(true);
     setLoadError(null);
     try {
@@ -195,8 +198,15 @@ const OpdsScreen = () => {
     const isPending = pending?.entry.id === item.id;
     const busy =
       downloadingId === item.id || downloadingId === `check-${item.id}`;
+    const navUrl =
+      item.navigationUrl && !download ? item.navigationUrl : undefined;
     return (
-      <View style={styles.entryRow}>
+      <Pressable
+        onPress={navUrl ? () => void loadFeed(navUrl) : undefined}
+        accessibilityRole={navUrl ? 'button' : undefined}
+        accessibilityLabel={navUrl ? item.title : undefined}
+        style={styles.entryRow}
+      >
         <NovelCoverImage
           uri={item.coverUrl ?? item.thumbnailUrl}
           theme={theme}
@@ -242,6 +252,8 @@ const OpdsScreen = () => {
               <View style={styles.pendingActions}>
                 <Pressable
                   disabled={downloadingId === item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={getString('opds.confirmDownload')}
                   onPress={() =>
                     void doDownload(pending.entry, pending.download)
                   }
@@ -261,6 +273,8 @@ const OpdsScreen = () => {
                 </Pressable>
                 <Pressable
                   disabled={downloadingId === item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={getString('dictionary.close')}
                   onPress={() => setPending(null)}
                   style={styles.cancelButton}
                 >
@@ -278,6 +292,8 @@ const OpdsScreen = () => {
           ) : download ? (
             <Pressable
               disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={getString('opds.download')}
               onPress={() => void handleDownloadPress(item)}
               style={[
                 styles.downloadButton,
@@ -303,20 +319,16 @@ const OpdsScreen = () => {
             </Text>
           ) : null}
         </View>
-        {item.navigationUrl && !download ? (
-          <Pressable
-            onPress={() => void loadFeed(item.navigationUrl as string)}
-            style={styles.entryChevron}
-            accessibilityRole="button"
-          >
+        {navUrl ? (
+          <View style={styles.entryChevron}>
             <MaterialCommunityIcons
               name="chevron-right"
               size={24}
               color={theme.outline}
             />
-          </Pressable>
+          </View>
         ) : null}
-      </View>
+      </Pressable>
     );
   };
 
@@ -327,6 +339,7 @@ const OpdsScreen = () => {
           onPress={handleBack}
           style={styles.headerButton}
           accessibilityRole="button"
+          accessibilityLabel={getString('common.back')}
         >
           <MaterialCommunityIcons
             name="arrow-left"
@@ -358,7 +371,10 @@ const OpdsScreen = () => {
       </View>
 
       {view === 'settings' ? (
-        <View style={styles.settingsForm}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.settingsForm}
+        >
           <Text style={[styles.help, { color: theme.onSurfaceVariant }]}>
             {getString('opds.serverHint')}
           </Text>
@@ -398,13 +414,14 @@ const OpdsScreen = () => {
           <Pressable
             disabled={loading}
             onPress={() => void handleSaveAndConnect()}
+            accessibilityRole="button"
             style={[styles.connectButton, { backgroundColor: theme.primary }]}
           >
             <Text
               style={[styles.connectButtonText, { color: theme.onPrimary }]}
             >
               {loading
-                ? getString('opds.downloading')
+                ? getString('opds.connecting')
                 : getString('opds.connect')}
             </Text>
           </Pressable>
@@ -413,7 +430,7 @@ const OpdsScreen = () => {
               {getString('opds.loadFailed', { error: loadError })}
             </Text>
           ) : null}
-        </View>
+        </ScrollView>
       ) : (
         <>
           {feed?.searchUrl ? (
@@ -435,6 +452,7 @@ const OpdsScreen = () => {
                   { backgroundColor: theme.primary },
                 ]}
                 accessibilityRole="button"
+                accessibilityLabel={getString('common.search')}
               >
                 <MaterialCommunityIcons
                   name="magnify"
@@ -454,7 +472,10 @@ const OpdsScreen = () => {
                 {getString('opds.loadFailed', { error: loadError })}
               </Text>
               <Pressable
-                onPress={() => void loadFeed(feedUrl || serverUrl, false)}
+                onPress={() =>
+                  void loadFeed(lastAttemptedUrlRef.current || feedUrl, false)
+                }
+                accessibilityRole="button"
                 style={[
                   styles.downloadButton,
                   { backgroundColor: theme.primary, marginTop: 12 },
@@ -609,7 +630,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   entryChevron: {
-    width: 40,
+    width: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -622,7 +643,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     marginTop: 8,
-    minHeight: 40,
+    minHeight: 44,
   },
   downloadButtonText: {
     fontSize: 13,
@@ -632,6 +653,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     justifyContent: 'center',
+    minHeight: 44,
   },
   cancelButtonText: {
     fontSize: 13,

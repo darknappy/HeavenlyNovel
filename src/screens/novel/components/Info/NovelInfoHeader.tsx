@@ -275,7 +275,7 @@ const NovelInfoHeader = ({
               <Pressable
                 onPress={onDownloadUnread}
                 accessibilityRole="button"
-                accessibilityLabel={getString('novelScreen.downloadUnread')}
+                accessibilityLabel={getString('novelScreen.downloadShort')}
                 style={[
                   styles.primaryAction,
                   {
@@ -296,7 +296,7 @@ const NovelInfoHeader = ({
                   ]}
                   numberOfLines={1}
                 >
-                  {getString('novelScreen.downloadUnread')}
+                  {getString('novelScreen.downloadShort')}
                 </Text>
               </Pressable>
             ) : null}
@@ -304,9 +304,7 @@ const NovelInfoHeader = ({
               <Pressable
                 onPress={onTranslateNovel}
                 accessibilityRole="button"
-                accessibilityLabel={getString(
-                  'novelTranslation.translateWhole',
-                )}
+                accessibilityLabel={getString('novelScreen.translateShort')}
                 style={[
                   styles.primaryAction,
                   {
@@ -327,7 +325,7 @@ const NovelInfoHeader = ({
                   ]}
                   numberOfLines={1}
                 >
-                  {getString('novelTranslation.translateWhole')}
+                  {getString('novelScreen.translateShort')}
                 </Text>
               </Pressable>
             ) : null}
@@ -440,5 +438,6 @@ const styles = StyleSheet.create({
   primaryActionText: {
     fontSize: 13,
     fontWeight: '600',
+    flexShrink: 1,
   },
 });

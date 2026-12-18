@@ -533,7 +533,8 @@
       "chaptersLeft": {
         "one": "Queda %{count} capítulo",
         "other": "Quedan %{count} capítulos"
-      }
+      },
+      "importShort": "Importar"
     },
     "searchbar": "Buscar en la biblioteca"
   },
@@ -612,6 +613,7 @@
       "next": "Next chapter",
       "next10": "Next 10 chapters",
       "next5": "Next 5 chapters",
+      "redownload": "Redescargar todos los capítulos",
       "unread": "Unread"
     },
     "edit": {
@@ -660,7 +662,9 @@
     "tracked": "Tracked",
     "tracking": "Tracking",
     "unknownStatus": "Unknown status",
-    "updatedToast": "Updated %{name}"
+    "updatedToast": "Updated %{name}",
+    "downloadShort": "Descargar",
+    "translateShort": "Traducir todo"
   },
   "readerScreen": {
     "bottomSheet": {
@@ -1036,7 +1040,10 @@
         "title": "Veterano",
         "description": "Lee en cinco años distintos."
       }
-    }
+    },
+    "emptyStateTitle": "Aún no hay lectura",
+    "emptyStateDesc": "Abre un capítulo y aquí aparecerán tu tiempo de lectura, rachas y logros.",
+    "emptyStateCta": "Empezar a leer"
   },
   "dictionary": {
     "title": "Consultar",
@@ -1447,6 +1454,8 @@
     "downloadFailed": "La descarga falló",
     "loadFailed": "No se pudo cargar el catálogo: %{error}",
     "invalidUrl": "URL del servidor no válida",
-    "emptyCatalog": "Este catálogo está vacío."
-  }
+    "emptyCatalog": "Este catálogo está vacío.",
+    "connecting": "Conectando…"
+  },
+  "updatesShort": "Novedades"
 }

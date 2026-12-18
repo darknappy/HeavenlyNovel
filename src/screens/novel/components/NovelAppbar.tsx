@@ -99,6 +99,7 @@ const NovelAppbar = ({
   isLocal,
   downloadChapters,
   deleteChapters,
+  redownloadChapters,
   showEditInfoModal,
   downloadCustomChapterModal,
   setCustomNovelCover,
@@ -119,6 +120,7 @@ const NovelAppbar = ({
   isLocal: boolean | undefined;
   downloadChapters: (amount: number | 'all' | 'unread') => void;
   deleteChapters: () => void;
+  redownloadChapters?: () => void;
   showEditInfoModal: React.Dispatch<React.SetStateAction<boolean>>;
   downloadCustomChapterModal: () => void;
   setCustomNovelCover: () => Promise<void>;
@@ -187,12 +189,25 @@ const NovelAppbar = ({
         label: getString('common.all'),
         onPress: () => downloadChapters('all'),
       },
+      ...(redownloadChapters
+        ? [
+            {
+              label: getString('novelScreen.download.redownload'),
+              onPress: () => redownloadChapters(),
+            },
+          ]
+        : []),
       {
         label: getString('novelScreen.download.delete'),
         onPress: () => deleteChapters(),
       },
     ];
-  }, [deleteChapters, downloadChapters, downloadCustomChapterModal]);
+  }, [
+    deleteChapters,
+    downloadChapters,
+    downloadCustomChapterModal,
+    redownloadChapters,
+  ]);
 
   const extraMenuItems = useMemo(() => {
     const items = [];

@@ -88,6 +88,28 @@ export const useNovelScreenActions = ({
     [chapters, downloadChapters, novel],
   );
 
+  /**
+   * Deletes every downloaded chapter file and queues the whole novel again,
+   * so broken/partial downloads (e.g. missing images) are fetched fresh.
+   */
+  const redownloadAllChapters = useCallback(async () => {
+    if (!novel) {
+      return;
+    }
+    try {
+      const downloaded = await getNovelDownloadedChapters(novel.id);
+      if (downloaded.length > 0) {
+        await deleteChapters(downloaded.map(chapter => chapter.id));
+      }
+      const all = await getAllUndownloadedChapters(novel.id);
+      if (all.length > 0) {
+        downloadChapters(novel, all);
+      }
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  }, [deleteChapters, downloadChapters, novel]);
+
   const deleteDownloadedChapters = useCallback(() => {
     if (!novel) {
       return;
@@ -362,6 +384,7 @@ export const useNovelScreenActions = ({
 
   return {
     deleteDownloadedChapters,
+    redownloadAllChapters,
     downloadAvailableChapters,
     downloadChapters,
     importAudiobook: importAudiobookForNovel,

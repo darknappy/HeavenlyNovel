@@ -14,6 +14,7 @@ import MaterialCommunityIcons from '@react-native-vector-icons/material-design-i
 
 import {
   Appbar,
+  EmptyView,
   ErrorScreenV2,
   LoadingScreenV2,
   NovelCoverImage,
@@ -358,7 +359,12 @@ const PeriodNovelRow = ({
   theme: ThemeColors;
   onPress: () => void;
 }) => (
-  <Pressable onPress={onPress} style={styles.periodRow}>
+  <Pressable
+    onPress={onPress}
+    style={styles.periodRow}
+    accessibilityRole="button"
+    accessibilityLabel={novel.name}
+  >
     <NovelCoverImage
       uri={novel.cover}
       theme={theme}
@@ -700,11 +706,13 @@ const ReadingInsightsScreen = ({
   if (error || !data || !derived || !yearSummary) {
     return (
       <SafeAreaView excludeTop excludeBottom>
-        <Appbar
-          title={getString('readingInsights.title')}
-          handleGoBack={showBackButton ? navigation.goBack : undefined}
-          theme={theme}
-        />
+        {showBackButton ? (
+          <Appbar
+            title={getString('readingInsights.title')}
+            handleGoBack={navigation.goBack}
+            theme={theme}
+          />
+        ) : null}
         <ErrorScreenV2
           error={error ?? new Error(getString('readingInsights.noData'))}
           actions={[
@@ -712,6 +720,35 @@ const ReadingInsightsScreen = ({
               iconName: 'refresh',
               title: getString('common.retry'),
               onPress: () => load(true),
+            },
+          ]}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (derived.totalSeconds === 0 && data.chaptersRead === 0) {
+    return (
+      <SafeAreaView excludeTop excludeBottom>
+        {showBackButton ? (
+          <Appbar
+            title={getString('readingInsights.title')}
+            handleGoBack={navigation.goBack}
+            theme={theme}
+          />
+        ) : null}
+        <EmptyView
+          theme={theme}
+          icon="book-open-page-variant-outline"
+          description={getString('readingInsights.emptyStateDesc')}
+          actions={[
+            {
+              iconName: 'play',
+              title: getString('readingInsights.emptyStateCta'),
+              onPress: () =>
+                navigation.navigate('BottomNavigator', {
+                  screen: 'Library',
+                }),
             },
           ]}
         />
@@ -796,6 +833,8 @@ const ReadingInsightsScreen = ({
               <Pressable
                 key={option.id}
                 onPress={() => setLast7Mode(option.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.toggleChip,
                   {
@@ -1648,6 +1687,8 @@ const ReadingInsightsScreen = ({
             <Pressable
               key={option.id}
               onPress={() => setFilter(option.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               style={[
                 styles.filterChip,
                 {
@@ -1677,11 +1718,13 @@ const ReadingInsightsScreen = ({
 
   return (
     <SafeAreaView excludeTop excludeBottom>
-      <Appbar
-        title={getString('readingInsights.title')}
-        handleGoBack={showBackButton ? navigation.goBack : undefined}
-        theme={theme}
-      />
+      {showBackButton ? (
+        <Appbar
+          title={getString('readingInsights.title')}
+          handleGoBack={navigation.goBack}
+          theme={theme}
+        />
+      ) : null}
       <FlatList
         data={filteredAchievements}
         renderItem={({ item }) => (
@@ -1793,9 +1836,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stepperButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1901,9 +1944,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   yearButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1961,6 +2004,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   filterChipText: {
     fontSize: 12,
@@ -2030,6 +2075,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   toggleChipText: {
     fontSize: 12,
@@ -2073,6 +2120,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginBottom: 16,
     alignSelf: 'flex-start',
+    minHeight: 44,
   },
   shelfToggleText: {
     fontSize: 13,

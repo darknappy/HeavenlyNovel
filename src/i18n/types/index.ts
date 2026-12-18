@@ -486,6 +486,7 @@ export interface StringMap {
   'libraryScreen.bookshelf.quickActions': 'string';
   'libraryScreen.bookshelf.chaptersLeft.one': 'string';
   'libraryScreen.bookshelf.chaptersLeft.other': 'string';
+  'libraryScreen.bookshelf.importShort': 'string';
   'libraryScreen.searchbar': 'string';
   'more': 'string';
   'moreScreen.downloadOnly': 'string';
@@ -549,6 +550,7 @@ export interface StringMap {
   'novelScreen.download.next': 'string';
   'novelScreen.download.next10': 'string';
   'novelScreen.download.next5': 'string';
+  'novelScreen.download.redownload': 'string';
   'novelScreen.download.unread': 'string';
   'novelScreen.edit.addTag': 'string';
   'novelScreen.edit.author': 'string';
@@ -595,6 +597,8 @@ export interface StringMap {
   'novelScreen.tracking': 'string';
   'novelScreen.unknownStatus': 'string';
   'novelScreen.updatedToast': 'string';
+  'novelScreen.downloadShort': 'string';
+  'novelScreen.translateShort': 'string';
   'readerScreen.bottomSheet.alignCenter': 'string';
   'readerScreen.bottomSheet.alignJustify': 'string';
   'readerScreen.bottomSheet.alignLeft': 'string';
@@ -856,6 +860,9 @@ export interface StringMap {
   'readingInsights.achievements.anniversary.description': 'string';
   'readingInsights.achievements.veteran.title': 'string';
   'readingInsights.achievements.veteran.description': 'string';
+  'readingInsights.emptyStateTitle': 'string';
+  'readingInsights.emptyStateDesc': 'string';
+  'readingInsights.emptyStateCta': 'string';
   'dictionary.title': 'string';
   'dictionary.localDefinitions': 'string';
   'dictionary.noLocalResults': 'string';
@@ -1236,6 +1243,7 @@ export interface StringMap {
   'opds.loadFailed': 'string';
   'opds.invalidUrl': 'string';
   'opds.emptyCatalog': 'string';
+  'opds.connecting': 'string';
   'translationErrors.providerStatus': 'string';
   'translationErrors.emptyTranslation': 'string';
   'translationErrors.missingGeminiKey': 'string';
@@ -1245,4 +1253,5 @@ export interface StringMap {
   'translationErrors.googleUnexpected': 'string';
   'translationErrors.libreUnexpected': 'string';
   'translationErrors.microsoftUnexpected': 'string';
+  'updatesShort': 'string';
 }
