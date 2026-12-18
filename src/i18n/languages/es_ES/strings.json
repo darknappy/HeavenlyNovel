@@ -1532,7 +1532,10 @@
     "loadFailed": "No se pudo cargar el catálogo: %{error}",
     "invalidUrl": "URL del servidor no válida",
     "emptyCatalog": "Este catálogo está vacío.",
-    "connecting": "Conectando…"
+    "connecting": "Conectando…",
+    "discoverServer": "Buscar en mi red local",
+    "discovering": "Buscando…",
+    "discoverNone": "Ningún servidor OPDS encontrado en esta red"
   },
   "updatesShort": "Novedades",
   "upcomingScreen": {

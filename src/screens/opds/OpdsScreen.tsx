@@ -20,13 +20,16 @@ import { getErrorMessage } from '@utils/error';
 import { showToast } from '@utils/showToast';
 import {
   buildOpdsSearchUrl,
+  discoverOpdsServers,
   downloadEntry,
+  extractUrlSuffix,
   fetchFeed,
   getOpdsRemoteSize,
   getOpdsSettings,
   pickOpdsDownload,
   resolveOpdsUrl,
   saveOpdsSettings,
+  type DiscoveredServer,
   type OpdsDownloadLink,
   type OpdsEntry,
   type OpdsFeed,
@@ -74,6 +77,8 @@ const OpdsScreen = () => {
   const [searchText, setSearchText] = useState('');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingDownload | null>(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [discovered, setDiscovered] = useState<DiscoveredServer[]>([]);
   const settingsRef = useRef<OpdsSettings | undefined>(getOpdsSettings());
   const lastAttemptedUrlRef = useRef('');
 
@@ -103,6 +108,22 @@ const OpdsScreen = () => {
     // Only on mount: later loads are user-driven.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleDiscover = useCallback(async () => {
+    setDiscovering(true);
+    try {
+      const suffix = extractUrlSuffix(
+        serverUrl || settingsRef.current?.serverUrl || '',
+      );
+      const servers = await discoverOpdsServers({ suffix });
+      setDiscovered(servers);
+      if (!servers.length) {
+        showToast(getString('opds.discoverNone'));
+      }
+    } finally {
+      setDiscovering(false);
+    }
+  }, [serverUrl]);
 
   const handleSaveAndConnect = useCallback(async () => {
     let saved: OpdsSettings;
@@ -390,6 +411,52 @@ const OpdsScreen = () => {
             style={styles.input}
             theme={{ colors: { background: theme.surface } }}
           />
+          <Pressable
+            disabled={discovering}
+            onPress={() => void handleDiscover()}
+            accessibilityRole="button"
+            style={[
+              styles.discoverButton,
+              { borderColor: theme.outlineVariant },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="magnify"
+              size={18}
+              color={theme.primary}
+            />
+            <Text style={[styles.discoverButtonText, { color: theme.primary }]}>
+              {discovering
+                ? getString('opds.discovering')
+                : getString('opds.discoverServer')}
+            </Text>
+            {discovering ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : null}
+          </Pressable>
+          {discovered.map(server => (
+            <Pressable
+              key={server.url}
+              onPress={() => setServerUrl(server.url)}
+              accessibilityRole="button"
+              style={[
+                styles.discoveredRow,
+                { backgroundColor: theme.surfaceVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="server-network-outline"
+                size={20}
+                color={theme.primary}
+              />
+              <Text
+                style={[styles.discoveredUrl, { color: theme.onSurface }]}
+                numberOfLines={1}
+              >
+                {server.url}
+              </Text>
+            </Pressable>
+          ))}
           <TextInput
             mode="outlined"
             label={getString('opds.username')}
@@ -574,6 +641,33 @@ const styles = StyleSheet.create({
   connectButtonText: {
     fontSize: 15,
     fontWeight: '700',
+  },
+  discoverButton: {
+    alignItems: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    marginBottom: 12,
+    paddingVertical: 10,
+  },
+  discoverButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  discoveredRow: {
+    alignItems: 'center',
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  discoveredUrl: {
+    flex: 1,
+    fontSize: 13,
   },
   errorText: {
     fontSize: 13,

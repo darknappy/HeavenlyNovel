@@ -1559,7 +1559,10 @@
     "loadFailed": "Couldn't load the catalog: %{error}",
     "invalidUrl": "Invalid server URL",
     "emptyCatalog": "This catalog is empty.",
-    "connecting": "Connecting…"
+    "connecting": "Connecting…",
+    "discoverServer": "Find on my network",
+    "discovering": "Searching…",
+    "discoverNone": "No OPDS server found on this network"
   },
   "translationErrors": {
     "providerStatus": "%{provider} responded %{status}",

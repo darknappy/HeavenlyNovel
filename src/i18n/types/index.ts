@@ -1253,6 +1253,9 @@ export interface StringMap {
   'opds.invalidUrl': 'string';
   'opds.emptyCatalog': 'string';
   'opds.connecting': 'string';
+  'opds.discoverServer': 'string';
+  'opds.discovering': 'string';
+  'opds.discoverNone': 'string';
   'translationErrors.providerStatus': 'string';
   'translationErrors.emptyTranslation': 'string';
   'translationErrors.missingGeminiKey': 'string';
