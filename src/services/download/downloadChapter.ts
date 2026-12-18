@@ -1,7 +1,5 @@
-import * as cheerio from 'cheerio';
 import { NOVEL_STORAGE } from '@utils/Storages';
 import { Plugin, PluginError } from '@plugins/types';
-import { downloadFile } from '@plugins/helpers/fetch';
 import { getPlugin } from '@plugins/pluginManager';
 import { getString } from '@i18n/translations';
 import { getChapter } from '@database/queries/ChapterQueries';
@@ -18,8 +16,8 @@ import type {
 import NativeFile from '@modules/native-file';
 import { eq } from 'drizzle-orm';
 import { parseDownloadCheckpoint } from './downloadCheckpoint';
+import { localizeChapterImages } from './localizeChapterImages';
 
-const IMAGE_DOWNLOAD_CONCURRENCY = 4;
 // Network latency dominates a chapter download, so a few requests in flight
 // keep the connection busy. The configurable cooldown still spaces out the
 // request starts, which caps how hard we hit each source.
@@ -54,68 +52,16 @@ const downloadFiles = async (
     novelId,
     chapterId,
   });
-  const loadedCheerio = cheerio.load(html);
-  const imgs = loadedCheerio('img').toArray();
-  const imageDownloads = new Map<
-    string,
-    Promise<{ fileurl?: string; error?: string }>
-  >();
-  let nextImageJob = 0;
-  let nextImageFile = 0;
-
-  const downloadNextImage = async () => {
-    while (nextImageJob < imgs.length) {
-      const imageIndex = nextImageJob++;
-      const elem = loadedCheerio(imgs[imageIndex]);
-      const url = elem.attr('src');
-      if (!url) {
-        continue;
-      }
-
-      let absoluteURL: string;
-      try {
-        const parsed = new URL(url, plugin.site);
-        // Inline images (data:) must stay in the HTML; file:// and blob:
-        // sources cannot be fetched by the native downloader either.
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          continue;
-        }
-        absoluteURL = parsed.href;
-      } catch {
-        continue;
-      }
-
-      let download = imageDownloads.get(absoluteURL);
-      if (!download) {
-        const fileurl = `${folder}/${nextImageFile++}.b64.png`;
-        download = downloadFile(
-          absoluteURL,
-          fileurl,
-          plugin.imageRequestInit,
-        ).then(
-          () => ({ fileurl }),
-          error => ({ error: String(error) }),
-        );
-        imageDownloads.set(absoluteURL, download);
-      }
-
-      // Repeated images (ads, decorations) are fetched once and reused.
-      const result = await download;
-      if (result.fileurl) {
-        elem.attr('src', 'file://' + result.fileurl);
-      } else {
-        elem.attr('alt', result.error ?? '');
-      }
-    }
-  };
-
-  await Promise.all(
-    Array.from(
-      { length: Math.min(IMAGE_DOWNLOAD_CONCURRENCY, imgs.length) },
-      downloadNextImage,
-    ),
-  );
-  await NativeFile.writeFile(folder + '/index.html', loadedCheerio.html());
+  // Localize remote images (src, srcset, lazy data-* attributes and
+  // <picture> sources) next to index.html so the downloaded chapter
+  // renders offline. A failed image keeps its remote URL; it never
+  // fails the chapter download.
+  const localizedHtml = await localizeChapterImages(html, {
+    site: plugin.site,
+    folder,
+    imageRequestInit: plugin.imageRequestInit,
+  });
+  await NativeFile.writeFile(folder + '/index.html', localizedHtml);
 };
 
 /**

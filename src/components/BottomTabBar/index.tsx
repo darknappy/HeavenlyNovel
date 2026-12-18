@@ -1,6 +1,6 @@
 import React from 'react';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ThemeColors } from '@theme/types';
 import Animated from 'react-native-reanimated';
 import Color from 'color';
@@ -104,7 +104,27 @@ function CustomBottomTabBar({
                 ]}
               />
               {renderIcon({ color: iconColor, route })}
+              {options.tabBarBadge != null && options.tabBarBadge !== '' ? (
+                <View style={[styles.badge, { backgroundColor: theme.error }]}>
+                  <Text style={[styles.badgeText, { color: theme.onError }]}>
+                    {String(options.tabBarBadge)}
+                  </Text>
+                </View>
+              ) : null}
             </View>
+            {typeof options.title === 'string' ? (
+              <Text
+                style={[
+                  styles.label,
+                  {
+                    color: isFocused ? theme.onSurface : theme.onSurfaceVariant,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {options.title}
+              </Text>
+            ) : null}
           </Pressable>
         );
       })}
@@ -144,5 +164,25 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: 16,
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 3,
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '700',
   },
 });

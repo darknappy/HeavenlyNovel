@@ -1,5 +1,8 @@
 import { useCallback, useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import Library from '../screens/library/LibraryScreen';
 import Updates from '../screens/updates/UpdatesScreen';
@@ -14,17 +17,78 @@ import {
   useFilteredInstalledPlugins,
   useTheme,
 } from '@hooks/persisted';
-import { BottomNavigatorParamList } from './types';
+import { BottomNavigatorParamList, RootStackParamList } from './types';
 import Icon from '@react-native-vector-icons/material-design-icons';
 import { MaterialDesignIconName } from '@type/icon';
 import { BottomTabBar } from '@components';
+import type { ThemeColors } from '@theme/types';
+
+type BottomNavigatorNavigationProps = NativeStackScreenProps<
+  RootStackParamList,
+  'BottomNavigator'
+>['navigation'];
+
+/**
+ * Persistent top bar shared by every main tab (Melo-style): the brand on the
+ * left and the same action cluster on the top right — global search, the
+ * OPDS/Kavita catalog and settings — so those options stay in the same
+ * place no matter which menu you are in.
+ */
+const MainTopBar = ({
+  navigation,
+  theme,
+}: {
+  navigation: BottomNavigatorNavigationProps;
+  theme: ThemeColors;
+}) => {
+  const insets = useSafeAreaInsets();
+  const action = (
+    icon: MaterialDesignIconName,
+    label: string,
+    onPress: () => void,
+  ) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={styles.topBarButton}
+    >
+      <Icon name={icon} size={24} color={theme.onSurface} />
+    </Pressable>
+  );
+
+  return (
+    <View
+      style={[
+        styles.topBar,
+        { paddingTop: insets.top, backgroundColor: theme.background },
+      ]}
+    >
+      <Text style={[styles.brand, { color: theme.onSurface }]}>
+        Heavenly Novel
+      </Text>
+      <View style={styles.topBarSpacer} />
+      {action('magnify', getString('common.search'), () =>
+        navigation.navigate('GlobalSearchScreen', {}),
+      )}
+      {action('server-network-outline', getString('opds.title'), () =>
+        navigation.navigate('OPDS'),
+      )}
+      {action('cog-outline', getString('common.settings'), () =>
+        navigation.navigate('BottomNavigator', { screen: 'More' }),
+      )}
+    </View>
+  );
+};
 
 const Tab = createBottomTabNavigator<BottomNavigatorParamList>();
 
 // Reading summary is its own tab, so it never shows a back button there.
 const ReadingInsightsTab = () => <ReadingInsights showBackButton={false} />;
 
-const BottomNavigator = () => {
+const BottomNavigator = ({
+  navigation,
+}: NativeStackScreenProps<RootStackParamList, 'BottomNavigator'>) => {
   const theme = useTheme();
 
   const {
@@ -78,73 +142,104 @@ const BottomNavigator = () => {
   );
 
   return (
-    <Tab.Navigator
-      screenOptions={() => ({
-        headerShown: false,
-        animation: 'fade',
-        transitionSpec: reduceAppAnimations
-          ? { animation: 'timing', config: { duration: 0 } }
-          : undefined,
-        lazy: true,
-        tabBarBadgeStyle: {
-          backgroundColor: theme.error,
-          color: theme.onError,
-        },
-      })}
-      tabBar={renderTabBar}
-    >
-      <Tab.Screen
-        name="Library"
-        component={Library}
-        options={{
-          title: getString('library'),
-        }}
-      />
-      {showUpdatesTab ? (
-        <Tab.Screen
-          name="Updates"
-          component={Updates}
-          options={{
-            title: getString('updates'),
-          }}
-        />
-      ) : null}
-      {showHistoryTab ? (
-        <Tab.Screen
-          name="History"
-          component={History}
-          options={{
-            title: getString('history'),
-          }}
-        />
-      ) : null}
-      <Tab.Screen
-        name="Browse"
-        component={Browse}
-        options={{
-          title: getString('browse'),
-          freezeOnBlur: false,
-          tabBarBadge: pluginsWithUpdate
-            ? pluginsWithUpdate.toString()
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <MainTopBar navigation={navigation} theme={theme} />
+      <Tab.Navigator
+        screenOptions={() => ({
+          headerShown: false,
+          animation: 'fade',
+          transitionSpec: reduceAppAnimations
+            ? { animation: 'timing', config: { duration: 0 } }
             : undefined,
-        }}
-      />
-      <Tab.Screen
-        name="ReadingInsights"
-        component={ReadingInsightsTab}
-        options={{
-          title: 'Resumen',
-        }}
-      />
-      <Tab.Screen
-        name="More"
-        component={More}
-        options={{
-          title: getString('more'),
-        }}
-      />
-    </Tab.Navigator>
+          lazy: true,
+          tabBarBadgeStyle: {
+            backgroundColor: theme.error,
+            color: theme.onError,
+          },
+        })}
+        tabBar={renderTabBar}
+      >
+        <Tab.Screen
+          name="Library"
+          component={Library}
+          options={{
+            title: getString('library'),
+          }}
+        />
+        {showUpdatesTab ? (
+          <Tab.Screen
+            name="Updates"
+            component={Updates}
+            options={{
+              title: getString('updates'),
+            }}
+          />
+        ) : null}
+        {showHistoryTab ? (
+          <Tab.Screen
+            name="History"
+            component={History}
+            options={{
+              title: getString('history'),
+            }}
+          />
+        ) : null}
+        <Tab.Screen
+          name="Browse"
+          component={Browse}
+          options={{
+            title: getString('browse'),
+            freezeOnBlur: false,
+            tabBarBadge: pluginsWithUpdate
+              ? pluginsWithUpdate.toString()
+              : undefined,
+          }}
+        />
+        <Tab.Screen
+          name="ReadingInsights"
+          component={ReadingInsightsTab}
+          options={{
+            title: getString('readingInsights.tabTitle'),
+          }}
+        />
+        <Tab.Screen
+          name="More"
+          component={More}
+          options={{
+            title: getString('more'),
+          }}
+        />
+      </Tab.Navigator>
+    </View>
   );
 };
 
 export default BottomNavigator;
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingBottom: 4,
+    minHeight: 56,
+  },
+  brand: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+    marginLeft: 8,
+  },
+  topBarSpacer: {
+    flex: 1,
+  },
+  topBarButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

@@ -16,7 +16,6 @@ import SettingsCustomCode from '@screens/settings/SettingsCustomCodeScreen';
 import CodeSnippetsScreen from '@screens/settings/SettingsCustomCodeScreen/CodeSnippetsScreen';
 import RespositorySettings from '@screens/settings/SettingsRepositoryScreen/SettingsRepositoryScreen';
 import LibrarySettings from '@screens/settings/SettingsLibraryScreen/SettingsLibraryScreen';
-import StatsScreen from '@screens/StatsScreen/StatsScreen';
 import GenreTaxonomyScreen from '@screens/settings/SettingsTaxonomyScreen/SettingsTaxonomyScreen';
 import TranslationSettings from '@screens/settings/SettingsTranslationScreen/SettingsTranslationScreen';
 import { MoreStackParamList, SettingsStackParamList } from './types';
@@ -76,7 +75,6 @@ const MoreStack = () => {
       <Stack.Screen name="TaskQueue" component={TaskQueue} />
       <Stack.Screen name="Downloads" component={Downloads} />
       <Stack.Screen name="Categories" component={CategoriesScreen} />
-      <Stack.Screen name="Statistics" component={StatsScreen} />
     </Stack.Navigator>
   );
 };

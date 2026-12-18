@@ -36,6 +36,18 @@ window.textRemover = new (function () {
         },
         reader.strings.replaceText,
       ),
+      button(
+        {
+          type: 'button',
+          onclick: e => {
+            if (reader.hidden.val) {
+              e.stopPropagation();
+            }
+            lookUpSelectedText();
+          },
+        },
+        reader.strings.lookUpText || 'Define',
+      ),
     );
 
     document.body.appendChild(selectionUI);
@@ -143,6 +155,17 @@ window.textRemover = new (function () {
     }
     hideSelectionUI();
     window.getSelection().removeAllRanges();
+  }
+
+  function lookUpSelectedText() {
+    const selectedText = getSelectedText();
+    if (selectedText) {
+      reader.post({
+        type: 'text-action',
+        data: { lookup: selectedText },
+      });
+    }
+    hideSelectionUI();
   }
 
   function replaceSelectedText() {

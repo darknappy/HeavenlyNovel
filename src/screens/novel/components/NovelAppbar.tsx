@@ -213,28 +213,28 @@ const NovelAppbar = ({
 
     if (showGlossaryModal) {
       items.push({
-        label: 'Glosario',
+        label: getString('novelTranslation.glossary'),
         onPress: showGlossaryModal,
       });
     }
 
     if (importAudiobook) {
       items.push({
-        label: 'Importar audiolibro',
+        label: getString('novelTranslation.importAudiobook'),
         onPress: importAudiobook,
       });
     }
 
     if (translateNovel) {
       items.push({
-        label: 'Traducir novela completa',
+        label: getString('novelTranslation.translateWhole'),
         onPress: translateNovel,
       });
     }
 
     if (regenerateTranslations) {
       items.push({
-        label: 'Regenerar traducción (aplica el glosario)',
+        label: getString('novelTranslation.regenerateWithGlossary'),
         onPress: regenerateTranslations,
       });
     }

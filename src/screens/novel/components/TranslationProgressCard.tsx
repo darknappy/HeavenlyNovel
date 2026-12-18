@@ -10,12 +10,7 @@ import {
   getNovelTranslationProgressKey,
   type NovelTranslationProgress,
 } from '@services/backgroundTasks';
-
-const STATUS_LABELS: Record<NovelTranslationProgress['state'], string> = {
-  queued: 'En cola',
-  running: 'Traduciendo',
-  paused: 'En pausa',
-};
+import { getString } from '@i18n/translations';
 
 interface TranslationProgressCardProps {
   novelId: number;
@@ -38,6 +33,12 @@ const TranslationProgressCard = ({ novelId }: TranslationProgressCardProps) => {
     }
   }, [progressKey]);
 
+  const statusLabels: Record<NovelTranslationProgress['state'], string> = {
+    queued: getString('novelTranslation.queued'),
+    running: getString('novelTranslation.translating'),
+    paused: getString('novelTranslation.paused'),
+  };
+
   if (!progress) {
     return null;
   }
@@ -57,32 +58,32 @@ const TranslationProgressCard = ({ novelId }: TranslationProgressCardProps) => {
       <View style={styles.header}>
         <View style={styles.titles}>
           <Text style={[styles.title, { color: theme.onSurface }]}>
-            Traducción de la novela
+            {getString('novelTranslation.cardTitle')}
           </Text>
           <Text style={[styles.status, { color: theme.onSurfaceVariant }]}>
-            {`${STATUS_LABELS[progress.state]} · ${
+            {`${statusLabels[progress.state]} · ${
               progress.totalChapters
-            } capítulos`}
+            } ${getString('novelScreen.chapters')}`}
           </Text>
         </View>
         <View style={styles.actions}>
           {progress.state === 'paused' ? (
             <IconButtonV2
-              accessibilityLabel="Reanudar traducción"
+              accessibilityLabel={getString('novelTranslation.resume')}
               name="play"
               onPress={() => void backgroundTasks.resume(progress.id)}
               theme={theme}
             />
           ) : (
             <IconButtonV2
-              accessibilityLabel="Pausar traducción"
+              accessibilityLabel={getString('novelTranslation.pause')}
               name="pause"
               onPress={() => void backgroundTasks.pause(progress.id)}
               theme={theme}
             />
           )}
           <IconButtonV2
-            accessibilityLabel="Cancelar traducción"
+            accessibilityLabel={getString('novelTranslation.cancel')}
             name="close"
             onPress={() => setConfirmCancel(true)}
             theme={theme}
@@ -112,16 +113,16 @@ const TranslationProgressCard = ({ novelId }: TranslationProgressCardProps) => {
       </Text>
 
       <ConfirmationDialog
-        title="Cancelar traducción"
-        message="Se detendrá la traducción de esta novela. Los capítulos ya traducidos se conservarán."
+        title={getString('novelTranslation.cancelConfirm')}
+        message={getString('novelTranslation.cancelMessage')}
         visible={confirmCancel}
         onDismiss={() => setConfirmCancel(false)}
         onConfirm={() => {
           setConfirmCancel(false);
           void backgroundTasks.cancel(progress.id);
         }}
-        confirmLabel="Cancelar traducción"
-        cancelLabel="Continuar"
+        confirmLabel={getString('novelTranslation.cancel')}
+        cancelLabel={getString('novelTranslation.keepGoing')}
       />
     </View>
   );

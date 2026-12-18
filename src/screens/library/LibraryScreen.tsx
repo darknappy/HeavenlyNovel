@@ -30,6 +30,9 @@ import {
   TopTabBar,
 } from '@components/index';
 import { LibraryView } from './components/LibraryListView';
+import BookshelfHeader, {
+  type ContinueReadingItem,
+} from './components/BookshelfHeader';
 import LibraryBottomSheet from './components/LibraryBottomSheet/LibraryBottomSheet';
 import { Banner } from './components/Banner';
 import { Actionbar } from '@components/Actionbar/Actionbar';
@@ -112,6 +115,38 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     history.forEach(chapter => chapters.set(chapter.novelId, chapter));
     return chapters;
   }, [history]);
+
+  // Bookshelf "continue reading" shelf: most recently read novels that still
+  // have unread chapters, in history (most recent first) order.
+  const continueItems = useMemo<ContinueReadingItem[]>(() => {
+    const byId = new Map(library.map(novel => [novel.id, novel]));
+    const seen = new Set<number>();
+    const items: ContinueReadingItem[] = [];
+    for (const chapter of history) {
+      const found = byId.get(chapter.novelId);
+      if (!found || seen.has(found.id)) {
+        continue;
+      }
+      seen.add(found.id);
+      // Library rows carry the precomputed chapter counters from the DB.
+      const novel = found as typeof found & {
+        totalChapters?: number | null;
+        chaptersUnread?: number | null;
+      };
+      const unread = novel.chaptersUnread ?? 0;
+      const total = novel.totalChapters ?? 0;
+      if (total > 0 && unread > 0 && unread < total) {
+        items.push({
+          novel: novel as ContinueReadingItem['novel'],
+          chapter,
+        });
+      }
+      if (items.length >= 8) {
+        break;
+      }
+    }
+    return items;
+  }, [history, library]);
 
   const layout = useWindowDimensions();
 
@@ -294,6 +329,32 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
             navigation={navigation}
             historyByNovelId={historyByNovelId}
             showContinueReadingButton={showContinueReadingButton}
+            listHeader={
+              !searchText && route.id === categories[0]?.id ? (
+                <BookshelfHeader
+                  continueItems={continueItems}
+                  theme={theme}
+                  onOpenNovel={item =>
+                    navigation.navigate('ReaderStack', {
+                      screen: 'Novel',
+                      params: item,
+                    })
+                  }
+                  onContinue={(item, chapter) =>
+                    navigation.navigate('ReaderStack', {
+                      screen: 'Chapter',
+                      params: { novel: item, chapter },
+                    })
+                  }
+                  onImport={pickAndImport}
+                  onUpdateLibrary={() =>
+                    backgroundTasks.enqueue({ name: 'UPDATE_LIBRARY' })
+                  }
+                  onRandom={openRandom}
+                  onOpenOpds={() => navigation.navigate('OPDS')}
+                />
+              ) : undefined
+            }
           />
         </>
       );
@@ -307,6 +368,10 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       searchText,
       searchLower,
       styles.globalSearchBtn,
+      categories,
+      continueItems,
+      openRandom,
+      theme,
     ],
   );
 
@@ -486,7 +551,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   );
 
   return (
-    <SafeAreaView excludeBottom>
+    <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
         searchText={searchText}
         clearSearchbar={clearSearchbar}

@@ -30,7 +30,12 @@ jest.mock('@plugins/helpers/fetch', () => ({
   downloadFile: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@plugins/pluginManager', () => ({
-  getPlugin: () => ({ id: 'source', parseChapter: mockParseChapter }),
+  getPlugin: () => ({
+    id: 'source',
+    site: 'https://source.example',
+    imageRequestInit: { headers: { Referer: 'https://source.example/' } },
+    parseChapter: mockParseChapter,
+  }),
 }));
 jest.mock('@utils/sleep', () => ({
   sleep: jest.fn().mockResolvedValue(undefined),
@@ -202,7 +207,7 @@ describe('chapter images', () => {
     expect(downloadFile).toHaveBeenCalledWith(
       'https://source.example/cover.png',
       expect.stringMatching(/\/1\/0\.b64\.png$/),
-      undefined,
+      { headers: { Referer: 'https://source.example/' } },
     );
 
     const html = jest
@@ -210,6 +215,72 @@ describe('chapter images', () => {
       .mock.calls.find(([path]) => String(path).endsWith('/index.html'))?.[1];
     expect(html).toContain('data:image/png;base64,AAAA');
     expect(html?.match(/file:\/\/[^"]*\/1\/0\.b64\.png/g)).toHaveLength(2);
+  });
+
+  const downloadSingleChapter = () =>
+    downloadChapters(
+      {
+        novelName: 'Images',
+        novelId: 1,
+        chapters: [{ chapterId: 1, chapterName: 'Chapter 1' }],
+      },
+      jest.fn(),
+      { postWarning: jest.fn(), updateCheckpoint: jest.fn() },
+    );
+
+  const writtenHtml = () =>
+    jest
+      .mocked(NativeFile.writeFile)
+      .mock.calls.find(([path]) => String(path).endsWith('/index.html'))?.[1];
+
+  it('localizes srcset, data-src and protocol-relative images', async () => {
+    mockParseChapter.mockResolvedValue(
+      '<img srcset="//cdn.example/a.jpg 480w, /img/b.jpg 800w">' +
+        '<img data-src="https://cdn.example/c.jpg">',
+    );
+
+    await downloadSingleChapter();
+
+    expect(downloadFile).toHaveBeenCalledTimes(3);
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/a.jpg',
+      expect.stringMatching(/\/1\/0\.b64\.png$/),
+      expect.anything(),
+    );
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://source.example/img/b.jpg',
+      expect.stringMatching(/\/1\/1\.b64\.png$/),
+      expect.anything(),
+    );
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/c.jpg',
+      expect.stringMatching(/\/1\/2\.b64\.png$/),
+      expect.anything(),
+    );
+
+    const html = writtenHtml();
+    expect(html).toMatch(
+      /srcset="file:\/\/[^"]*\/1\/0\.b64\.png 480w, file:\/\/[^"]*\/1\/1\.b64\.png 800w"/,
+    );
+    expect(html).toContain('/1/2.b64.png');
+  });
+
+  it('keeps the chapter when an image download fails, leaving the remote URL', async () => {
+    mockParseChapter.mockResolvedValue(
+      '<img src="https://cdn.example/missing.jpg" alt="cover">' +
+        '<img src="https://cdn.example/ok.jpg">',
+    );
+    jest
+      .mocked(downloadFile)
+      .mockRejectedValueOnce(new Error('HTTP 404'))
+      .mockResolvedValue(undefined);
+
+    await expect(downloadSingleChapter()).resolves.toBeUndefined();
+
+    const html = writtenHtml();
+    expect(html).toContain('src="https://cdn.example/missing.jpg"');
+    expect(html).toContain('alt="cover"');
+    expect(html).toContain('/1/1.b64.png');
   });
 });
 

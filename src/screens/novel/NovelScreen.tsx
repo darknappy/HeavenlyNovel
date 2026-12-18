@@ -217,6 +217,8 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
                 deleteDownloadSnackbar={deleteDownloadsSnackbar}
                 onRefresh={onRefresh}
                 updating={updating}
+                onDownloadUnread={() => downloadAvailableChapters('unread')}
+                onTranslateNovel={translateNovel}
               />
             </Suspense>
           )}
@@ -276,16 +278,16 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
                 downloadChapters={downloadChapters}
               />
               <ConfirmationDialog
-                title="Regenerar traducción"
-                message="Se borrarán las traducciones guardadas de esta novela y se volverán a generar todos los capítulos con el glosario actual. El lector mostrará el texto nuevo al volver a abrir cada capítulo."
+                title={getString('novelTranslation.regenerateTitle')}
+                message={getString('novelTranslation.regenerateMessage')}
                 visible={regenerateConfirm}
                 onDismiss={() => setRegenerateConfirm(false)}
                 onConfirm={() => {
                   setRegenerateConfirm(false);
                   void regenerateTranslations();
                 }}
-                confirmLabel="Regenerar"
-                cancelLabel="Cancelar"
+                confirmLabel={getString('novelTranslation.regenerate')}
+                cancelLabel={getString('common.cancel')}
               />
             </>
           ) : null}

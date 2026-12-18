@@ -1,14 +1,21 @@
 import { getMMKVObject, setMMKVObject } from '@utils/mmkv/mmkv';
 
 import {
+  annualGoalPace,
   bestDailyStreakRange,
   buildAchievements,
   buildAchievementMetrics,
+  computeGoalStreaks,
+  computeHabits,
   computeRecords,
   computeWeeklyStreaks,
   getReadingGoals,
+  initializeSeenAchievements,
+  markAchievementsSeen,
   setReadingGoals,
+  summarizeCurrentWeek,
   summarizeLast7,
+  summarizeWeeks,
   summarizeYear,
   type ReadingDayInput,
 } from '../index';
@@ -70,7 +77,11 @@ describe('reading insights summaries', () => {
     expect(summary.previousSeconds).toBe(7200);
     expect(summary.deltaPercent).toBe(-25);
     expect(summary.days).toHaveLength(7);
-    expect(summary.days[6]).toEqual({ day: '2026-01-07', seconds: 3600 });
+    expect(summary.days[6]).toEqual({
+      day: '2026-01-07',
+      seconds: 3600,
+      chapters: 4,
+    });
   });
 
   it('counts weekly streaks even when the current week has no reading yet', () => {
@@ -134,6 +145,16 @@ describe('reading insights achievements', () => {
     const achievements = buildAchievements(metrics);
     const byId = new Map(achievements.map(entry => [entry.id, entry]));
 
+    expect(achievements.length).toBeGreaterThan(0);
+    expect(
+      achievements.every(
+        entry =>
+          entry.title.trim().length > 0 &&
+          entry.description.trim().length > 0 &&
+          !entry.title.includes('readingInsights.achievements'),
+      ),
+    ).toBe(true);
+
     expect(metrics.perfectMonth).toBe(true);
     expect(byId.get('perfect_month')?.unlocked).toBe(true);
     expect(byId.get('night_owl')?.unlocked).toBe(true);
@@ -161,12 +182,17 @@ describe('reading goals', () => {
   });
 
   it('defaults to 30 minutes a day and 12 novels a year', () => {
-    expect(getReadingGoals()).toEqual({ dailyMinutes: 30, yearlyNovels: 12 });
+    expect(getReadingGoals()).toEqual({
+      dailyMinutes: 30,
+      weeklyMinutes: 180,
+      yearlyNovels: 12,
+    });
   });
 
   it('clamps stored goals', () => {
     expect(setReadingGoals({ dailyMinutes: 1, yearlyNovels: 0 })).toEqual({
       dailyMinutes: 5,
+      weeklyMinutes: 180,
       yearlyNovels: 1,
     });
     expect(setReadingGoals({ dailyMinutes: 9999 })).toMatchObject({
@@ -174,3 +200,116 @@ describe('reading goals', () => {
     });
   });
 });
+
+describe('reading insights trends, habits and goal streaks', () => {
+  it('summarizes the last 8 Monday-start weeks', () => {
+    // 2026-01-07 is Wednesday; its week starts Monday 2026-01-05.
+    const weeks = summarizeWeeks(
+      [day('2026-01-05', 3600), day('2025-12-29', 1800)],
+      [
+        { day: '2026-01-05', chapters: 2 },
+        { day: '2025-12-30', chapters: 1 },
+      ],
+      '2026-01-07',
+    );
+    expect(weeks).toHaveLength(8);
+    expect(weeks[7]).toMatchObject({
+      weekStart: '2026-01-05',
+      seconds: 3600,
+      chapters: 2,
+      elapsedDays: 3,
+    });
+    expect(weeks[6]).toMatchObject({
+      weekStart: '2025-12-29',
+      seconds: 1800,
+      chapters: 1,
+      elapsedDays: 7,
+    });
+  });
+
+  it('sums the current week from Monday to today', () => {
+    expect(
+      summarizeCurrentWeek(
+        [
+          day('2026-01-05', 600),
+          day('2026-01-07', 1200),
+          day('2026-01-04', 9999),
+        ],
+        '2026-01-07',
+      ),
+    ).toEqual({ weekStart: '2026-01-05', seconds: 1800 });
+  });
+
+  it('counts goal streaks without breaking on the unfinished current period', () => {
+    // Daily goal 30 min: met Mon and Tue, today (Wed) not yet.
+    const streaks = computeGoalStreaks(
+      [
+        day('2026-01-05', 1800),
+        day('2026-01-06', 2400),
+        day('2025-12-29', 3600),
+      ],
+      1800,
+      3600,
+      '2026-01-07',
+    );
+    expect(streaks.daily.current).toBe(2);
+    expect(streaks.daily.best).toBe(2);
+    // Weekly goal 1 h: last week met (1 h), current week has 1.5 h -> met too.
+    expect(streaks.weekly.current).toBe(2);
+  });
+
+  it('describes habits by weekday and hour band', () => {
+    const chaptersByHour = Array.from({ length: 24 }, () => 0);
+    chaptersByHour[14] = 5;
+    chaptersByHour[15] = 3;
+    const habits = computeHabits(
+      // 2026-01-03 is Saturday, 2026-01-05 is Monday.
+      [day('2026-01-03', 3600), day('2026-01-05', 1800)],
+      chaptersByHour,
+    );
+    expect(habits.weekdaySeconds[5]).toBe(3600);
+    expect(habits.weekdaySeconds[0]).toBe(1800);
+    expect(habits.averageSecondsPerActiveDay).toBe(2700);
+    expect(habits.weekendPercent).toBe(67);
+    expect(habits.peakTwoHourStart).toBe(14);
+    expect(habits.peakSixHourBand).toBe(2);
+  });
+
+  it('computes annual goal pace against the elapsed year', () => {
+    const pace = annualGoalPace(3, 12, '2026-07-02');
+    expect(pace.remaining).toBe(9);
+    expect(pace.percent).toBeCloseTo(0.25);
+    // 182 of 365 days elapsed -> expected is 5.98, so 3 is behind.
+    expect(pace.onTrack).toBe(false);
+    expect(annualGoalPace(7, 12, '2026-07-02').onTrack).toBe(true);
+  });
+
+  it('baselines seen achievements once, then marks new ones', () => {
+    expect(initializeSeenAchievements(['a', 'b'])).toMatchObject({
+      a: expect.any(Number),
+      b: expect.any(Number),
+    });
+    // A second call keeps the baseline instead of re-starring everything.
+    expect(initializeSeenAchievements(['a', 'b', 'c'])).not.toHaveProperty('c');
+    const seen = markAchievementsSeen(['a', 'c']);
+    expect(seen).toMatchObject({
+      a: expect.any(Number),
+      c: expect.any(Number),
+    });
+  });
+
+  beforeEach(() => {
+    storageReset();
+  });
+});
+
+let storageValue: unknown;
+const storageReset = () => {
+  storageValue = undefined;
+  getStored.mockReset();
+  setStored.mockReset();
+  getStored.mockImplementation(() => storageValue);
+  setStored.mockImplementation((_key, value) => {
+    storageValue = value;
+  });
+};

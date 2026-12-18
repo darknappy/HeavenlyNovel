@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@hooks/persisted';
+import { getString } from '@i18n/translations';
 import { getErrorMessage } from '@utils/error';
 import { showToast } from '@utils/showToast';
 import { releaseKokoroPipeline } from '@services/tts/kokoro';
@@ -46,16 +47,18 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
         return;
       }
       if (result.status === 'unsupported') {
-        showToast(
-          'No se detectaron archivos de Kokoro ni Supertonic en esa carpeta.',
-        );
+        showToast(getString('tts.manual.noFilesFound'));
         return;
       }
 
       releaseProvider(result.model.provider);
       refresh();
       onChanged?.();
-      showToast(`Modelo ${PROVIDER_LABELS[result.model.provider]} importado.`);
+      showToast(
+        getString('tts.manual.importedToast', {
+          model: PROVIDER_LABELS[result.model.provider],
+        }),
+      );
     } catch (error) {
       showToast(getErrorMessage(error));
     } finally {
@@ -69,7 +72,11 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
       releaseProvider(provider);
       refresh();
       onChanged?.();
-      showToast(`Modelo ${PROVIDER_LABELS[provider]} manual eliminado.`);
+      showToast(
+        getString('tts.manual.removedToast', {
+          model: PROVIDER_LABELS[provider],
+        }),
+      );
     },
     [onChanged, refresh],
   );
@@ -89,12 +96,10 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
       ]}
     >
       <Text style={[styles.title, { color: theme.onSurface }]}>
-        Modelos locales manuales
+        {getString('tts.manual.title')}
       </Text>
       <Text style={[styles.description, { color: theme.onSurfaceVariant }]}>
-        Si descargaste Kokoro o Supertonic por tu cuenta, selecciona la carpeta
-        donde están los archivos. Se detecta el modelo y se copia al
-        almacenamiento de la app.
+        {getString('tts.manual.description')}
       </Text>
 
       <Pressable
@@ -106,7 +111,9 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
         ]}
       >
         <Text style={[styles.buttonText, { color: theme.onPrimary }]}>
-          {importing ? 'Importando…' : 'Importar desde carpeta'}
+          {importing
+            ? getString('tts.manual.importing')
+            : getString('tts.manual.importButton')}
         </Text>
       </Pressable>
 
@@ -115,11 +122,13 @@ const TtsManualModelsSection = ({ onChanged }: { onChanged?: () => void }) => {
           {imported.map(provider => (
             <View key={provider} style={styles.importedRow}>
               <Text style={[styles.importedText, { color: theme.primary }]}>
-                {PROVIDER_LABELS[provider]} · modelo manual importado
+                {getString('tts.manual.importedRow', {
+                  model: PROVIDER_LABELS[provider],
+                })}
               </Text>
               <Pressable onPress={() => handleRemove(provider)}>
                 <Text style={[styles.removeText, { color: theme.error }]}>
-                  Quitar
+                  {getString('common.remove')}
                 </Text>
               </Pressable>
             </View>

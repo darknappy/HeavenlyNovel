@@ -15,6 +15,7 @@ export type ChapterPayload = {
     retry: string;
     removeText: string;
     replaceText: string;
+    lookUpText: string;
   };
   nextChapterScreenVisible: boolean;
 };
@@ -41,6 +42,7 @@ export const buildChapterPayload = ({
     retry: getString('common.retry'),
     removeText: getString('common.remove'),
     replaceText: getString('customCodeSettings.replace'),
+    lookUpText: getString('readerScreen.lookUpText'),
   },
   nextChapterScreenVisible,
 });

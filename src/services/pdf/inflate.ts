@@ -7,6 +7,8 @@
  * blocks, stored blocks) and only decodes; it never compresses.
  */
 
+import { getString } from '@i18n/translations';
+
 const LENGTH_BASE = [
   3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67,
   83, 99, 115, 131, 163, 195, 227, 258,
@@ -40,7 +42,7 @@ class BitReader {
     }
     while (this.count < size) {
       if (this.position >= this.data.length) {
-        throw new Error('Fin del flujo comprimido');
+        throw new Error(getString('pdfImport.corruptFile'));
       }
       this.buffer |= this.data[this.position++] << this.count;
       this.count += 8;
@@ -96,7 +98,7 @@ class Huffman {
       code <<= 1;
     }
 
-    throw new Error('Código Huffman inválido');
+    throw new Error(getString('pdfImport.corruptFile'));
   }
 }
 
@@ -125,7 +127,7 @@ class ByteSink {
 
   copy(distance: number, length: number): void {
     if (distance > this.length) {
-      throw new Error('Distancia de compresión inválida');
+      throw new Error(getString('pdfImport.corruptFile'));
     }
     this.ensure(length);
     for (let i = 0; i < length; i++) {
@@ -174,7 +176,7 @@ const readDynamicTables = (reader: BitReader): [Huffman, Huffman] => {
       lengths[index++] = symbol;
     } else if (symbol === 16) {
       if (index === 0) {
-        throw new Error('Repetición sin longitud previa');
+        throw new Error(getString('pdfImport.corruptFile'));
       }
       const previous = lengths[index - 1];
       const repeat = 3 + reader.bits(2);
@@ -208,7 +210,7 @@ export const inflateRaw = (data: Uint8Array): Uint8Array => {
       const length = reader.bits(16);
       const inverse = reader.bits(16);
       if ((length ^ 0xffff) !== inverse) {
-        throw new Error('Bloque almacenado inválido');
+        throw new Error(getString('pdfImport.corruptFile'));
       }
       for (let i = 0; i < length; i++) {
         sink.push(reader.bits(8));
@@ -217,7 +219,7 @@ export const inflateRaw = (data: Uint8Array): Uint8Array => {
     }
 
     if (type === 3) {
-      throw new Error('Tipo de bloque reservado');
+      throw new Error(getString('pdfImport.corruptFile'));
     }
 
     const [literalCode, distanceCode] =
@@ -235,13 +237,13 @@ export const inflateRaw = (data: Uint8Array): Uint8Array => {
 
       const lengthIndex = symbol - 257;
       if (lengthIndex >= LENGTH_BASE.length) {
-        throw new Error('Longitud de compresión inválida');
+        throw new Error(getString('pdfImport.corruptFile'));
       }
       const length =
         LENGTH_BASE[lengthIndex] + reader.bits(LENGTH_EXTRA[lengthIndex]);
       const distanceSymbol = distanceCode.decode(reader);
       if (distanceSymbol >= DIST_BASE.length) {
-        throw new Error('Distancia de compresión inválida');
+        throw new Error(getString('pdfImport.corruptFile'));
       }
       const distance =
         DIST_BASE[distanceSymbol] + reader.bits(DIST_EXTRA[distanceSymbol]);
@@ -270,4 +272,264 @@ export const inflateZlib = (data: Uint8Array): Uint8Array | undefined => {
   } catch {
     return undefined;
   }
+};
+
+/** Decodes an ASCII85 stream (PDF variant: `z` shorthand, optional `<~`/`~>`). */
+export const decodeAscii85 = (data: Uint8Array): Uint8Array => {
+  const out: number[] = [];
+  let group: number[] = [];
+
+  const flush = (partial: boolean) => {
+    if (!group.length) {
+      return;
+    }
+    const padded = partial
+      ? [...group, ...Array.from({ length: 5 - group.length }, () => 117)]
+      : group;
+    const value = padded.reduce((acc, byte) => acc * 85 + (byte - 33), 0);
+    const bytes = [
+      (value >>> 24) & 0xff,
+      (value >>> 16) & 0xff,
+      (value >>> 8) & 0xff,
+      value & 0xff,
+    ];
+    out.push(...(partial ? bytes.slice(0, group.length - 1) : bytes));
+    group = [];
+  };
+
+  for (let i = 0; i < data.length; i++) {
+    const byte = data[i];
+    if (byte === 126 && data[i + 1] === 62) {
+      break;
+    }
+    if (byte === 122 && !group.length) {
+      out.push(0, 0, 0, 0);
+      continue;
+    }
+    if (byte === 60 && data[i + 1] === 126) {
+      i++;
+      continue;
+    }
+    if (byte <= 32) {
+      continue;
+    }
+    group.push(byte);
+    if (group.length === 5) {
+      flush(false);
+    }
+  }
+  flush(true);
+  return Uint8Array.from(out);
+};
+
+/** Decodes an ASCII hex stream (`>` ends the data, odd nibble is padded). */
+export const decodeAsciiHex = (data: Uint8Array): Uint8Array => {
+  const out: number[] = [];
+  let high = -1;
+  for (const byte of data) {
+    if (byte === 62) {
+      break;
+    }
+    const nibble =
+      byte >= 48 && byte <= 57
+        ? byte - 48
+        : byte >= 65 && byte <= 70
+        ? byte - 55
+        : byte >= 97 && byte <= 102
+        ? byte - 87
+        : -1;
+    if (nibble < 0) {
+      continue;
+    }
+    if (high < 0) {
+      high = nibble;
+    } else {
+      out.push((high << 4) | nibble);
+      high = -1;
+    }
+  }
+  if (high >= 0) {
+    out.push(high << 4);
+  }
+  return Uint8Array.from(out);
+};
+
+/** Decodes a PDF RunLength stream. */
+export const decodeRunLength = (data: Uint8Array): Uint8Array => {
+  const out: number[] = [];
+  let i = 0;
+  while (i < data.length) {
+    const length = data[i++];
+    if (length === 128) {
+      break;
+    }
+    if (length < 128) {
+      const count = length + 1;
+      out.push(...data.subarray(i, i + count));
+      i += count;
+    } else {
+      const byte = data[i++];
+      for (let repeat = 0; repeat < 257 - length; repeat++) {
+        out.push(byte);
+      }
+    }
+  }
+  return Uint8Array.from(out);
+};
+
+/** Decodes PDF LZW (early-change code width growth). */
+export const decodeLzw = (
+  data: Uint8Array,
+  earlyChange = 1,
+): Uint8Array | undefined => {
+  const CLEAR = 256;
+  const EOD = 257;
+  let table: number[][] = [];
+  let codeWidth = 9;
+  let nextCode = 258;
+  let previous: number[] | undefined;
+
+  const reset = () => {
+    table = Array.from({ length: 256 }, (_, i) => [i]);
+    table.push([], []);
+    codeWidth = 9;
+    nextCode = 258;
+    previous = undefined;
+  };
+  reset();
+
+  const out: number[] = [];
+  let bitBuffer = 0;
+  let bitCount = 0;
+  let pos = 0;
+  const readCode = (): number | null => {
+    while (bitCount < codeWidth && pos < data.length) {
+      bitBuffer = (bitBuffer << 8) | data[pos++];
+      bitCount += 8;
+    }
+    if (bitCount < codeWidth) {
+      return null;
+    }
+    bitCount -= codeWidth;
+    const code = (bitBuffer >> bitCount) & ((1 << codeWidth) - 1);
+    bitBuffer &= (1 << bitCount) - 1;
+    return code;
+  };
+
+  for (;;) {
+    const code = readCode();
+    if (code === null || code === EOD) {
+      break;
+    }
+    if (code === CLEAR) {
+      reset();
+      continue;
+    }
+    let entry: number[];
+    if (table[code]) {
+      entry = table[code];
+    } else if (code === nextCode && previous) {
+      entry = [...previous, previous[0]];
+    } else {
+      return undefined;
+    }
+    out.push(...entry);
+    if (previous) {
+      table[nextCode++] = [...previous, entry[0]];
+      const limit = earlyChange === 1 ? (1 << codeWidth) - 1 : 1 << codeWidth;
+      if (nextCode > limit && codeWidth < 12) {
+        codeWidth++;
+      }
+    }
+    previous = entry;
+  }
+  return Uint8Array.from(out);
+};
+
+export interface PdfPredictorOptions {
+  predictor: number;
+  columns?: number;
+  colors?: number;
+  bitsPerComponent?: number;
+}
+
+/**
+ * Undoes a PDF DecodeParms predictor after Flate/LZW decoding. Predictor 2
+ * is TIFF horizontal differencing; 10+ is PNG row filters (the norm for
+ * xref and object streams in modern PDFs). Only 8-bit components are
+ * reconstructed; other depths are returned unchanged.
+ */
+export const applyPdfPredictor = (
+  data: Uint8Array,
+  options: PdfPredictorOptions,
+): Uint8Array => {
+  const { predictor } = options;
+  if (predictor <= 1) {
+    return data;
+  }
+  const columns = Math.max(1, options.columns ?? 1);
+  const colors = Math.max(1, options.colors ?? 1);
+  const bitsPerComponent = options.bitsPerComponent ?? 8;
+  if (bitsPerComponent !== 8) {
+    return data;
+  }
+  const rowSize = colors * columns;
+  const bpp = colors;
+
+  if (predictor === 2) {
+    const out = Uint8Array.from(data);
+    for (let rowStart = 0; rowStart < out.length; rowStart += rowSize) {
+      for (
+        let i = rowStart + bpp;
+        i < Math.min(rowStart + rowSize, out.length);
+        i++
+      ) {
+        out[i] = (out[i] + out[i - bpp]) & 0xff;
+      }
+    }
+    return out;
+  }
+
+  if (predictor >= 10) {
+    const stride = rowSize + 1;
+    const rows = Math.floor(data.length / stride);
+    const out = new Uint8Array(rows * rowSize);
+    for (let row = 0; row < rows; row++) {
+      const filter = data[row * stride];
+      const srcStart = row * stride + 1;
+      const dstStart = row * rowSize;
+      const prevStart = dstStart - rowSize;
+      for (let i = 0; i < rowSize; i++) {
+        const left = i >= bpp ? out[dstStart + i - bpp] : 0;
+        const up = row > 0 ? out[prevStart + i] : 0;
+        const upLeft = row > 0 && i >= bpp ? out[prevStart + i - bpp] : 0;
+        let value = data[srcStart + i];
+        switch (filter) {
+          case 1:
+            value += left;
+            break;
+          case 2:
+            value += up;
+            break;
+          case 3:
+            value += Math.floor((left + up) / 2);
+            break;
+          case 4: {
+            const p = left + up - upLeft;
+            const pa = Math.abs(p - left);
+            const pb = Math.abs(p - up);
+            const pc = Math.abs(p - upLeft);
+            value += pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+            break;
+          }
+          default:
+            break;
+        }
+        out[dstStart + i] = value & 0xff;
+      }
+    }
+    return out;
+  }
+
+  return data;
 };

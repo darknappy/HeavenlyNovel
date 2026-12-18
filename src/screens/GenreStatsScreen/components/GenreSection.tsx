@@ -8,7 +8,7 @@ import MaterialCommunityIcons from '@react-native-vector-icons/material-design-i
 import { getString } from '@i18n/translations';
 import GenreRow from './GenreRow';
 import NovelCarousel from './NovelCarousel';
-import AnimatedHeight from '@screens/StatsScreen/components/AnimatedHeight';
+import AnimatedHeight from '@components/AnimatedHeight';
 import type { ThemeColors } from '@theme/types';
 import type { GenreTreeNode } from '../utils';
 import type { NovelWithGenres } from '@database/queries/StatsQueries';

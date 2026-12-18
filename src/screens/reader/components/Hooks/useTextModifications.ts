@@ -13,6 +13,7 @@ export default function useTextModifications(
   const [pendingTextAction, setPendingTextAction] = useState<TextAction | null>(
     null,
   );
+  const [lookupText, setLookupText] = useState<string | null>(null);
   const [replacementText, setReplacementText] = useState('');
 
   const { setChapterReaderSettings, ...readerSettings } =
@@ -69,12 +70,23 @@ export default function useTextModifications(
     dismissTextAction();
   }
 
+  function dismissLookup() {
+    setLookupText(null);
+    webViewRef.current?.injectJavaScript(
+      'window.textRemover?.reset?.(); true;',
+    );
+  }
+
   function eventTextAction(event: WebViewPostEvent) {
     if (!event.data || typeof event.data !== 'object') return;
 
     const [type, text] = Object.entries(event.data)[0] ?? [];
-    if (type !== 'remove' && type !== 'replace') return;
     if (typeof text !== 'string' || !text.trim()) return;
+    if (type === 'lookup') {
+      setLookupText(current => current ?? text);
+      return;
+    }
+    if (type !== 'remove' && type !== 'replace') return;
 
     setPendingTextAction(current => current ?? { type, text });
   }
@@ -82,6 +94,8 @@ export default function useTextModifications(
   return {
     html,
     pendingTextAction,
+    lookupText,
+    dismissLookup,
     replacementText,
     setReplacementText,
     confirmTextAction,

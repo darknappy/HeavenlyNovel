@@ -60,6 +60,8 @@ type NovelScreenListProps = {
   deleteDownloadSnackbar?: UseBooleanReturnType;
   onRefresh: () => void;
   updating: boolean;
+  onDownloadUnread?: () => void;
+  onTranslateNovel?: () => void;
 };
 
 const NO_CHAPTERS: ChapterInfo[] = [];
@@ -81,6 +83,8 @@ const NovelScreenList = ({
   deleteDownloadSnackbar,
   onRefresh,
   updating,
+  onDownloadUnread,
+  onTranslateNovel,
 }: NovelScreenListProps) => {
   const chapters = useNovelValue('chapters');
   const fetching = useNovelValue('fetching');
@@ -417,6 +421,8 @@ const NovelScreenList = ({
           theme={theme}
           totalChapters={batchInformation.totalChapters}
           trackerSheetRef={trackerSheetRef}
+          onDownloadUnread={onDownloadUnread}
+          onTranslateNovel={onTranslateNovel}
         />
         {typeof novel.id === 'number' ? (
           <TranslationProgressCard novelId={novel.id} />
@@ -441,6 +447,8 @@ const NovelScreenList = ({
       batchInformation.totalChapters,
       paginationControl,
       showSkeleton,
+      onDownloadUnread,
+      onTranslateNovel,
     ],
   );
 

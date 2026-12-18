@@ -18,7 +18,7 @@ import color from 'color';
 
 import { useTheme, useTranslationSettings } from '@hooks/persisted';
 import { mapSupertonicLanguage } from '@services/tts/supertonic/text';
-import { getString } from '@i18n/translations';
+import { getString, localization } from '@i18n/translations';
 
 import { INSTALLED_PLUGINS_KEY, getPlugin } from '@plugins/pluginManager';
 import type { Plugin, PluginItem } from '@plugins/types';
@@ -49,6 +49,7 @@ import useTextModifications from './Hooks/useTextModifications';
 import { buildTtsQueueFromHtml } from '../utils/ttsQueue';
 import { applyTextModifications } from '@utils/customCode';
 import TtsSleepTimerDialog from './TtsSleepTimerDialog';
+import DictionaryLookupSheet from './ReaderBottomSheet/DictionaryLookupSheet';
 import {
   ChapterPayload,
   ReaderShellKey,
@@ -346,6 +347,8 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
   const {
     html: processedHtml,
     pendingTextAction,
+    lookupText,
+    dismissLookup,
     replacementText,
     setReplacementText,
     confirmTextAction,
@@ -777,9 +780,14 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       body: shellPlugin?.imageRequestInit?.body,
       html: `
         <!DOCTYPE html>
-          <html dir="${shell.readerDir}" class="${
-        chapterGeneralSettings.pageReaderDisableAnimation ? 'no-animation' : ''
-      }">
+          <html lang="${localization.split(/[-_]/)[0]}" dir="${
+        shell.readerDir
+      }" class="${[
+        chapterGeneralSettings.pageReaderDisableAnimation ? 'no-animation' : '',
+        initialReaderSettings.textAlign === 'justify' ? 'justify-text' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}">
             <head>
               <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
               <link rel="stylesheet" href="${assetsUriPrefix}/css/index.css">
@@ -1252,6 +1260,11 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
           </Dialog.Action>
         </Dialog.Actions>
       </Dialog.Root>
+      <DictionaryLookupSheet
+        visible={lookupText !== null}
+        text={lookupText ?? ''}
+        onDismiss={dismissLookup}
+      />
       <TtsSleepTimerDialog
         autoPageAdvance={readerSettings.tts?.autoPageAdvance === true}
         onCancel={cancelSleepTimer}

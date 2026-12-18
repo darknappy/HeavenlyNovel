@@ -72,7 +72,7 @@ describe('extractPdfBook', () => {
 
     expect(book.title).toBe('Mi Novela');
     expect(book.author).toBe('Autora');
-    expect(book.chapters[0]?.name).toBe('Parte 1');
+    expect(book.chapters[0]?.name).toBe('Part 1');
     expect(book.chapters[0]?.text).toContain('Primera linea de la novela');
     expect(book.chapters[0]?.text).toContain('Un parrafo final');
   });

@@ -1,3 +1,5 @@
+import { getString } from '@i18n/translations';
+
 import { fetchWithRetry } from '../utils';
 
 const MICROSOFT_ENDPOINT = 'https://edge.microsoft.com/translate/translatetext';
@@ -58,7 +60,12 @@ export const translateWithMicrosoftBatch = async (
   );
 
   if (!response.ok) {
-    throw new Error(`Edge Translator respondió ${response.status}`);
+    throw new Error(
+      getString('translationErrors.providerStatus', {
+        provider: 'Edge Translator',
+        status: response.status,
+      }),
+    );
   }
 
   const data = (await response.json()) as MicrosoftResponseItem[];
@@ -67,7 +74,11 @@ export const translateWithMicrosoftBatch = async (
   });
 
   if (results.some((value, index) => !value.trim() && texts[index].trim())) {
-    throw new Error('Edge Translator devolvió una traducción vacía');
+    throw new Error(
+      getString('translationErrors.emptyTranslation', {
+        provider: 'Edge Translator',
+      }),
+    );
   }
 
   return results;

@@ -133,16 +133,17 @@ const ReaderAppbar = ({
             style={[styles.title, { color: theme.onSurface }]}
             numberOfLines={1}
           >
-            {novel.name}
+            {chapter.name}
           </Text>
           <Text
             style={[styles.subtitle, { color: theme.onSurfaceVariant }]}
             numberOfLines={1}
           >
-            {chapter.name}
+            {novel.name}
           </Text>
         </View>
         <IconButtonV2
+          accessibilityLabel={getString('common.search')}
           name={searchVisible ? 'close' : 'magnify'}
           size={24}
           padding={12}
@@ -152,7 +153,9 @@ const ReaderAppbar = ({
         />
         <IconButtonV2
           accessibilityLabel={
-            isTranslated ? 'Mostrar texto original' : 'Traducir capítulo'
+            isTranslated
+              ? getString('readerScreen.showOriginalText')
+              : getString('readerScreen.translateChapter')
           }
           name="translate"
           size={24}
@@ -165,6 +168,7 @@ const ReaderAppbar = ({
           theme={theme}
         />
         <IconButtonV2
+          accessibilityLabel={getString('readerScreen.bookmark')}
           name={bookmarked ? 'bookmark' : 'bookmark-outline'}
           size={24}
           padding={12}

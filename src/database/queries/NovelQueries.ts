@@ -399,12 +399,16 @@ export const restoreLibrary = async (novel: NovelInfo) => {
 };
 
 export const updateNovelInfo = async (info: NovelInfo) => {
+  // An empty cover in the incoming info means "not provided" (partial or
+  // stale snapshots), never "delete the stored cover". Omitting the key
+  // keeps whatever cover the novel already has.
+  const cover = info.cover?.trim() ? info.cover : undefined;
   await dbManager.write(async tx => {
     await tx
       .update(novelSchema)
       .set({
         name: info.name,
-        cover: info.cover || '',
+        ...(cover !== undefined ? { cover } : {}),
         path: info.path,
         summary: info.summary || '',
         author: info.author || '',

@@ -123,7 +123,7 @@ const UpdatesScreen = ({ navigation }: UpdateScreenProps) => {
   );
 
   return (
-    <SafeAreaView excludeBottom>
+    <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
         searchText={searchText}
         clearSearchbar={clearSearchbar}

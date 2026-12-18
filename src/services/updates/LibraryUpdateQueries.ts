@@ -10,45 +10,90 @@ import { eq, and, inArray } from 'drizzle-orm';
 import NativeFile from '@modules/native-file';
 import { insertChapters } from '@database/queries/ChapterQueries';
 import { updateNovelSchedule } from './novelSchedule';
+import { isMissingCover, resolveCoverValue } from './cover';
+
+const getStoredCover = async (novelId: number): Promise<string | null> => {
+  const result = await dbManager
+    .select({ cover: novelSchema.cover })
+    .from(novelSchema)
+    .where(eq(novelSchema.id, novelId))
+    .get();
+  return result?.cover ?? null;
+};
+
+/**
+ * Downloads a remote cover next to the stored one first. Only a complete
+ * download replaces `cover.png`, so a failed or interrupted download can
+ * never truncate or delete the cover that is already on disk.
+ */
+const downloadCoverToFile = async (
+  pluginId: string,
+  novelId: number,
+  remoteCover: string,
+): Promise<string | undefined> => {
+  const novelDir = `${NOVEL_STORAGE}/${pluginId}/${novelId}`;
+  if (!(await NativeFile.exists(novelDir))) {
+    await NativeFile.mkdir(novelDir);
+  }
+  const coverPath = `${novelDir}/cover.png`;
+  const tempPath = `${coverPath}.tmp-${Date.now()}`;
+  try {
+    await downloadFile(
+      remoteCover,
+      tempPath,
+      getPlugin(pluginId)?.imageRequestInit,
+    );
+    if (!(await NativeFile.exists(tempPath))) {
+      return undefined;
+    }
+    await NativeFile.moveFile(tempPath, coverPath);
+    return `file://${coverPath}?${Date.now()}`;
+  } catch {
+    await NativeFile.unlink(tempPath).catch(() => undefined);
+    return undefined;
+  }
+};
+
+const fetchDownloadedCover = async (
+  pluginId: string,
+  novelId: number,
+  remoteCover: string | undefined,
+): Promise<string | undefined> =>
+  remoteCover && !isMissingCover(remoteCover)
+    ? downloadCoverToFile(pluginId, novelId, remoteCover)
+    : undefined;
 
 /**
  * Update novel metadata in the database including cover image.
+ *
+ * The stored cover is stable: it is only replaced when a download succeeded
+ * and either it was missing/remote, or this is a manual refresh of this
+ * novel. A source without a cover (or a failed download) never clears it.
  */
 const updateNovelMetadata = async (
   pluginId: string,
   novelId: number,
   novel: SourceNovel,
+  options: { manual?: boolean } = {},
 ) => {
   const { name, summary, author, artist, genres, status, totalPages } = novel;
-  let cover = novel.cover;
-  const novelDir = `${NOVEL_STORAGE}/${pluginId}/${novelId}`;
 
-  if (!(await NativeFile.exists(novelDir))) {
-    await NativeFile.mkdir(novelDir);
-  }
-
-  if (cover) {
-    const novelCoverPath = `${novelDir}/cover.png`;
-    const novelCoverUri = `file://${novelCoverPath}`;
-    try {
-      await downloadFile(
-        cover,
-        novelCoverPath,
-        getPlugin(pluginId)?.imageRequestInit,
-      );
-      cover = `${novelCoverUri}?${Date.now()}`;
-    } catch {
-      // If download fails, we fallback to what was there or null
-      cover = undefined;
-    }
-  }
+  const [existingCover, downloadedCover] = await Promise.all([
+    getStoredCover(novelId),
+    fetchDownloadedCover(pluginId, novelId, novel.cover),
+  ]);
+  const cover = resolveCoverValue(
+    existingCover,
+    downloadedCover,
+    options.manual,
+  );
 
   await dbManager.write(async tx => {
     await tx
       .update(novelSchema)
       .set({
         name,
-        cover: cover || null,
+        ...(cover !== undefined ? { cover } : {}),
         summary: summary || null,
         author: author || 'unknown',
         artist: artist || null,
@@ -56,6 +101,38 @@ const updateNovelMetadata = async (
         status: status || null,
         totalPages: totalPages || 0,
       })
+      .where(eq(novelSchema.id, novelId))
+      .run();
+  });
+};
+
+/**
+ * Refresh only the cover of a novel, with the same stability rules as
+ * `updateNovelMetadata`: never clear an existing cover, and only replace a
+ * local one on a manual refresh of this novel.
+ */
+const updateNovelCoverOnly = async (
+  pluginId: string,
+  novelId: number,
+  novel: SourceNovel,
+  options: { manual?: boolean } = {},
+) => {
+  const [existingCover, downloadedCover] = await Promise.all([
+    getStoredCover(novelId),
+    fetchDownloadedCover(pluginId, novelId, novel.cover),
+  ]);
+  const cover = resolveCoverValue(
+    existingCover,
+    downloadedCover,
+    options.manual,
+  );
+  if (cover === undefined) {
+    return;
+  }
+  await dbManager.write(async tx => {
+    await tx
+      .update(novelSchema)
+      .set({ cover })
       .where(eq(novelSchema.id, novelId))
       .run();
   });
@@ -165,6 +242,8 @@ const updateNovelChapters = async (
 export interface UpdateNovelOptions {
   downloadNewChapters?: boolean;
   refreshNovelMetadata?: boolean;
+  /** Refresh the cover even when full metadata refresh is off. */
+  refreshCover?: boolean;
   enqueue?: BackgroundTaskEnqueuer;
   /** The user refreshed this novel, so its release schedule is always worked out again. */
   manual?: boolean;
@@ -198,8 +277,13 @@ const updateNovel = async (
   if (pluginId === LOCAL_PLUGIN_ID) {
     return;
   }
-  const { downloadNewChapters, refreshNovelMetadata, enqueue, manual } =
-    options;
+  const {
+    downloadNewChapters,
+    refreshNovelMetadata,
+    refreshCover,
+    enqueue,
+    manual,
+  } = options;
 
   const { totalPages: oldTotalPages, totalChapters: oldTotalChapters } =
     await getStoredNovelCounts(novelId);
@@ -208,9 +292,14 @@ const updateNovel = async (
   const novel = await fetchNovel(pluginId, novelPath);
 
   if (refreshNovelMetadata) {
-    await updateNovelMetadata(pluginId, novelId, novel);
-  } else if (novel.totalPages) {
-    await updateNovelTotalPages(novelId, novel.totalPages);
+    await updateNovelMetadata(pluginId, novelId, novel, { manual });
+  } else {
+    if (refreshCover) {
+      await updateNovelCoverOnly(pluginId, novelId, novel, { manual });
+    }
+    if (novel.totalPages) {
+      await updateNovelTotalPages(novelId, novel.totalPages);
+    }
   }
   newChapters += await updateNovelChapters(
     pluginId,

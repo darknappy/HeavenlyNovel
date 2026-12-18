@@ -1,0 +1,655 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { TextInput } from 'react-native-paper';
+import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
+import { useNavigation } from '@react-navigation/native';
+
+import { NovelCoverImage, SafeAreaView } from '@components';
+import { useTheme } from '@hooks/persisted';
+import { useLibraryActions } from '@components/Context/LibraryContext';
+import { getString, localization } from '@i18n/translations';
+import { getErrorMessage } from '@utils/error';
+import { showToast } from '@utils/showToast';
+import {
+  buildOpdsSearchUrl,
+  downloadEntry,
+  fetchFeed,
+  getOpdsRemoteSize,
+  getOpdsSettings,
+  pickOpdsDownload,
+  resolveOpdsUrl,
+  saveOpdsSettings,
+  type OpdsDownloadLink,
+  type OpdsEntry,
+  type OpdsFeed,
+  type OpdsSettings,
+} from '@services/opds';
+import { importEpub } from '@services/epub/import';
+import { importPdf } from '@services/pdf/import';
+import { classifyOpdsDownload } from '@services/opds/parse';
+
+const LARGE_DOWNLOAD_BYTES = 5 * 1024 * 1024;
+
+const formatSize = (bytes: number): string =>
+  `${(bytes / 1048576).toLocaleString(localization, {
+    maximumFractionDigits: 1,
+  })} MB`;
+
+type PendingDownload = {
+  entry: OpdsEntry;
+  download: OpdsDownloadLink;
+  size: number | null;
+};
+
+const OpdsScreen = () => {
+  const theme = useTheme();
+  const navigation = useNavigation();
+  const { refetchLibrary } = useLibraryActions();
+
+  const [view, setView] = useState<'settings' | 'catalog'>(() =>
+    getOpdsSettings() ? 'catalog' : 'settings',
+  );
+  const [serverUrl, setServerUrl] = useState(
+    () => getOpdsSettings()?.serverUrl ?? '',
+  );
+  const [username, setUsername] = useState(
+    () => getOpdsSettings()?.username ?? '',
+  );
+  const [password, setPassword] = useState(
+    () => getOpdsSettings()?.password ?? '',
+  );
+  const [feed, setFeed] = useState<OpdsFeed | null>(null);
+  const [feedUrl, setFeedUrl] = useState('');
+  const [history, setHistory] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingDownload | null>(null);
+  const settingsRef = useRef<OpdsSettings | undefined>(getOpdsSettings());
+
+  const loadFeed = useCallback(async (url: string, pushHistory = true) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const result = await fetchFeed(url, settingsRef.current);
+      setFeed(result);
+      setFeedUrl(url);
+      if (pushHistory) {
+        setHistory(current => [...current, url]);
+      }
+    } catch (error) {
+      setLoadError(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const saved = getOpdsSettings();
+    if (saved) {
+      void loadFeed(saved.serverUrl, false);
+    }
+    // Only on mount: later loads are user-driven.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSaveAndConnect = useCallback(async () => {
+    let saved: OpdsSettings;
+    try {
+      saved = saveOpdsSettings({
+        serverUrl,
+        username: username || undefined,
+        password: password || undefined,
+      });
+    } catch {
+      showToast(getString('opds.invalidUrl'));
+      return;
+    }
+    settingsRef.current = saved;
+    setServerUrl(saved.serverUrl);
+    setView('catalog');
+    setHistory([]);
+    await loadFeed(saved.serverUrl, false);
+  }, [loadFeed, password, serverUrl, username]);
+
+  const handleBack = useCallback(() => {
+    if (view === 'catalog' && history.length > 1) {
+      const previous = history[history.length - 2];
+      setHistory(current => current.slice(0, -1));
+      void loadFeed(previous, false);
+      return;
+    }
+    navigation.goBack();
+  }, [history, loadFeed, navigation, view]);
+
+  const doDownload = useCallback(
+    async (entry: OpdsEntry, download: OpdsDownloadLink) => {
+      setDownloadingId(entry.id);
+      try {
+        const file = await downloadEntry(entry, download, settingsRef.current);
+        const noop = () => undefined;
+        if (classifyOpdsDownload(download) === 'pdf') {
+          await importPdf({ uri: file.uri, filename: file.filename }, noop);
+        } else {
+          await importEpub({ uri: file.uri, filename: file.filename }, noop);
+        }
+        showToast(getString('opds.imported'));
+        void refetchLibrary();
+      } catch (error) {
+        showToast(
+          `${getString('opds.downloadFailed')}: ${getErrorMessage(error)}`,
+        );
+      } finally {
+        setDownloadingId(null);
+        setPending(null);
+      }
+    },
+    [refetchLibrary],
+  );
+
+  const handleDownloadPress = useCallback(
+    async (entry: OpdsEntry) => {
+      const download = pickOpdsDownload(entry);
+      if (!download) {
+        showToast(getString('opds.downloadFailed'));
+        return;
+      }
+      setDownloadingId(`check-${entry.id}`);
+      try {
+        const size = await getOpdsRemoteSize(
+          resolveOpdsUrl(download.href, feedUrl),
+          settingsRef.current,
+        );
+        if (size !== null && size > LARGE_DOWNLOAD_BYTES) {
+          setPending({ entry, download, size });
+          return;
+        }
+        await doDownload(entry, download);
+      } finally {
+        setDownloadingId(current =>
+          current === `check-${entry.id}` ? null : current,
+        );
+      }
+    },
+    [doDownload, feedUrl],
+  );
+
+  const handleSearch = useCallback(async () => {
+    if (!feed?.searchUrl || !searchText.trim()) {
+      return;
+    }
+    const url = buildOpdsSearchUrl(feed.searchUrl, searchText);
+    await loadFeed(url);
+  }, [feed, loadFeed, searchText]);
+
+  const renderEntry = ({ item }: { item: OpdsEntry }) => {
+    const download = pickOpdsDownload(item);
+    const isPending = pending?.entry.id === item.id;
+    const busy =
+      downloadingId === item.id || downloadingId === `check-${item.id}`;
+    return (
+      <View style={styles.entryRow}>
+        <NovelCoverImage
+          uri={item.coverUrl ?? item.thumbnailUrl}
+          theme={theme}
+          iconSize={20}
+          style={styles.entryCover}
+        />
+        <View style={styles.entryText}>
+          <Text
+            style={[styles.entryTitle, { color: theme.onSurface }]}
+            numberOfLines={2}
+          >
+            {item.title}
+          </Text>
+          {item.authors.length ? (
+            <Text
+              style={[styles.entrySub, { color: theme.onSurfaceVariant }]}
+              numberOfLines={1}
+            >
+              {item.authors.join(', ')}
+            </Text>
+          ) : null}
+          {item.summary ? (
+            <Text
+              style={[styles.entrySub, { color: theme.onSurfaceVariant }]}
+              numberOfLines={2}
+            >
+              {item.summary}
+            </Text>
+          ) : null}
+          {isPending ? (
+            <View style={styles.pendingBox}>
+              <Text
+                style={[styles.entrySub, { color: theme.onSurfaceVariant }]}
+              >
+                {getString('opds.largeDownloadConfirm')}
+                {' · '}
+                {pending.size !== null
+                  ? getString('opds.downloadSize', {
+                      size: formatSize(pending.size),
+                    })
+                  : getString('opds.sizeUnknown')}
+              </Text>
+              <View style={styles.pendingActions}>
+                <Pressable
+                  disabled={downloadingId === item.id}
+                  onPress={() =>
+                    void doDownload(pending.entry, pending.download)
+                  }
+                  style={[
+                    styles.downloadButton,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.downloadButtonText,
+                      { color: theme.onPrimary },
+                    ]}
+                  >
+                    {getString('opds.confirmDownload')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  disabled={downloadingId === item.id}
+                  onPress={() => setPending(null)}
+                  style={styles.cancelButton}
+                >
+                  <Text
+                    style={[
+                      styles.cancelButtonText,
+                      { color: theme.onSurfaceVariant },
+                    ]}
+                  >
+                    {getString('dictionary.close')}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : download ? (
+            <Pressable
+              disabled={busy}
+              onPress={() => void handleDownloadPress(item)}
+              style={[
+                styles.downloadButton,
+                { backgroundColor: theme.primary },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="cloud-download-outline"
+                size={18}
+                color={theme.onPrimary}
+              />
+              <Text
+                style={[styles.downloadButtonText, { color: theme.onPrimary }]}
+              >
+                {busy
+                  ? getString('opds.downloading')
+                  : getString('opds.download')}
+              </Text>
+            </Pressable>
+          ) : item.navigationUrl ? (
+            <Text style={[styles.entrySub, { color: theme.primary }]}>
+              {getString('opds.title')} →
+            </Text>
+          ) : null}
+        </View>
+        {item.navigationUrl && !download ? (
+          <Pressable
+            onPress={() => void loadFeed(item.navigationUrl as string)}
+            style={styles.entryChevron}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={24}
+              color={theme.outline}
+            />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView excludeBottom>
+      <View style={styles.header}>
+        <Pressable
+          onPress={handleBack}
+          style={styles.headerButton}
+          accessibilityRole="button"
+        >
+          <MaterialCommunityIcons
+            name="arrow-left"
+            size={26}
+            color={theme.onSurface}
+          />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: theme.onSurface }]}>
+          {view === 'catalog' && feed?.title
+            ? feed.title
+            : getString('opds.title')}
+        </Text>
+        {view === 'catalog' ? (
+          <Pressable
+            onPress={() => setView('settings')}
+            style={styles.headerButton}
+            accessibilityRole="button"
+            accessibilityLabel={getString('opds.useDifferentServer')}
+          >
+            <MaterialCommunityIcons
+              name="cog-outline"
+              size={24}
+              color={theme.onSurface}
+            />
+          </Pressable>
+        ) : (
+          <View style={styles.headerButton} />
+        )}
+      </View>
+
+      {view === 'settings' ? (
+        <View style={styles.settingsForm}>
+          <Text style={[styles.help, { color: theme.onSurfaceVariant }]}>
+            {getString('opds.serverHint')}
+          </Text>
+          <TextInput
+            mode="outlined"
+            label={getString('opds.serverUrl')}
+            placeholder={getString('opds.serverUrlPlaceholder')}
+            value={serverUrl}
+            onChangeText={setServerUrl}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={styles.input}
+            theme={{ colors: { background: theme.surface } }}
+          />
+          <TextInput
+            mode="outlined"
+            label={getString('opds.username')}
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+            theme={{ colors: { background: theme.surface } }}
+          />
+          <TextInput
+            mode="outlined"
+            label={getString('opds.password')}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+            theme={{ colors: { background: theme.surface } }}
+          />
+          <Pressable
+            disabled={loading}
+            onPress={() => void handleSaveAndConnect()}
+            style={[styles.connectButton, { backgroundColor: theme.primary }]}
+          >
+            <Text
+              style={[styles.connectButtonText, { color: theme.onPrimary }]}
+            >
+              {loading
+                ? getString('opds.downloading')
+                : getString('opds.connect')}
+            </Text>
+          </Pressable>
+          {loadError ? (
+            <Text style={[styles.errorText, { color: theme.error }]}>
+              {getString('opds.loadFailed', { error: loadError })}
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <>
+          {feed?.searchUrl ? (
+            <View style={styles.searchRow}>
+              <TextInput
+                mode="outlined"
+                placeholder={getString('opds.searchPlaceholder')}
+                value={searchText}
+                onChangeText={setSearchText}
+                style={styles.searchInput}
+                theme={{ colors: { background: theme.surface } }}
+                onSubmitEditing={() => void handleSearch()}
+                returnKeyType="search"
+              />
+              <Pressable
+                onPress={() => void handleSearch()}
+                style={[
+                  styles.searchButton,
+                  { backgroundColor: theme.primary },
+                ]}
+                accessibilityRole="button"
+              >
+                <MaterialCommunityIcons
+                  name="magnify"
+                  size={22}
+                  color={theme.onPrimary}
+                />
+              </Pressable>
+            </View>
+          ) : null}
+          {loading ? (
+            <View style={styles.center}>
+              <ActivityIndicator size="large" color={theme.primary} />
+            </View>
+          ) : loadError ? (
+            <View style={styles.center}>
+              <Text style={[styles.errorText, { color: theme.error }]}>
+                {getString('opds.loadFailed', { error: loadError })}
+              </Text>
+              <Pressable
+                onPress={() => void loadFeed(feedUrl || serverUrl, false)}
+                style={[
+                  styles.downloadButton,
+                  { backgroundColor: theme.primary, marginTop: 12 },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.downloadButtonText,
+                    { color: theme.onPrimary },
+                  ]}
+                >
+                  {getString('common.retry')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <FlatList
+              data={feed?.entries ?? []}
+              keyExtractor={(item, index) =>
+                `${item.id || item.title}-${index}`
+              }
+              renderItem={renderEntry}
+              contentContainerStyle={styles.listContent}
+              ListEmptyComponent={
+                <Text style={[styles.help, { color: theme.onSurfaceVariant }]}>
+                  {getString('opds.emptyCatalog')}
+                </Text>
+              }
+              ListFooterComponent={
+                feed?.nextUrl ? (
+                  <Pressable
+                    onPress={() => void loadFeed(feed.nextUrl as string)}
+                    style={[
+                      styles.nextButton,
+                      { borderColor: theme.outlineVariant },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.cancelButtonText,
+                        { color: theme.onSurface },
+                      ]}
+                    >
+                      {getString('opds.nextPage')}
+                    </Text>
+                  </Pressable>
+                ) : undefined
+              }
+            />
+          )}
+        </>
+      )}
+    </SafeAreaView>
+  );
+};
+
+export default OpdsScreen;
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  headerButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  settingsForm: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  help: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  input: {
+    marginBottom: 12,
+  },
+  connectButton: {
+    borderRadius: 999,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  connectButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  errorText: {
+    fontSize: 13,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  searchInput: {
+    flex: 1,
+  },
+  searchButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+  },
+  entryRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 10,
+  },
+  entryCover: {
+    width: 56,
+    height: 80,
+    borderRadius: 6,
+  },
+  entryText: {
+    flex: 1,
+  },
+  entryTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  entrySub: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  entryChevron: {
+    width: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  downloadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: 8,
+    minHeight: 40,
+  },
+  downloadButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  cancelButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    justifyContent: 'center',
+  },
+  cancelButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  pendingBox: {
+    marginTop: 8,
+  },
+  pendingActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  nextButton: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+});

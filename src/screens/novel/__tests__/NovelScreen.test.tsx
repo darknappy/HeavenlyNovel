@@ -159,6 +159,7 @@ jest.mock('@components', () => {
   return {
     SafeAreaView: ({ children }: { children: React.ReactNode }) =>
       React.createElement(React.Fragment, null, children),
+    ConfirmationDialog: () => null,
     EmptyView: ({
       description,
       actions,
