@@ -13,6 +13,10 @@ public class NativeFileModule: Module {
       try String(contentsOfFile: path, encoding: .utf8)
     }
 
+    AsyncFunction("readFileBase64") { (path: String) -> String in
+      try Data(contentsOf: URL(fileURLWithPath: path)).base64EncodedString()
+    }
+
     Function("copyFile") { (sourcePath: String, destPath: String) in
       try FileManager.default.copyItem(atPath: sourcePath, toPath: destPath)
     }

@@ -1,4 +1,7 @@
+import { gzipSync } from 'zlib';
+
 import {
+  decompressDictzip,
   extractStarDictEntry,
   normalizeDictionaryWord,
   parseIdx,
@@ -94,5 +97,40 @@ describe('stardict parsing', () => {
   it('normalizes words for matching', () => {
     expect(normalizeDictionaryWord('  “Hello,”  ')).toBe('hello');
     expect(normalizeDictionaryWord('Hola   mundo')).toBe('hola mundo');
+  });
+});
+
+describe('decompressDictzip', () => {
+  const concat = (parts: Uint8Array[]): Uint8Array => {
+    const total = parts.reduce((sum, part) => sum + part.length, 0);
+    const result = new Uint8Array(total);
+    let offset = 0;
+    for (const part of parts) {
+      result.set(part, offset);
+      offset += part.length;
+    }
+    return result;
+  };
+
+  it('inflates a single gzip member', () => {
+    const plain = encoder.encode('hello world '.repeat(50));
+    const gzipped = new Uint8Array(gzipSync(Buffer.from(plain)));
+
+    expect(decompressDictzip(gzipped)).toEqual(plain);
+  });
+
+  it('inflates concatenated dictzip chunks', () => {
+    const chunkA = encoder.encode('first chunk of the dictionary '.repeat(30));
+    const chunkB = encoder.encode('second chunk with more text '.repeat(30));
+    const dictzip = concat([
+      new Uint8Array(gzipSync(Buffer.from(chunkA))),
+      new Uint8Array(gzipSync(Buffer.from(chunkB))),
+    ]);
+
+    expect(decompressDictzip(dictzip)).toEqual(concat([chunkA, chunkB]));
+  });
+
+  it('rejects non-gzip data', () => {
+    expect(() => decompressDictzip(encoder.encode('not gzip'))).toThrow();
   });
 });

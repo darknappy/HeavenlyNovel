@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import color from 'color';
 import Animated, {
@@ -79,11 +79,18 @@ const ChapterFooter = ({
   const style = useMemo(
     () => [
       {
-        backgroundColor: color(theme.surface).alpha(0.9).string(),
-        paddingBottom: navigationBarHeight,
+        paddingBottom: navigationBarHeight + 12,
       },
     ],
-    [theme.surface, navigationBarHeight],
+    [navigationBarHeight],
+  );
+
+  const pillStyle = useMemo(
+    () => ({
+      backgroundColor: color(theme.surface).alpha(0.82).string(),
+      borderColor: color(theme.outlineVariant).alpha(0.6).string(),
+    }),
+    [theme.outlineVariant, theme.surface],
   );
 
   const entering = useMemo(
@@ -101,7 +108,7 @@ const ChapterFooter = ({
       exiting={exiting}
       style={[styles.footer, style]}
     >
-      <View style={styles.buttonsContainer}>
+      <View style={[styles.buttonsContainer, pillStyle]}>
         <Pressable
           android_ripple={rippleConfig}
           style={styles.buttonStyles}
@@ -112,14 +119,11 @@ const ChapterFooter = ({
         >
           <IconButton
             icon="chevron-left"
-            size={26}
+            size={22}
             disabled={!prevChapter}
-            iconColor={theme.onSurface}
+            iconColor={theme.onSurfaceVariant}
             accessible={false}
           />
-          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
-            {getString('readerScreen.footer.previous')}
-          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
@@ -129,14 +133,11 @@ const ChapterFooter = ({
           accessibilityLabel={getString('readerScreen.footer.top')}
         >
           <IconButton
-            icon="arrow-collapse-up"
-            size={26}
-            iconColor={theme.onSurface}
+            icon="chevron-up"
+            size={22}
+            iconColor={theme.onSurfaceVariant}
             accessible={false}
           />
-          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
-            {getString('readerScreen.footer.top')}
-          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
@@ -147,13 +148,10 @@ const ChapterFooter = ({
         >
           <IconButton
             icon="format-list-bulleted"
-            size={26}
-            iconColor={theme.onSurface}
+            size={22}
+            iconColor={theme.onSurfaceVariant}
             accessible={false}
           />
-          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
-            {getString('common.chapters')}
-          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
@@ -164,13 +162,10 @@ const ChapterFooter = ({
         >
           <IconButton
             icon="cog-outline"
-            size={26}
-            iconColor={theme.onSurface}
+            size={22}
+            iconColor={theme.onSurfaceVariant}
             accessible={false}
           />
-          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
-            {getString('common.settings')}
-          </Text>
         </Pressable>
         <Pressable
           android_ripple={rippleConfig}
@@ -182,14 +177,11 @@ const ChapterFooter = ({
         >
           <IconButton
             icon="chevron-right"
-            size={26}
+            size={22}
             disabled={!nextChapter}
-            iconColor={theme.onSurface}
+            iconColor={theme.onSurfaceVariant}
             accessible={false}
           />
-          <Text style={[styles.buttonLabel, { color: theme.onSurfaceVariant }]}>
-            {getString('readerScreen.footer.next')}
-          </Text>
         </Pressable>
       </View>
     </Animated.View>
@@ -203,20 +195,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    paddingBottom: 4,
-    paddingVertical: 8,
+    minHeight: 48,
   },
   buttonsContainer: {
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-  },
-  buttonLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: -6,
+    overflow: 'hidden',
+    paddingVertical: 4,
   },
   footer: {
     bottom: 0,
     flex: 1,
+    paddingHorizontal: 20,
     position: 'absolute',
     width: '100%',
     zIndex: 1,

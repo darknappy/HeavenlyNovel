@@ -1,10 +1,46 @@
+import { Text } from 'react-native';
 import { fireEvent, render, screen } from '@test-utils';
 import type { ThemeColors } from '@theme/types';
-import { NovelGenres, NovelThumbnail } from '../NovelInfoComponents';
+import {
+  CoverImage,
+  NovelGenres,
+  NovelThumbnail,
+} from '../NovelInfoComponents';
 
 jest.mock('@hooks/persisted', () => ({
   useTheme: () => ({}),
 }));
+
+jest.mock('@hooks/persisted/useSettings', () => ({
+  useAppSettings: () => ({ reduceAppAnimations: false }),
+}));
+
+jest.mock('expo-image', () => {
+  const { View } = require('react-native');
+
+  return {
+    ImageBackground: ({
+      children,
+      ...props
+    }: Record<string, unknown> & { children?: React.ReactNode }) => (
+      <View testID="cover-backdrop" {...props}>
+        {children}
+      </View>
+    ),
+  };
+});
+
+jest.mock('expo-linear-gradient', () => {
+  const { View } = require('react-native');
+
+  return {
+    LinearGradient: ({ children, ...props }: Record<string, unknown>) => (
+      <View testID="cover-gradient" {...props}>
+        {children}
+      </View>
+    ),
+  };
+});
 
 jest.mock('@screens/novel/NovelContext', () => ({
   NovelContextProvider: ({ children }: { children: React.ReactNode }) =>
@@ -12,10 +48,10 @@ jest.mock('@screens/novel/NovelContext', () => ({
 }));
 
 jest.mock('../../../../../components', () => {
-  const { Text, View } = require('react-native');
+  const { Text: RNText, View } = require('react-native');
 
   return {
-    Chip: ({ label }: { label: string }) => <Text>{label}</Text>,
+    Chip: ({ label }: { label: string }) => <RNText>{label}</RNText>,
     NovelCoverImage: (props: Record<string, unknown>) => (
       <View testID="novel-cover-image" {...props} />
     ),
@@ -40,8 +76,59 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 const theme = {
+  background: '#121212',
   onBackground: '#1C1B1F',
 } as ThemeColors;
+
+describe('CoverImage', () => {
+  const source = { uri: 'https://example.com/cover.jpg' };
+
+  it('renders the cover as an ImageBackground backdrop behind the content', () => {
+    render(
+      <CoverImage source={source} theme={theme} hideBackdrop={false}>
+        <CoverImageContent />
+      </CoverImage>,
+    );
+
+    const backdrop = screen.getByTestId('cover-backdrop');
+    expect(backdrop.props.source).toBe(source);
+    expect(backdrop.props.contentFit).toBe('cover');
+    expect(backdrop.props.cachePolicy).toBe('memory-disk');
+    expect(backdrop.props.transition).toBe(150);
+    expect(backdrop.props.blurRadius).toBeUndefined();
+    expect(screen.getByTestId('cover-gradient').props.locations).toEqual([
+      0, 0.55, 1,
+    ]);
+    expect(screen.getByText('Novel content')).toBeTruthy();
+  });
+
+  it('skips the backdrop when hideBackdrop is enabled', () => {
+    render(
+      <CoverImage source={source} theme={theme} hideBackdrop>
+        <CoverImageContent />
+      </CoverImage>,
+    );
+
+    expect(screen.queryByTestId('cover-backdrop')).toBeNull();
+    expect(screen.getByText('Novel content')).toBeTruthy();
+  });
+
+  it('renders the placeholder fallback when the cover is missing', () => {
+    render(
+      <CoverImage source={{ uri: '' }} theme={theme} hideBackdrop={false}>
+        <CoverImageContent />
+      </CoverImage>,
+    );
+
+    expect(screen.queryByTestId('cover-backdrop')).toBeNull();
+    expect(screen.queryByTestId('cover-gradient')).toBeNull();
+    expect(screen.getByText('Novel content')).toBeTruthy();
+  });
+});
+
+const CoverImageContent = () => (
+  <Text testID="cover-content">Novel content</Text>
+);
 
 describe('NovelGenres', () => {
   it('renders normalized genres', () => {

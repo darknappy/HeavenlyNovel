@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -144,6 +145,16 @@ const ACHIEVEMENT_FILTERS = [
   id: AchievementFilter;
   labelKey: string;
 }[];
+
+type InsightsSection = 'resumen' | 'calendario' | 'habitos' | 'ano' | 'logros';
+
+const SECTION_TABS = [
+  { id: 'resumen', labelKey: 'readingInsights.sections.overview' },
+  { id: 'calendario', labelKey: 'readingInsights.sections.calendar' },
+  { id: 'habitos', labelKey: 'readingInsights.sections.habits' },
+  { id: 'ano', labelKey: 'readingInsights.sections.year' },
+  { id: 'logros', labelKey: 'readingInsights.sections.achievements' },
+] as const satisfies readonly { id: InsightsSection; labelKey: string }[];
 
 const SectionTitle = ({
   title,
@@ -415,6 +426,9 @@ const ReadingInsightsScreen = ({
   const [error, setError] = useState<unknown>();
   const [selectedYear, setSelectedYear] = useState(() => dayjs().year());
   const [last7Mode, setLast7Mode] = useState<'tiempo' | 'capitulos'>('tiempo');
+  const [activeSection, setActiveSection] =
+    useState<InsightsSection>('resumen');
+  const listRef = useRef<FlatList<ReadingAchievement>>(null);
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [periodNovels, setPeriodNovels] = useState<PeriodNovel[]>([]);
   const [periodLoading, setPeriodLoading] = useState(false);
@@ -809,910 +823,998 @@ const ReadingInsightsScreen = ({
 
   const listHeader = (
     <View>
-      <View
-        style={[
-          styles.hero,
-          {
-            backgroundColor: theme.surfaceVariant,
-            borderColor: Color(theme.primary).alpha(0.3).string(),
-          },
-        ]}
-      >
-        <Text style={[styles.overline, { color: theme.primary }]}>
-          {getString('readingInsights.hero.last7Days')}
-        </Text>
-        <View style={styles.toggleRow}>
-          {(
-            [
-              { id: 'tiempo', labelKey: 'readingInsights.hero.time' },
-              { id: 'capitulos', labelKey: 'readingInsights.hero.chapters' },
-            ] as const
-          ).map(option => {
-            const active = last7Mode === option.id;
-            return (
-              <Pressable
-                key={option.id}
-                onPress={() => setLast7Mode(option.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.toggleChip,
-                  {
-                    backgroundColor: active
-                      ? Color(theme.primary).alpha(0.16).string()
-                      : theme.surface,
-                    borderColor: active ? theme.primary : theme.outlineVariant,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.toggleChipText,
-                    {
-                      color: active ? theme.primary : theme.onSurfaceVariant,
-                    },
-                  ]}
-                >
-                  {getString(option.labelKey)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text style={[styles.heroValue, { color: theme.onSurface }]}>
-          {last7Mode === 'tiempo'
-            ? formatDuration(derived.last7.seconds)
-            : getString('readingInsights.chaptersOpened', {
-                count: derived.last7.chapters,
-              })}
-        </Text>
-        <Text style={[styles.heroSub, { color: theme.onSurfaceVariant }]}>
-          {last7Mode === 'tiempo'
-            ? getString('readingInsights.hero.heroSubTime', {
-                avg: formatDuration(derived.last7.averageSecondsPerDay),
-                chapters: formatNumber(derived.last7.chapters),
-              })
-            : getString('readingInsights.hero.heroSubChapters', {
-                avg: (derived.last7.chapters / 7).toLocaleString(localization, {
-                  maximumFractionDigits: 1,
-                }),
-                time: formatDuration(derived.last7.seconds),
-              })}
-        </Text>
-        {last7Mode === 'tiempo' && derived.last7.deltaPercent !== null ? (
-          <Text style={[styles.heroDelta, { color: theme.primary }]}>
-            {getString('readingInsights.hero.vsPrevious7', {
-              percent: `${
-                derived.last7.deltaPercent >= 0 ? '+' : ''
-              }${formatPercent(derived.last7.deltaPercent)}`,
-            })}
-          </Text>
-        ) : null}
-
-        <View style={styles.barsRow}>
-          {derived.last7.days.map(entry => {
-            const value =
-              last7Mode === 'tiempo' ? entry.seconds : entry.chapters;
-            return (
-              <View
-                key={entry.day}
-                style={styles.barColumn}
-                accessibilityLabel={`${formatDate(entry.day)}: ${
-                  last7Mode === 'tiempo'
-                    ? formatDuration(entry.seconds)
-                    : getString('readingInsights.chaptersOpened', {
-                        count: entry.chapters,
-                      })
-                }, ${weekdayShort(entry.day)}`}
-              >
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      backgroundColor:
-                        value > 0 ? theme.primary : theme.outlineVariant,
-                      height: Math.max(4, (value / maxLast7) * 72),
-                    },
-                  ]}
-                />
-                <Text
-                  style={[styles.barLabel, { color: theme.onSurfaceVariant }]}
-                >
-                  {weekdayShort(entry.day)}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-
-        <Text style={[styles.chartTitle, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.hero.trendTitle')}
-        </Text>
-        <View style={styles.barsRow}>
-          {derived.weeks8.map(entry => {
-            const weekStart = localDay(entry.weekStart);
-            return (
-              <View
-                key={entry.weekStart}
-                style={styles.barColumn}
-                accessibilityLabel={getString('readingInsights.hero.weekOf', {
-                  date: formatDate(entry.weekStart),
-                  value: formatDuration(entry.seconds),
-                })}
-              >
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      backgroundColor:
-                        entry.seconds > 0
-                          ? theme.primary
-                          : theme.outlineVariant,
-                      height: Math.max(4, (entry.seconds / maxWeek8) * 44),
-                    },
-                  ]}
-                />
-                <Text
-                  style={[styles.barLabel, { color: theme.onSurfaceVariant }]}
-                >
-                  {`${weekStart.date()} ${weekStart.format('MMM')}`}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-
-        <GoalStepper
-          label={getString('readingInsights.goals.daily')}
-          valueLabel={getString('readingInsights.goals.todayOf', {
-            done: formatDuration(todaySeconds),
-            minutes: goals.dailyMinutes,
-          })}
-          onMinus={() => updateGoals({ dailyMinutes: goals.dailyMinutes - 5 })}
-          onPlus={() => updateGoals({ dailyMinutes: goals.dailyMinutes + 5 })}
-          theme={theme}
-        />
-        <ProgressBar progress={todaySeconds / dailyGoalSeconds} theme={theme} />
-
-        <GoalStepper
-          label={getString('readingInsights.goals.weekly')}
-          valueLabel={getString('readingInsights.goals.thisWeekOf', {
-            done: formatDuration(derived.currentWeek.seconds),
-            minutes: goals.weeklyMinutes,
-          })}
-          onMinus={() =>
-            updateGoals({ weeklyMinutes: goals.weeklyMinutes - 30 })
-          }
-          onPlus={() =>
-            updateGoals({ weeklyMinutes: goals.weeklyMinutes + 30 })
-          }
-          theme={theme}
-        />
-        <ProgressBar
-          progress={derived.currentWeek.seconds / (goals.weeklyMinutes * 60)}
-          theme={theme}
-        />
-      </View>
-
-      {currentBook ? (
+      {activeSection === 'resumen' ? (
         <>
-          <SectionTitle
-            title={getString('readingInsights.currentBook.title')}
-            theme={theme}
-          />
-          <Pressable
-            onPress={() => openNovel(currentBook)}
+          <View
             style={[
-              styles.currentBookCard,
-              { backgroundColor: theme.surfaceVariant },
+              styles.hero,
+              {
+                backgroundColor: theme.surfaceVariant,
+                borderColor: Color(theme.primary).alpha(0.3).string(),
+              },
             ]}
           >
-            <NovelCoverImage
-              uri={currentBook.cover}
-              theme={theme}
-              iconSize={22}
-              style={styles.currentBookCover}
-            />
-            <View style={styles.currentBookText}>
-              <Text
-                style={[styles.cardTitle, { color: theme.onSurface }]}
-                numberOfLines={2}
-              >
-                {currentBook.name}
-              </Text>
-              <Text
-                style={[styles.cardSub, { color: theme.onSurfaceVariant }]}
-                numberOfLines={1}
-              >
-                {currentBook.author?.trim() ||
-                  getString('readingInsights.unknownAuthor')}
-                {' · '}
-                {getString('readingInsights.currentBook.chaptersOf', {
-                  read: formatNumber(currentBook.readChapters),
-                  total: formatNumber(currentBook.totalChapters),
-                })}
-              </Text>
-              <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
-                {currentBook.completed
-                  ? getString('readerScreen.finished')
-                  : currentBookFinishKey
-                  ? getString('readingInsights.currentBook.remainingPace', {
-                      count: currentBookRemaining,
-                      date: formatDate(currentBookFinishKey),
-                    })
-                  : getString('readingInsights.currentBook.remaining', {
-                      count: currentBookRemaining,
-                    })}
-                {' · '}
-                {getString('readingInsights.currentBook.inThisBook', {
-                  time: formatDuration(
-                    currentBook.timeSpentMilliseconds / 1000,
-                  ),
-                })}
-              </Text>
-              {currentBookPerDay > 0 ? (
-                <Text style={[styles.cardSub, { color: theme.outline }]}>
-                  {getString('readingInsights.currentBook.pace30', {
-                    value: currentBookPerDay.toLocaleString(localization, {
-                      maximumFractionDigits: 1,
-                    }),
-                  })}
-                </Text>
-              ) : null}
+            <Text style={[styles.overline, { color: theme.primary }]}>
+              {getString('readingInsights.hero.last7Days')}
+            </Text>
+            <View style={styles.toggleRow}>
+              {(
+                [
+                  { id: 'tiempo', labelKey: 'readingInsights.hero.time' },
+                  {
+                    id: 'capitulos',
+                    labelKey: 'readingInsights.hero.chapters',
+                  },
+                ] as const
+              ).map(option => {
+                const active = last7Mode === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => setLast7Mode(option.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.toggleChip,
+                      {
+                        backgroundColor: active
+                          ? Color(theme.primary).alpha(0.16).string()
+                          : theme.surface,
+                        borderColor: active
+                          ? theme.primary
+                          : theme.outlineVariant,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.toggleChipText,
+                        {
+                          color: active
+                            ? theme.primary
+                            : theme.onSurfaceVariant,
+                        },
+                      ]}
+                    >
+                      {getString(option.labelKey)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          </Pressable>
+            <Text style={[styles.heroValue, { color: theme.onSurface }]}>
+              {last7Mode === 'tiempo'
+                ? formatDuration(derived.last7.seconds)
+                : getString('readingInsights.chaptersOpened', {
+                    count: derived.last7.chapters,
+                  })}
+            </Text>
+            <Text style={[styles.heroSub, { color: theme.onSurfaceVariant }]}>
+              {last7Mode === 'tiempo'
+                ? getString('readingInsights.hero.heroSubTime', {
+                    avg: formatDuration(derived.last7.averageSecondsPerDay),
+                    chapters: formatNumber(derived.last7.chapters),
+                  })
+                : getString('readingInsights.hero.heroSubChapters', {
+                    avg: (derived.last7.chapters / 7).toLocaleString(
+                      localization,
+                      {
+                        maximumFractionDigits: 1,
+                      },
+                    ),
+                    time: formatDuration(derived.last7.seconds),
+                  })}
+            </Text>
+            {last7Mode === 'tiempo' && derived.last7.deltaPercent !== null ? (
+              <Text style={[styles.heroDelta, { color: theme.primary }]}>
+                {getString('readingInsights.hero.vsPrevious7', {
+                  percent: `${
+                    derived.last7.deltaPercent >= 0 ? '+' : ''
+                  }${formatPercent(derived.last7.deltaPercent)}`,
+                })}
+              </Text>
+            ) : null}
+
+            <View style={styles.barsRow}>
+              {derived.last7.days.map(entry => {
+                const value =
+                  last7Mode === 'tiempo' ? entry.seconds : entry.chapters;
+                return (
+                  <View
+                    key={entry.day}
+                    style={styles.barColumn}
+                    accessibilityLabel={`${formatDate(entry.day)}: ${
+                      last7Mode === 'tiempo'
+                        ? formatDuration(entry.seconds)
+                        : getString('readingInsights.chaptersOpened', {
+                            count: entry.chapters,
+                          })
+                    }, ${weekdayShort(entry.day)}`}
+                  >
+                    <View
+                      style={[
+                        styles.bar,
+                        {
+                          backgroundColor:
+                            value > 0 ? theme.primary : theme.outlineVariant,
+                          height: Math.max(4, (value / maxLast7) * 72),
+                        },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.barLabel,
+                        { color: theme.onSurfaceVariant },
+                      ]}
+                    >
+                      {weekdayShort(entry.day)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            <Text
+              style={[styles.chartTitle, { color: theme.onSurfaceVariant }]}
+            >
+              {getString('readingInsights.hero.trendTitle')}
+            </Text>
+            <View style={styles.barsRow}>
+              {derived.weeks8.map(entry => {
+                const weekStart = localDay(entry.weekStart);
+                return (
+                  <View
+                    key={entry.weekStart}
+                    style={styles.barColumn}
+                    accessibilityLabel={getString(
+                      'readingInsights.hero.weekOf',
+                      {
+                        date: formatDate(entry.weekStart),
+                        value: formatDuration(entry.seconds),
+                      },
+                    )}
+                  >
+                    <View
+                      style={[
+                        styles.bar,
+                        {
+                          backgroundColor:
+                            entry.seconds > 0
+                              ? theme.primary
+                              : theme.outlineVariant,
+                          height: Math.max(4, (entry.seconds / maxWeek8) * 44),
+                        },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.barLabel,
+                        { color: theme.onSurfaceVariant },
+                      ]}
+                    >
+                      {`${weekStart.date()} ${weekStart.format('MMM')}`}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            <GoalStepper
+              label={getString('readingInsights.goals.daily')}
+              valueLabel={getString('readingInsights.goals.todayOf', {
+                done: formatDuration(todaySeconds),
+                minutes: goals.dailyMinutes,
+              })}
+              onMinus={() =>
+                updateGoals({ dailyMinutes: goals.dailyMinutes - 5 })
+              }
+              onPlus={() =>
+                updateGoals({ dailyMinutes: goals.dailyMinutes + 5 })
+              }
+              theme={theme}
+            />
+            <ProgressBar
+              progress={todaySeconds / dailyGoalSeconds}
+              theme={theme}
+            />
+
+            <GoalStepper
+              label={getString('readingInsights.goals.weekly')}
+              valueLabel={getString('readingInsights.goals.thisWeekOf', {
+                done: formatDuration(derived.currentWeek.seconds),
+                minutes: goals.weeklyMinutes,
+              })}
+              onMinus={() =>
+                updateGoals({ weeklyMinutes: goals.weeklyMinutes - 30 })
+              }
+              onPlus={() =>
+                updateGoals({ weeklyMinutes: goals.weeklyMinutes + 30 })
+              }
+              theme={theme}
+            />
+            <ProgressBar
+              progress={
+                derived.currentWeek.seconds / (goals.weeklyMinutes * 60)
+              }
+              theme={theme}
+            />
+          </View>
+
+          {currentBook ? (
+            <>
+              <SectionTitle
+                title={getString('readingInsights.currentBook.title')}
+                theme={theme}
+              />
+              <Pressable
+                onPress={() => openNovel(currentBook)}
+                style={[
+                  styles.currentBookCard,
+                  { backgroundColor: theme.surfaceVariant },
+                ]}
+              >
+                <NovelCoverImage
+                  uri={currentBook.cover}
+                  theme={theme}
+                  iconSize={22}
+                  style={styles.currentBookCover}
+                />
+                <View style={styles.currentBookText}>
+                  <Text
+                    style={[styles.cardTitle, { color: theme.onSurface }]}
+                    numberOfLines={2}
+                  >
+                    {currentBook.name}
+                  </Text>
+                  <Text
+                    style={[styles.cardSub, { color: theme.onSurfaceVariant }]}
+                    numberOfLines={1}
+                  >
+                    {currentBook.author?.trim() ||
+                      getString('readingInsights.unknownAuthor')}
+                    {' · '}
+                    {getString('readingInsights.currentBook.chaptersOf', {
+                      read: formatNumber(currentBook.readChapters),
+                      total: formatNumber(currentBook.totalChapters),
+                    })}
+                  </Text>
+                  <Text
+                    style={[styles.cardSub, { color: theme.onSurfaceVariant }]}
+                  >
+                    {currentBook.completed
+                      ? getString('readerScreen.finished')
+                      : currentBookFinishKey
+                      ? getString('readingInsights.currentBook.remainingPace', {
+                          count: currentBookRemaining,
+                          date: formatDate(currentBookFinishKey),
+                        })
+                      : getString('readingInsights.currentBook.remaining', {
+                          count: currentBookRemaining,
+                        })}
+                    {' · '}
+                    {getString('readingInsights.currentBook.inThisBook', {
+                      time: formatDuration(
+                        currentBook.timeSpentMilliseconds / 1000,
+                      ),
+                    })}
+                  </Text>
+                  {currentBookPerDay > 0 ? (
+                    <Text style={[styles.cardSub, { color: theme.outline }]}>
+                      {getString('readingInsights.currentBook.pace30', {
+                        value: currentBookPerDay.toLocaleString(localization, {
+                          maximumFractionDigits: 1,
+                        }),
+                      })}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            </>
+          ) : null}
+
+          <SectionTitle
+            title={getString('readingInsights.streaks.title')}
+            theme={theme}
+          />
+          <View style={styles.statsGrid}>
+            <StatCard
+              label={getString('readingInsights.streaks.currentDaily')}
+              value={daysLabel(data.activity.currentStreak)}
+              theme={theme}
+            />
+            <StatCard
+              label={getString('readingInsights.streaks.bestDaily')}
+              value={daysLabel(data.activity.bestStreak)}
+              sublabel={
+                derived.streakRange.start && derived.streakRange.end
+                  ? `${formatDate(derived.streakRange.start)} – ${formatDate(
+                      derived.streakRange.end,
+                    )}`
+                  : undefined
+              }
+              theme={theme}
+            />
+            <StatCard
+              label={getString('readingInsights.streaks.currentWeekly')}
+              value={weeksLabel(derived.weekly.current)}
+              theme={theme}
+            />
+            <StatCard
+              label={getString('readingInsights.streaks.bestWeekly')}
+              value={weeksLabel(derived.weekly.best)}
+              theme={theme}
+            />
+          </View>
+          <Text style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}>
+            {getString('readingInsights.streaks.goalDaily', {
+              current: daysLabel(derived.goalStreaks.daily.current),
+              best: formatNumber(derived.goalStreaks.daily.best),
+            })}
+            {' · '}
+            {getString('readingInsights.streaks.goalWeekly', {
+              current: weeksLabel(derived.goalStreaks.weekly.current),
+              best: formatNumber(derived.goalStreaks.weekly.best),
+            })}
+          </Text>
         </>
       ) : null}
 
-      <SectionTitle
-        title={getString('readingInsights.streaks.title')}
-        theme={theme}
-      />
-      <View style={styles.statsGrid}>
-        <StatCard
-          label={getString('readingInsights.streaks.currentDaily')}
-          value={daysLabel(data.activity.currentStreak)}
-          theme={theme}
-        />
-        <StatCard
-          label={getString('readingInsights.streaks.bestDaily')}
-          value={daysLabel(data.activity.bestStreak)}
-          sublabel={
-            derived.streakRange.start && derived.streakRange.end
-              ? `${formatDate(derived.streakRange.start)} – ${formatDate(
-                  derived.streakRange.end,
-                )}`
-              : undefined
-          }
-          theme={theme}
-        />
-        <StatCard
-          label={getString('readingInsights.streaks.currentWeekly')}
-          value={weeksLabel(derived.weekly.current)}
-          theme={theme}
-        />
-        <StatCard
-          label={getString('readingInsights.streaks.bestWeekly')}
-          value={weeksLabel(derived.weekly.best)}
-          theme={theme}
-        />
-      </View>
-      <Text style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}>
-        {getString('readingInsights.streaks.goalDaily', {
-          current: daysLabel(derived.goalStreaks.daily.current),
-          best: formatNumber(derived.goalStreaks.daily.best),
-        })}
-        {' · '}
-        {getString('readingInsights.streaks.goalWeekly', {
-          current: weeksLabel(derived.goalStreaks.weekly.current),
-          best: formatNumber(derived.goalStreaks.weekly.best),
-        })}
-      </Text>
-
-      <SectionTitle
-        title={getString('readingInsights.calendar.title')}
-        theme={theme}
-      />
-      <Text style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}>
-        {getString('readingInsights.calendar.lastNDays', {
-          days: HEATMAP_DIAS,
-        })}
-      </Text>
-      <View style={styles.gridHeader}>
-        {WEEKDAY_LABELS.map((weekdayLabel, index) => (
-          <Text
-            key={`${weekdayLabel}-${index}`}
-            style={[styles.weekday, { color: theme.onSurfaceVariant }]}
-          >
-            {weekdayLabel}
-          </Text>
-        ))}
-      </View>
-      <View style={styles.grid}>
-        {heatmapRows.map((row, rowIndex) => (
-          <View key={`row-${rowIndex}`} style={styles.gridRow}>
-            {row.map((cell, cellIndex) =>
-              cell ? (
-                <View
-                  key={cell.day}
-                  accessibilityLabel={`${formatDate(
-                    cell.day,
-                  )}: ${formatDuration(cell.seconds)}`}
-                  style={[
-                    styles.cell,
-                    {
-                      backgroundColor: intensityColor(cell.seconds, theme),
-                      borderColor:
-                        cell.day === todayKey ? theme.primary : 'transparent',
-                    },
-                  ]}
-                />
-              ) : (
-                <View
-                  key={`empty-${rowIndex}-${cellIndex}`}
-                  style={styles.cellPlaceholder}
-                />
-              ),
-            )}
-          </View>
-        ))}
-      </View>
-      <View style={styles.legend}>
-        <Text style={[styles.legendText, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.calendar.less')}
-        </Text>
-        {[0, 60, 600, 1200, 2400].map(seconds => (
-          <View
-            key={seconds}
-            style={[
-              styles.legendCell,
-              { backgroundColor: intensityColor(seconds, theme) },
-            ]}
+      {activeSection === 'calendario' ? (
+        <>
+          <SectionTitle
+            title={getString('readingInsights.calendar.title')}
+            theme={theme}
           />
-        ))}
-        <Text style={[styles.legendText, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.calendar.more')}
-        </Text>
-      </View>
-
-      <SectionTitle
-        title={getString('readingInsights.habits.title')}
-        theme={theme}
-      />
-      <View style={[styles.card, { backgroundColor: theme.surfaceVariant }]}>
-        <Text style={[styles.chartTitle, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.habits.timeByWeekday')}
-        </Text>
-        <View style={styles.barsRow}>
-          {derived.habits.weekdaySeconds.map((seconds, index) => (
-            <View
-              key={WEEKDAY_LABELS[index]}
-              style={styles.barColumn}
-              accessibilityLabel={`${WEEKDAY_LABELS[index]}: ${formatDuration(
-                seconds,
-              )}`}
-            >
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    backgroundColor:
-                      seconds > 0 ? theme.primary : theme.outlineVariant,
-                    height: Math.max(4, (seconds / maxHabitWeekday) * 56),
-                  },
-                ]}
-              />
-              <Text
-                style={[styles.barLabel, { color: theme.onSurfaceVariant }]}
-              >
-                {WEEKDAY_LABELS[index]}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.habits.readMostIn', {
-            band: getString(HABIT_BAND_KEYS[derived.habits.peakSixHourBand]),
-            from: derived.habits.peakTwoHourStart,
-            to: derived.habits.peakTwoHourStart + 2,
-          })}
-        </Text>
-        <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.habits.averagePerActiveDay', {
-            value: formatDuration(derived.habits.averageSecondsPerActiveDay),
-          })}
-          {' · '}
-          {getString('readingInsights.habits.weekendShare', {
-            percent: formatPercent(derived.habits.weekendPercent),
-          })}
-        </Text>
-        <Text
-          style={[
-            styles.chartTitle,
-            { color: theme.onSurfaceVariant, marginTop: 12 },
-          ]}
-        >
-          {getString('readingInsights.habits.chaptersBy2hBand')}
-        </Text>
-        <View style={styles.barsRow}>
-          {derived.habits.twoHourBandChapters.map((count, index) => (
-            <View
-              key={index}
-              style={styles.barColumn}
-              accessibilityLabel={getString(
-                'readingInsights.habits.bandRange',
-                {
-                  from: index * 2,
-                  to: index * 2 + 2,
-                  count,
-                },
-              )}
-            >
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    backgroundColor:
-                      count > 0 ? theme.primary : theme.outlineVariant,
-                    height: Math.max(4, (count / maxTwoHourBand) * 40),
-                  },
-                ]}
-              />
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.yearHeaderRow}>
-        <Pressable
-          accessibilityLabel={getString('readingInsights.year.previousYear')}
-          disabled={selectedYear <= derived.minYear}
-          onPress={() => {
-            setSelectedYear(year => year - 1);
-            setSelectedMonth(null);
-          }}
-          style={[
-            styles.yearButton,
-            {
-              backgroundColor: theme.surfaceVariant,
-              opacity: selectedYear <= derived.minYear ? 0.4 : 1,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="chevron-left"
-            size={20}
-            color={theme.onSurface}
-          />
-        </Pressable>
-        <Text style={[styles.yearValue, { color: theme.onSurface }]}>
-          {selectedYear}
-        </Text>
-        <Pressable
-          accessibilityLabel={getString('readingInsights.year.nextYear')}
-          disabled={selectedYear >= currentYear}
-          onPress={() => {
-            setSelectedYear(year => year + 1);
-            setSelectedMonth(null);
-          }}
-          style={[
-            styles.yearButton,
-            {
-              backgroundColor: theme.surfaceVariant,
-              opacity: selectedYear >= currentYear ? 0.4 : 1,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={20}
-            color={theme.onSurface}
-          />
-        </Pressable>
-      </View>
-
-      <View style={styles.statsGrid}>
-        <StatCard
-          label={getString('readingInsights.year.timeInYear')}
-          value={formatDuration(yearSummary.seconds)}
-          theme={theme}
-        />
-        <StatCard
-          label={getString('readingInsights.year.daysRead')}
-          value={formatNumber(yearSummary.activeDays)}
-          sublabel={getString('readingInsights.year.percentOfYearElapsed', {
-            percent: formatPercent(yearDaysPercent),
-          })}
-          theme={theme}
-        />
-        <StatCard
-          label={getString('readingInsights.hero.chapters')}
-          value={formatNumber(yearSummary.chapters)}
-          theme={theme}
-        />
-        <StatCard
-          label={getString('readingInsights.year.novelsRead')}
-          value={formatNumber(yearSummary.novels)}
-          theme={theme}
-        />
-      </View>
-
-      <Text style={[styles.chartTitle, { color: theme.onSurfaceVariant }]}>
-        {getString('readingInsights.year.timeByMonths', {
-          year: selectedYear,
-        })}
-      </Text>
-      <View style={styles.barsRow}>
-        {yearSummary.months.map(entry => {
-          const monthDay = dayjs(new Date(selectedYear, entry.month - 1, 1));
-          return (
-            <Pressable
-              key={entry.month}
-              style={styles.barColumn}
-              onPress={() => {
-                if (selectedMonth !== entry.month) {
-                  setPeriodLoading(true);
-                }
-                setSelectedMonth(current =>
-                  current === entry.month ? null : entry.month,
-                );
-              }}
-              accessibilityLabel={`${monthDay.format('MMMM')}: ${formatDuration(
-                entry.seconds,
-              )}`}
-            >
-              <Text
-                style={[styles.barValue, { color: theme.onSurfaceVariant }]}
-              >
-                {entry.seconds >= 3600
-                  ? `${Math.round(entry.seconds / 3600)} h`
-                  : ''}
-              </Text>
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    backgroundColor:
-                      selectedMonth === entry.month
-                        ? theme.primary
-                        : entry.seconds > 0
-                        ? Color(theme.primary).alpha(0.55).string()
-                        : theme.outlineVariant,
-                    height: Math.max(4, (entry.seconds / maxMonth) * 64),
-                  },
-                ]}
-              />
-              <Text
-                style={[styles.barLabel, { color: theme.onSurfaceVariant }]}
-              >
-                {monthDay.format('MMMM').charAt(0).toUpperCase()}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {selectedMonth !== null ? (
-        <View>
-          <Text style={[styles.subSectionTitle, { color: theme.onSurface }]}>
-            {getString('readingInsights.month.booksInMonth', {
-              month: dayjs(new Date(selectedYear, selectedMonth - 1, 1)).format(
-                'MMMM',
-              ),
-              year: selectedYear,
+          <Text style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}>
+            {getString('readingInsights.calendar.lastNDays', {
+              days: HEATMAP_DIAS,
             })}
           </Text>
-          {periodLoading ? (
-            <Text
-              style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
-            >
-              {getString('common.loading')}
-            </Text>
-          ) : periodNovels.length ? (
-            periodNovels.map(novel => (
-              <PeriodNovelRow
-                key={novel.id}
-                novel={novel}
-                theme={theme}
-                onPress={() => openNovel(novel)}
-              />
-            ))
-          ) : (
-            <Text
-              style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
-            >
-              {getString('readingInsights.month.noChapters')}
-            </Text>
-          )}
-        </View>
-      ) : null}
-
-      <Pressable
-        onPress={() => {
-          if (!showShelf) {
-            setShelfLoading(true);
-          }
-          setShowShelf(value => !value);
-        }}
-        style={[
-          styles.shelfToggle,
-          {
-            backgroundColor: showShelf
-              ? Color(theme.primary).alpha(0.16).string()
-              : theme.surfaceVariant,
-            borderColor: showShelf ? theme.primary : theme.outlineVariant,
-          },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name="bookshelf"
-          size={20}
-          color={showShelf ? theme.primary : theme.onSurfaceVariant}
-        />
-        <Text
-          style={[
-            styles.shelfToggleText,
-            { color: showShelf ? theme.primary : theme.onSurfaceVariant },
-          ]}
-        >
-          {showShelf
-            ? getString('readingInsights.shelf.hide')
-            : getString('readingInsights.shelf.show', { year: selectedYear })}
-        </Text>
-      </Pressable>
-
-      {showShelf ? (
-        <View style={styles.shelfGrid}>
-          {shelfLoading ? (
-            <Text
-              style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
-            >
-              {getString('common.loading')}
-            </Text>
-          ) : shelfNovels.length ? (
-            shelfNovels.map(novel => (
-              <Pressable
-                key={novel.id}
-                style={styles.shelfItem}
-                onPress={() => openNovel(novel)}
-                accessibilityLabel={novel.name}
+          <View style={styles.gridHeader}>
+            {WEEKDAY_LABELS.map((weekdayLabel, index) => (
+              <Text
+                key={`${weekdayLabel}-${index}`}
+                style={[styles.weekday, { color: theme.onSurfaceVariant }]}
               >
-                <NovelCoverImage
-                  uri={novel.cover}
-                  theme={theme}
-                  iconSize={26}
-                  style={styles.shelfCover}
-                />
-                <Text
-                  style={[styles.shelfName, { color: theme.onSurface }]}
-                  numberOfLines={2}
-                >
-                  {novel.name}
-                </Text>
-                <Text
-                  style={[styles.shelfSub, { color: theme.outline }]}
-                  numberOfLines={1}
-                >
-                  {novel.author?.trim() ||
-                    getString('readingInsights.unknownAuthor')}
-                </Text>
-              </Pressable>
-            ))
-          ) : (
+                {weekdayLabel}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.grid}>
+            {heatmapRows.map((row, rowIndex) => (
+              <View key={`row-${rowIndex}`} style={styles.gridRow}>
+                {row.map((cell, cellIndex) =>
+                  cell ? (
+                    <View
+                      key={cell.day}
+                      accessibilityLabel={`${formatDate(
+                        cell.day,
+                      )}: ${formatDuration(cell.seconds)}`}
+                      style={[
+                        styles.cell,
+                        {
+                          backgroundColor: intensityColor(cell.seconds, theme),
+                          borderColor:
+                            cell.day === todayKey
+                              ? theme.primary
+                              : 'transparent',
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <View
+                      key={`empty-${rowIndex}-${cellIndex}`}
+                      style={styles.cellPlaceholder}
+                    />
+                  ),
+                )}
+              </View>
+            ))}
+          </View>
+          <View style={styles.legend}>
             <Text
-              style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
+              style={[styles.legendText, { color: theme.onSurfaceVariant }]}
             >
-              {getString('readingInsights.shelf.noReading', {
-                year: selectedYear,
+              {getString('readingInsights.calendar.less')}
+            </Text>
+            {[0, 60, 600, 1200, 2400].map(seconds => (
+              <View
+                key={seconds}
+                style={[
+                  styles.legendCell,
+                  { backgroundColor: intensityColor(seconds, theme) },
+                ]}
+              />
+            ))}
+            <Text
+              style={[styles.legendText, { color: theme.onSurfaceVariant }]}
+            >
+              {getString('readingInsights.calendar.more')}
+            </Text>
+          </View>
+        </>
+      ) : null}
+
+      {activeSection === 'habitos' ? (
+        <>
+          <SectionTitle
+            title={getString('readingInsights.habits.title')}
+            theme={theme}
+          />
+          <View
+            style={[styles.card, { backgroundColor: theme.surfaceVariant }]}
+          >
+            <Text
+              style={[styles.chartTitle, { color: theme.onSurfaceVariant }]}
+            >
+              {getString('readingInsights.habits.timeByWeekday')}
+            </Text>
+            <View style={styles.barsRow}>
+              {derived.habits.weekdaySeconds.map((seconds, index) => (
+                <View
+                  key={WEEKDAY_LABELS[index]}
+                  style={styles.barColumn}
+                  accessibilityLabel={`${
+                    WEEKDAY_LABELS[index]
+                  }: ${formatDuration(seconds)}`}
+                >
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        backgroundColor:
+                          seconds > 0 ? theme.primary : theme.outlineVariant,
+                        height: Math.max(4, (seconds / maxHabitWeekday) * 56),
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.barLabel, { color: theme.onSurfaceVariant }]}
+                  >
+                    {WEEKDAY_LABELS[index]}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
+              {getString('readingInsights.habits.readMostIn', {
+                band: getString(
+                  HABIT_BAND_KEYS[derived.habits.peakSixHourBand],
+                ),
+                from: derived.habits.peakTwoHourStart,
+                to: derived.habits.peakTwoHourStart + 2,
               })}
             </Text>
-          )}
-        </View>
-      ) : null}
-
-      <SectionTitle
-        title={getString('readingInsights.annualGoal.title')}
-        theme={theme}
-      />
-      <View style={[styles.card, { backgroundColor: theme.surfaceVariant }]}>
-        <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
-          {getString('readingInsights.annualGoal.progress', {
-            done: formatNumber(data.completedThisYear),
-            goal: formatNumber(goals.yearlyNovels),
-            year: currentYear,
-          })}
-        </Text>
-        <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
-          {getString('readingInsights.annualGoal.percentOfGoal', {
-            percent: formatPercent(
-              Math.round(Math.min(1, yearlyProgress) * 100),
-            ),
-          })}
-          {data.completedThisYear < goals.yearlyNovels
-            ? getString('readingInsights.annualGoal.missing', {
-                count: goals.yearlyNovels - data.completedThisYear,
-              })
-            : getString('readingInsights.annualGoal.goalReached')}
-        </Text>
-        <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
-          {annualPace.onTrack
-            ? getString('readingInsights.annualGoal.aheadOfExpected', {
-                expected: annualPace.expected,
-              })
-            : getString('readingInsights.annualGoal.expectedByNow', {
-                expected: annualPace.expected,
+            <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
+              {getString('readingInsights.habits.averagePerActiveDay', {
+                value: formatDuration(
+                  derived.habits.averageSecondsPerActiveDay,
+                ),
               })}
-        </Text>
-        <View style={styles.cardSpacer} />
-        <ProgressBar progress={yearlyProgress} theme={theme} />
-        <GoalStepper
-          label={getString('readingInsights.annualGoal.perYearGoal')}
-          valueLabel={getString('readingInsights.annualGoal.novelsCount', {
-            count: goals.yearlyNovels,
-          })}
-          onMinus={() => updateGoals({ yearlyNovels: goals.yearlyNovels - 1 })}
-          onPlus={() => updateGoals({ yearlyNovels: goals.yearlyNovels + 1 })}
-          theme={theme}
-        />
-      </View>
-
-      <SectionTitle
-        title={getString('readingInsights.records.title')}
-        theme={theme}
-      />
-      <View style={[styles.card, { backgroundColor: theme.surfaceVariant }]}>
-        <RecordRow
-          icon="timer-outline"
-          label={getString('readingInsights.records.mostTimeDay')}
-          value={
-            derived.records.bestDay
-              ? formatDuration(derived.records.bestDay.seconds)
-              : '—'
-          }
-          sublabel={
-            derived.records.bestDay
-              ? formatDate(derived.records.bestDay.day)
-              : undefined
-          }
-          theme={theme}
-        />
-        <RecordRow
-          icon="book-open-page-variant-outline"
-          label={getString('readingInsights.records.mostChaptersDay')}
-          value={
-            derived.records.mostChaptersDay
-              ? formatNumber(derived.records.mostChaptersDay.chapters)
-              : '—'
-          }
-          sublabel={
-            derived.records.mostChaptersDay
-              ? formatDate(derived.records.mostChaptersDay.day)
-              : undefined
-          }
-          theme={theme}
-        />
-        <RecordRow
-          icon="fire"
-          label={getString('readingInsights.streaks.bestDaily')}
-          value={daysLabel(derived.streakRange.days)}
-          sublabel={
-            derived.streakRange.start && derived.streakRange.end
-              ? `${formatDate(derived.streakRange.start)} – ${formatDate(
-                  derived.streakRange.end,
-                )}`
-              : undefined
-          }
-          theme={theme}
-        />
-        <RecordRow
-          icon="flag-outline"
-          label={getString('readingInsights.records.lastMilestone')}
-          value={
-            derived.records.lastMilestone
-              ? `${derived.records.lastMilestone.hours} h`
-              : '—'
-          }
-          sublabel={
-            derived.records.lastMilestone
-              ? formatDate(derived.records.lastMilestone.date)
-              : getString('readingInsights.records.firstHourNotReached')
-          }
-          theme={theme}
-        />
-        <RecordRow
-          icon="flag-checkered"
-          label={getString('readingInsights.records.nextMilestone')}
-          value={
-            derived.records.nextMilestoneHours
-              ? `${derived.records.nextMilestoneHours} h`
-              : getString('readingInsights.records.allReached')
-          }
-          sublabel={
-            derived.records.secondsToNextMilestone !== undefined
-              ? getString('readingInsights.records.stillToGo', {
-                  time: formatDuration(derived.records.secondsToNextMilestone),
-                })
-              : undefined
-          }
-          theme={theme}
-        />
-        <RecordRow
-          icon="clock-outline"
-          label={getString('readingInsights.records.totalTime')}
-          value={formatDuration(derived.totalSeconds)}
-          sublabel={getString('readingInsights.records.daysWithReading', {
-            count: data.allDays.length,
-          })}
-          theme={theme}
-        />
-      </View>
-
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
-          {getString('readingInsights.achievementsSection.title')}
-        </Text>
-        <Text style={[styles.sectionMeta, { color: theme.primary }]}>
-          {unlockedCount}/{derived.achievements.length}
-          {newAchievementIds.size > 0
-            ? getString('readingInsights.achievementsSection.newCount', {
-                count: newAchievementIds.size,
-              })
-            : ''}
-        </Text>
-      </View>
-      {newAchievementIds.size > 0 ? (
-        <Pressable
-          onPress={() =>
-            setSeenAchievements(markAchievementsSeen([...newAchievementIds]))
-          }
-          style={[
-            styles.filterChip,
-            {
-              backgroundColor: Color(theme.primary).alpha(0.16).string(),
-              borderColor: theme.primary,
-              alignSelf: 'flex-start',
-              marginBottom: 12,
-            },
-          ]}
-        >
-          <Text style={[styles.filterChipText, { color: theme.primary }]}>
-            {getString('readingInsights.achievementsSection.markAsSeen')}
-          </Text>
-        </Pressable>
-      ) : null}
-      <View style={styles.filters}>
-        {ACHIEVEMENT_FILTERS.map(option => {
-          const active = filter === option.id;
-          return (
-            <Pressable
-              key={option.id}
-              onPress={() => setFilter(option.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
+              {' · '}
+              {getString('readingInsights.habits.weekendShare', {
+                percent: formatPercent(derived.habits.weekendPercent),
+              })}
+            </Text>
+            <Text
               style={[
-                styles.filterChip,
+                styles.chartTitle,
+                { color: theme.onSurfaceVariant, marginTop: 12 },
+              ]}
+            >
+              {getString('readingInsights.habits.chaptersBy2hBand')}
+            </Text>
+            <View style={styles.barsRow}>
+              {derived.habits.twoHourBandChapters.map((count, index) => (
+                <View
+                  key={index}
+                  style={styles.barColumn}
+                  accessibilityLabel={getString(
+                    'readingInsights.habits.bandRange',
+                    {
+                      from: index * 2,
+                      to: index * 2 + 2,
+                      count,
+                    },
+                  )}
+                >
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        backgroundColor:
+                          count > 0 ? theme.primary : theme.outlineVariant,
+                        height: Math.max(4, (count / maxTwoHourBand) * 40),
+                      },
+                    ]}
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        </>
+      ) : null}
+
+      {activeSection === 'ano' ? (
+        <>
+          <View style={styles.yearHeaderRow}>
+            <Pressable
+              accessibilityLabel={getString(
+                'readingInsights.year.previousYear',
+              )}
+              disabled={selectedYear <= derived.minYear}
+              onPress={() => {
+                setSelectedYear(year => year - 1);
+                setSelectedMonth(null);
+              }}
+              style={[
+                styles.yearButton,
                 {
-                  backgroundColor: active
-                    ? Color(theme.primary).alpha(0.16).string()
-                    : theme.surfaceVariant,
-                  borderColor: active ? theme.primary : theme.outlineVariant,
+                  backgroundColor: theme.surfaceVariant,
+                  opacity: selectedYear <= derived.minYear ? 0.4 : 1,
                 },
               ]}
             >
+              <MaterialCommunityIcons
+                name="chevron-left"
+                size={20}
+                color={theme.onSurface}
+              />
+            </Pressable>
+            <Text style={[styles.yearValue, { color: theme.onSurface }]}>
+              {selectedYear}
+            </Text>
+            <Pressable
+              accessibilityLabel={getString('readingInsights.year.nextYear')}
+              disabled={selectedYear >= currentYear}
+              onPress={() => {
+                setSelectedYear(year => year + 1);
+                setSelectedMonth(null);
+              }}
+              style={[
+                styles.yearButton,
+                {
+                  backgroundColor: theme.surfaceVariant,
+                  opacity: selectedYear >= currentYear ? 0.4 : 1,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={20}
+                color={theme.onSurface}
+              />
+            </Pressable>
+          </View>
+
+          <View style={styles.statsGrid}>
+            <StatCard
+              label={getString('readingInsights.year.timeInYear')}
+              value={formatDuration(yearSummary.seconds)}
+              theme={theme}
+            />
+            <StatCard
+              label={getString('readingInsights.year.daysRead')}
+              value={formatNumber(yearSummary.activeDays)}
+              sublabel={getString('readingInsights.year.percentOfYearElapsed', {
+                percent: formatPercent(yearDaysPercent),
+              })}
+              theme={theme}
+            />
+            <StatCard
+              label={getString('readingInsights.hero.chapters')}
+              value={formatNumber(yearSummary.chapters)}
+              theme={theme}
+            />
+            <StatCard
+              label={getString('readingInsights.year.novelsRead')}
+              value={formatNumber(yearSummary.novels)}
+              theme={theme}
+            />
+          </View>
+
+          <Text style={[styles.chartTitle, { color: theme.onSurfaceVariant }]}>
+            {getString('readingInsights.year.timeByMonths', {
+              year: selectedYear,
+            })}
+          </Text>
+          <View style={styles.barsRow}>
+            {yearSummary.months.map(entry => {
+              const monthDay = dayjs(
+                new Date(selectedYear, entry.month - 1, 1),
+              );
+              return (
+                <Pressable
+                  key={entry.month}
+                  style={styles.barColumn}
+                  onPress={() => {
+                    if (selectedMonth !== entry.month) {
+                      setPeriodLoading(true);
+                    }
+                    setSelectedMonth(current =>
+                      current === entry.month ? null : entry.month,
+                    );
+                  }}
+                  accessibilityLabel={`${monthDay.format(
+                    'MMMM',
+                  )}: ${formatDuration(entry.seconds)}`}
+                >
+                  <Text
+                    style={[styles.barValue, { color: theme.onSurfaceVariant }]}
+                  >
+                    {entry.seconds >= 3600
+                      ? `${Math.round(entry.seconds / 3600)} h`
+                      : ''}
+                  </Text>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        backgroundColor:
+                          selectedMonth === entry.month
+                            ? theme.primary
+                            : entry.seconds > 0
+                            ? Color(theme.primary).alpha(0.55).string()
+                            : theme.outlineVariant,
+                        height: Math.max(4, (entry.seconds / maxMonth) * 64),
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.barLabel, { color: theme.onSurfaceVariant }]}
+                  >
+                    {monthDay.format('MMMM').charAt(0).toUpperCase()}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {selectedMonth !== null ? (
+            <View>
               <Text
-                style={[
-                  styles.filterChipText,
-                  {
-                    color: active ? theme.primary : theme.onSurfaceVariant,
-                  },
-                ]}
+                style={[styles.subSectionTitle, { color: theme.onSurface }]}
               >
-                {getString(option.labelKey)}
+                {getString('readingInsights.month.booksInMonth', {
+                  month: dayjs(
+                    new Date(selectedYear, selectedMonth - 1, 1),
+                  ).format('MMMM'),
+                  year: selectedYear,
+                })}
+              </Text>
+              {periodLoading ? (
+                <Text
+                  style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
+                >
+                  {getString('common.loading')}
+                </Text>
+              ) : periodNovels.length ? (
+                periodNovels.map(novel => (
+                  <PeriodNovelRow
+                    key={novel.id}
+                    novel={novel}
+                    theme={theme}
+                    onPress={() => openNovel(novel)}
+                  />
+                ))
+              ) : (
+                <Text
+                  style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
+                >
+                  {getString('readingInsights.month.noChapters')}
+                </Text>
+              )}
+            </View>
+          ) : null}
+
+          <Pressable
+            onPress={() => {
+              if (!showShelf) {
+                setShelfLoading(true);
+              }
+              setShowShelf(value => !value);
+            }}
+            style={[
+              styles.shelfToggle,
+              {
+                backgroundColor: showShelf
+                  ? Color(theme.primary).alpha(0.16).string()
+                  : theme.surfaceVariant,
+                borderColor: showShelf ? theme.primary : theme.outlineVariant,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="bookshelf"
+              size={20}
+              color={showShelf ? theme.primary : theme.onSurfaceVariant}
+            />
+            <Text
+              style={[
+                styles.shelfToggleText,
+                { color: showShelf ? theme.primary : theme.onSurfaceVariant },
+              ]}
+            >
+              {showShelf
+                ? getString('readingInsights.shelf.hide')
+                : getString('readingInsights.shelf.show', {
+                    year: selectedYear,
+                  })}
+            </Text>
+          </Pressable>
+
+          {showShelf ? (
+            <View style={styles.shelfGrid}>
+              {shelfLoading ? (
+                <Text
+                  style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
+                >
+                  {getString('common.loading')}
+                </Text>
+              ) : shelfNovels.length ? (
+                shelfNovels.map(novel => (
+                  <Pressable
+                    key={novel.id}
+                    style={styles.shelfItem}
+                    onPress={() => openNovel(novel)}
+                    accessibilityLabel={novel.name}
+                  >
+                    <NovelCoverImage
+                      uri={novel.cover}
+                      theme={theme}
+                      iconSize={26}
+                      style={styles.shelfCover}
+                    />
+                    <Text
+                      style={[styles.shelfName, { color: theme.onSurface }]}
+                      numberOfLines={2}
+                    >
+                      {novel.name}
+                    </Text>
+                    <Text
+                      style={[styles.shelfSub, { color: theme.outline }]}
+                      numberOfLines={1}
+                    >
+                      {novel.author?.trim() ||
+                        getString('readingInsights.unknownAuthor')}
+                    </Text>
+                  </Pressable>
+                ))
+              ) : (
+                <Text
+                  style={[styles.sectionSub, { color: theme.onSurfaceVariant }]}
+                >
+                  {getString('readingInsights.shelf.noReading', {
+                    year: selectedYear,
+                  })}
+                </Text>
+              )}
+            </View>
+          ) : null}
+
+          <SectionTitle
+            title={getString('readingInsights.annualGoal.title')}
+            theme={theme}
+          />
+          <View
+            style={[styles.card, { backgroundColor: theme.surfaceVariant }]}
+          >
+            <Text style={[styles.cardTitle, { color: theme.onSurface }]}>
+              {getString('readingInsights.annualGoal.progress', {
+                done: formatNumber(data.completedThisYear),
+                goal: formatNumber(goals.yearlyNovels),
+                year: currentYear,
+              })}
+            </Text>
+            <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
+              {getString('readingInsights.annualGoal.percentOfGoal', {
+                percent: formatPercent(
+                  Math.round(Math.min(1, yearlyProgress) * 100),
+                ),
+              })}
+              {data.completedThisYear < goals.yearlyNovels
+                ? getString('readingInsights.annualGoal.missing', {
+                    count: goals.yearlyNovels - data.completedThisYear,
+                  })
+                : getString('readingInsights.annualGoal.goalReached')}
+            </Text>
+            <Text style={[styles.cardSub, { color: theme.onSurfaceVariant }]}>
+              {annualPace.onTrack
+                ? getString('readingInsights.annualGoal.aheadOfExpected', {
+                    expected: annualPace.expected,
+                  })
+                : getString('readingInsights.annualGoal.expectedByNow', {
+                    expected: annualPace.expected,
+                  })}
+            </Text>
+            <View style={styles.cardSpacer} />
+            <ProgressBar progress={yearlyProgress} theme={theme} />
+            <GoalStepper
+              label={getString('readingInsights.annualGoal.perYearGoal')}
+              valueLabel={getString('readingInsights.annualGoal.novelsCount', {
+                count: goals.yearlyNovels,
+              })}
+              onMinus={() =>
+                updateGoals({ yearlyNovels: goals.yearlyNovels - 1 })
+              }
+              onPlus={() =>
+                updateGoals({ yearlyNovels: goals.yearlyNovels + 1 })
+              }
+              theme={theme}
+            />
+          </View>
+
+          <SectionTitle
+            title={getString('readingInsights.records.title')}
+            theme={theme}
+          />
+          <View
+            style={[styles.card, { backgroundColor: theme.surfaceVariant }]}
+          >
+            <RecordRow
+              icon="timer-outline"
+              label={getString('readingInsights.records.mostTimeDay')}
+              value={
+                derived.records.bestDay
+                  ? formatDuration(derived.records.bestDay.seconds)
+                  : '—'
+              }
+              sublabel={
+                derived.records.bestDay
+                  ? formatDate(derived.records.bestDay.day)
+                  : undefined
+              }
+              theme={theme}
+            />
+            <RecordRow
+              icon="book-open-page-variant-outline"
+              label={getString('readingInsights.records.mostChaptersDay')}
+              value={
+                derived.records.mostChaptersDay
+                  ? formatNumber(derived.records.mostChaptersDay.chapters)
+                  : '—'
+              }
+              sublabel={
+                derived.records.mostChaptersDay
+                  ? formatDate(derived.records.mostChaptersDay.day)
+                  : undefined
+              }
+              theme={theme}
+            />
+            <RecordRow
+              icon="fire"
+              label={getString('readingInsights.streaks.bestDaily')}
+              value={daysLabel(derived.streakRange.days)}
+              sublabel={
+                derived.streakRange.start && derived.streakRange.end
+                  ? `${formatDate(derived.streakRange.start)} – ${formatDate(
+                      derived.streakRange.end,
+                    )}`
+                  : undefined
+              }
+              theme={theme}
+            />
+            <RecordRow
+              icon="flag-outline"
+              label={getString('readingInsights.records.lastMilestone')}
+              value={
+                derived.records.lastMilestone
+                  ? `${derived.records.lastMilestone.hours} h`
+                  : '—'
+              }
+              sublabel={
+                derived.records.lastMilestone
+                  ? formatDate(derived.records.lastMilestone.date)
+                  : getString('readingInsights.records.firstHourNotReached')
+              }
+              theme={theme}
+            />
+            <RecordRow
+              icon="flag-checkered"
+              label={getString('readingInsights.records.nextMilestone')}
+              value={
+                derived.records.nextMilestoneHours
+                  ? `${derived.records.nextMilestoneHours} h`
+                  : getString('readingInsights.records.allReached')
+              }
+              sublabel={
+                derived.records.secondsToNextMilestone !== undefined
+                  ? getString('readingInsights.records.stillToGo', {
+                      time: formatDuration(
+                        derived.records.secondsToNextMilestone,
+                      ),
+                    })
+                  : undefined
+              }
+              theme={theme}
+            />
+            <RecordRow
+              icon="clock-outline"
+              label={getString('readingInsights.records.totalTime')}
+              value={formatDuration(derived.totalSeconds)}
+              sublabel={getString('readingInsights.records.daysWithReading', {
+                count: data.allDays.length,
+              })}
+              theme={theme}
+            />
+          </View>
+        </>
+      ) : null}
+
+      {activeSection === 'logros' ? (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+              {getString('readingInsights.achievementsSection.title')}
+            </Text>
+            <Text style={[styles.sectionMeta, { color: theme.primary }]}>
+              {unlockedCount}/{derived.achievements.length}
+              {newAchievementIds.size > 0
+                ? getString('readingInsights.achievementsSection.newCount', {
+                    count: newAchievementIds.size,
+                  })
+                : ''}
+            </Text>
+          </View>
+          {newAchievementIds.size > 0 ? (
+            <Pressable
+              onPress={() =>
+                setSeenAchievements(
+                  markAchievementsSeen([...newAchievementIds]),
+                )
+              }
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: Color(theme.primary).alpha(0.16).string(),
+                  borderColor: theme.primary,
+                  alignSelf: 'flex-start',
+                  marginBottom: 12,
+                },
+              ]}
+            >
+              <Text style={[styles.filterChipText, { color: theme.primary }]}>
+                {getString('readingInsights.achievementsSection.markAsSeen')}
               </Text>
             </Pressable>
-          );
-        })}
-      </View>
+          ) : null}
+          <View style={styles.filters}>
+            {ACHIEVEMENT_FILTERS.map(option => {
+              const active = filter === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  onPress={() => setFilter(option.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[
+                    styles.filterChip,
+                    {
+                      backgroundColor: active
+                        ? Color(theme.primary).alpha(0.16).string()
+                        : theme.surfaceVariant,
+                      borderColor: active
+                        ? theme.primary
+                        : theme.outlineVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      {
+                        color: active ? theme.primary : theme.onSurfaceVariant,
+                      },
+                    ]}
+                  >
+                    {getString(option.labelKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
     </View>
   );
 
@@ -1725,8 +1827,52 @@ const ReadingInsightsScreen = ({
           theme={theme}
         />
       ) : null}
+      <View style={styles.sectionTabs}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.sectionTabsContent}
+        >
+          {SECTION_TABS.map(tab => {
+            const active = activeSection === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                onPress={() => {
+                  setActiveSection(tab.id);
+                  listRef.current?.scrollToOffset({
+                    offset: 0,
+                    animated: false,
+                  });
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: active
+                      ? Color(theme.primary).alpha(0.16).string()
+                      : theme.surfaceVariant,
+                    borderColor: active ? theme.primary : theme.outlineVariant,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    { color: active ? theme.primary : theme.onSurfaceVariant },
+                  ]}
+                >
+                  {getString(tab.labelKey)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
       <FlatList
-        data={filteredAchievements}
+        ref={listRef}
+        data={activeSection === 'logros' ? filteredAchievements : []}
         renderItem={({ item }) => (
           <AchievementRow
             achievement={item}
@@ -2081,6 +2227,14 @@ const styles = StyleSheet.create({
   toggleChipText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  sectionTabs: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  sectionTabsContent: {
+    gap: 8,
+    paddingRight: 4,
   },
   subSectionTitle: {
     fontSize: 15,

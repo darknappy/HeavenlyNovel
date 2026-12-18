@@ -1,10 +1,8 @@
 import { memo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 
 import { NovelCoverImage } from '@components';
-import { useNovelCoverLayoutValue } from '@components/NovelCoverLayoutContext';
-import { DisplayModes } from '@screens/library/constants/constants';
 import { getString } from '@i18n/translations';
 import type { DBNovelInfo, History, NovelInfo } from '@database/types';
 import type { ThemeColors } from '@theme/types';
@@ -14,8 +12,15 @@ export interface ContinueReadingItem {
   chapter: History | null;
 }
 
+export interface BookshelfCategory {
+  id: number;
+  name: string;
+  novelIds: number[];
+}
+
 interface BookshelfHeaderProps {
   continueItems: ContinueReadingItem[];
+  categories?: BookshelfCategory[];
   hasNovels?: boolean;
   theme: ThemeColors;
   onOpenNovel: (novel: NovelInfo) => void;
@@ -68,12 +73,13 @@ const QuickAction = ({
 );
 
 /**
- * Bookshelf header for the library home category: a "continue reading" shelf
- * of covers with real read/downloaded progress, plus quick actions
- * (inspired by the KOReader Bookshelf home screen and Melo's speed dial).
+ * Recent-book hero shown above the library category tabs: the most recently
+ * read library novel with an enlarged cover, its categories as chips and a
+ * continue action, plus the quick-action row.
  */
 const BookshelfHeader = ({
   continueItems,
+  categories = [],
   hasNovels = true,
   theme,
   onOpenNovel,
@@ -83,112 +89,137 @@ const BookshelfHeader = ({
   onRandom,
   onOpenOpds,
 }: BookshelfHeaderProps) => {
-  const { displayMode } = useNovelCoverLayoutValue();
+  const recent = continueItems[0];
+  const total = recent?.novel.totalChapters ?? 0;
+  const unread = recent?.novel.chaptersUnread ?? 0;
+  const read = Math.max(0, total - unread);
+  const progress = total > 0 ? read / total : 0;
+  const novelCategories = recent
+    ? categories.filter(category => category.novelIds.includes(recent.novel.id))
+    : [];
+
   return (
-    <View
-      style={[
-        styles.container,
-        displayMode !== DisplayModes.List ? styles.containerGrid : null,
-      ]}
-    >
-      {continueItems.length ? (
+    <View style={styles.container}>
+      {recent ? (
         <>
-          <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
+          <Text
+            style={[styles.sectionTitle, { color: theme.onSurfaceVariant }]}
+          >
             {getString('libraryScreen.bookshelf.continueReading')}
           </Text>
-          <ScrollView
-            horizontal
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.shelfContent}
-          >
-            {continueItems.map(({ novel, chapter }) => {
-              const total = novel.totalChapters ?? 0;
-              const unread = novel.chaptersUnread ?? 0;
-              const read = Math.max(0, total - unread);
-              const progress = total > 0 ? read / total : 0;
-              return (
-                <View key={novel.id} style={styles.shelfItem}>
-                  <View style={styles.coverWrap}>
-                    <Pressable
-                      onPress={() => onOpenNovel(novel)}
-                      accessibilityRole="button"
-                      accessibilityLabel={novel.name}
-                    >
-                      <NovelCoverImage
-                        uri={novel.cover}
-                        theme={theme}
-                        iconSize={28}
-                        style={styles.shelfCover}
-                      />
-                    </Pressable>
-                    {chapter ? (
-                      <Pressable
-                        onPress={() => onContinue(novel, chapter)}
-                        accessibilityRole="button"
-                        accessibilityLabel={getString('common.resume')}
-                        style={[
-                          styles.playButton,
-                          { backgroundColor: theme.primary },
-                        ]}
-                      >
-                        <MaterialCommunityIcons
-                          name="play"
-                          size={22}
-                          color={theme.onPrimary}
-                        />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                  <Pressable
-                    onPress={() => onOpenNovel(novel)}
-                    accessibilityRole="button"
-                    accessibilityLabel={novel.name}
+          <View style={styles.hero}>
+            <Pressable
+              onPress={() => onOpenNovel(recent.novel)}
+              accessibilityRole="button"
+              accessibilityLabel={recent.novel.name}
+            >
+              <NovelCoverImage
+                uri={recent.novel.cover}
+                theme={theme}
+                iconSize={36}
+                style={styles.heroCover}
+              />
+            </Pressable>
+            <View style={styles.heroDetails}>
+              <Pressable
+                onPress={() => onOpenNovel(recent.novel)}
+                accessibilityRole="button"
+                accessibilityLabel={recent.novel.name}
+              >
+                <Text
+                  style={[styles.heroTitle, { color: theme.onSurface }]}
+                  numberOfLines={3}
+                >
+                  {recent.novel.name}
+                </Text>
+                {recent.novel.author ? (
+                  <Text
+                    style={[
+                      styles.heroAuthor,
+                      { color: theme.onSurfaceVariant },
+                    ]}
+                    numberOfLines={1}
                   >
-                    <Text
-                      style={[styles.shelfTitle, { color: theme.onSurface }]}
-                      numberOfLines={2}
-                    >
-                      {novel.name}
-                    </Text>
+                    {recent.novel.author}
+                  </Text>
+                ) : null}
+              </Pressable>
+              {novelCategories.length ? (
+                <View style={styles.chipRow}>
+                  {novelCategories.slice(0, 3).map(category => (
                     <View
+                      key={category.id}
                       style={[
-                        styles.progressTrack,
+                        styles.chip,
                         { backgroundColor: theme.surfaceVariant },
                       ]}
                     >
-                      <View
+                      <Text
                         style={[
-                          styles.progressFill,
-                          {
-                            backgroundColor: theme.primary,
-                            width: `${Math.min(1, progress) * 100}%`,
-                          },
+                          styles.chipText,
+                          { color: theme.onSurfaceVariant },
                         ]}
-                      />
+                        numberOfLines={1}
+                      >
+                        {category.name}
+                      </Text>
                     </View>
+                  ))}
+                </View>
+              ) : null}
+              <View
+                style={[
+                  styles.progressTrack,
+                  { backgroundColor: theme.surfaceVariant },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      backgroundColor: theme.primary,
+                      width: `${Math.min(1, progress) * 100}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <View style={styles.heroFooter}>
+                <Text
+                  style={[styles.heroSub, { color: theme.onSurfaceVariant }]}
+                  numberOfLines={1}
+                >
+                  {getString('libraryScreen.bookshelf.chaptersLeft', {
+                    count: unread,
+                  })}
+                </Text>
+                {recent.chapter ? (
+                  <Pressable
+                    onPress={() => onContinue(recent.novel, recent.chapter!)}
+                    accessibilityRole="button"
+                    accessibilityLabel={getString('common.resume')}
+                    style={[
+                      styles.resumeButton,
+                      { backgroundColor: theme.primary },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="play"
+                      size={18}
+                      color={theme.onPrimary}
+                    />
                     <Text
-                      style={[
-                        styles.shelfSub,
-                        { color: theme.onSurfaceVariant },
-                      ]}
-                      numberOfLines={1}
+                      style={[styles.resumeText, { color: theme.onPrimary }]}
                     >
-                      {getString('libraryScreen.bookshelf.chaptersLeft', {
-                        count: unread,
-                      })}
+                      {getString('common.resume')}
                     </Text>
                   </Pressable>
-                </View>
-              );
-            })}
-          </ScrollView>
+                ) : null}
+              </View>
+            </View>
+          </View>
         </>
       ) : null}
 
-      <Text style={[styles.sectionTitle, { color: theme.onSurface }]}>
-        {getString('libraryScreen.bookshelf.quickActions')}
-      </Text>
       <View style={styles.quickRow}>
         <QuickAction
           icon="book-arrow-up-outline"
@@ -224,81 +255,82 @@ const BookshelfHeader = ({
 export default memo(BookshelfHeader);
 
 const styles = StyleSheet.create({
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  chipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
   container: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 4,
+    paddingBottom: 2,
   },
-  containerGrid: {
-    paddingHorizontal: 12,
+  hero: {
+    flexDirection: 'row',
+    gap: 16,
   },
-  coverWrap: {
-    position: 'relative',
+  heroAuthor: {
+    fontSize: 14,
+    fontStyle: 'italic',
+    marginTop: 4,
   },
-  quickActionDisabled: {
-    opacity: 0.45,
+  heroCover: {
+    width: 116,
+    height: 174,
+    borderRadius: 12,
   },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    marginVertical: 10,
-  },
-  shelfContent: {
-    paddingRight: 4,
-    gap: 14,
-  },
-  shelfItem: {
-    width: 122,
-  },
-  shelfCover: {
-    width: 122,
-    height: 168,
-    borderRadius: 10,
-  },
-  playButton: {
-    position: 'absolute',
-    right: 8,
-    bottom: 8,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
+  heroDetails: {
+    flex: 1,
     justifyContent: 'center',
   },
-  shelfTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 8,
-    minHeight: 32,
+  heroFooter: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    gap: 12,
   },
-  progressTrack: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
-    marginTop: 2,
+  heroSub: {
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  heroTitle: {
+    fontSize: 21,
+    fontWeight: '800',
+    lineHeight: 26,
   },
   progressFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 3,
   },
-  shelfSub: {
-    fontSize: 11,
-    marginTop: 4,
-  },
-  quickRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: 14,
   },
   quickAction: {
     flex: 1,
     alignItems: 'center',
     minHeight: 64,
   },
+  quickActionDisabled: {
+    opacity: 0.45,
+  },
   quickIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -307,5 +339,30 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 6,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+    marginBottom: 10,
+  },
+  resumeButton: {
+    alignItems: 'center',
+    borderRadius: 999,
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  resumeText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 10,
+    textTransform: 'uppercase',
   },
 });

@@ -40,7 +40,6 @@ export type BottomNavigatorParamList = {
   History: undefined;
   Browse: undefined;
   ReadingInsights: undefined;
-  More: undefined;
 };
 
 export type LibraryScreenProps = CompositeScreenProps<
@@ -63,10 +62,6 @@ export type BrowseScreenProps = CompositeScreenProps<
   NativeStackScreenProps<RootStackParamList>
 >;
 
-export type MoreStackScreenProps = CompositeScreenProps<
-  MaterialBottomTabScreenProps<BottomNavigatorParamList, 'More'>,
-  NativeStackScreenProps<RootStackParamList, 'MoreStack'>
->;
 export type MoreStackParamList = {
   SettingsStack: NavigatorScreenParams<SettingsStackParamList>;
   About: undefined;

@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   EmptyView,
@@ -180,18 +180,31 @@ const LastUpdateTime: React.FC<{
   lastUpdateTime: Date | number | string;
   theme: ThemeColors;
 }> = ({ lastUpdateTime, theme }) => (
-  <Text style={[styles.lastUpdateTime, { color: theme.onSurface }]}>
-    {`${getString('updatesScreen.lastUpdatedAt')} ${dayjs(
-      lastUpdateTime,
-    ).fromNow()}`}
-  </Text>
+  <View
+    style={[
+      styles.lastUpdatePill,
+      { backgroundColor: theme.surfaceContainerLow ?? theme.surfaceVariant },
+    ]}
+  >
+    <Text style={[styles.lastUpdateTime, { color: theme.onSurfaceVariant }]}>
+      {`${getString('updatesScreen.lastUpdatedAt')} ${dayjs(
+        lastUpdateTime,
+      ).fromNow()}`}
+    </Text>
+  </View>
 );
 
 const styles = StyleSheet.create({
+  lastUpdatePill: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    marginHorizontal: 12,
+    marginTop: 12,
+  },
   lastUpdateTime: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    paddingHorizontal: 16,
+    fontSize: 12.5,
+    fontWeight: '600',
+    paddingHorizontal: 14,
     paddingVertical: 8,
   },
 });

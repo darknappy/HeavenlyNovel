@@ -416,7 +416,12 @@
     "cancelTaskAction": "Cancel task",
     "cancelTaskTitle": "Cancel task?",
     "cancelTaskConfirmation": "Are you sure you want to cancel %{task}?",
-    "keepTaskAction": "Keep task"
+    "keepTaskAction": "Keep task",
+    "title": "Task Queue",
+    "remaining": {
+      "one": "%{count} task remaining",
+      "other": "%{count} tasks remaining"
+    }
   },
   "errorBoundary": {
     "title": "An Unexpected Error Occurred",
@@ -564,7 +569,8 @@
       },
       "importShort": "Import"
     },
-    "searchbar": "Search library"
+    "searchbar": "Search library",
+    "selectedCount": "%{count} selected"
   },
   "more": "More",
   "moreScreen": {
@@ -1099,7 +1105,14 @@
     },
     "emptyStateTitle": "No reading yet",
     "emptyStateDesc": "Open a chapter and your reading time, streaks and achievements will appear here.",
-    "emptyStateCta": "Start reading"
+    "emptyStateCta": "Start reading",
+    "sections": {
+      "overview": "Overview",
+      "calendar": "Calendar",
+      "habits": "Habits",
+      "year": "Year",
+      "achievements": "Achievements"
+    }
   },
   "dictionary": {
     "title": "Look up",

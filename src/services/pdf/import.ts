@@ -1,5 +1,3 @@
-import { File } from 'expo-file-system';
-
 import { getString } from '@i18n/translations';
 import type {
   EpubImportFile,
@@ -15,6 +13,48 @@ import NativeFile from '@modules/native-file';
 
 import { extractPdfBook } from './extract';
 
+const BASE64_ALPHABET =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const BASE64_LOOKUP: Int16Array = (() => {
+  const table = new Int16Array(128).fill(-1);
+  for (let i = 0; i < BASE64_ALPHABET.length; i++) {
+    table[BASE64_ALPHABET.charCodeAt(i)] = i;
+  }
+  return table;
+})();
+
+/** Decodes base64 (as returned by the native readFileBase64) into bytes. */
+export const decodeBase64ToBytes = (base64: string): Uint8Array => {
+  const cleaned = base64.replace(/\s+/g, '');
+  const padding = cleaned.endsWith('==') ? 2 : cleaned.endsWith('=') ? 1 : 0;
+  const dataLength = cleaned.length - padding;
+  const output = new Uint8Array(((cleaned.length * 3) >> 2) - padding);
+  let outputIndex = 0;
+
+  for (let i = 0; i < dataLength; i += 4) {
+    const remaining = dataLength - i;
+    const v0 = BASE64_LOOKUP[cleaned.charCodeAt(i)] ?? 0;
+    const v1 = BASE64_LOOKUP[cleaned.charCodeAt(i + 1)] ?? 0;
+    const v2 =
+      remaining > 2 ? BASE64_LOOKUP[cleaned.charCodeAt(i + 2)] ?? 0 : 0;
+    const v3 =
+      remaining > 3 ? BASE64_LOOKUP[cleaned.charCodeAt(i + 3)] ?? 0 : 0;
+    const triple = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+
+    if (outputIndex < output.length) {
+      output[outputIndex++] = (triple >> 16) & 0xff;
+    }
+    if (remaining > 2 && outputIndex < output.length) {
+      output[outputIndex++] = (triple >> 8) & 0xff;
+    }
+    if (remaining > 3 && outputIndex < output.length) {
+      output[outputIndex++] = triple & 0xff;
+    }
+  }
+
+  return output;
+};
+
 export const importPdf = async (
   { uri, filename }: EpubImportFile,
   setMeta: TaskProgressUpdater,
@@ -26,7 +66,11 @@ export const importPdf = async (
   }/import-${Date.now()}.pdf`;
   try {
     await NativeFile.copyFile(uri, cachePath);
-    const bytes = new Uint8Array(await new File(cachePath).arrayBuffer());
+    // Read through the native module instead of expo-file-system: a bare
+    // cache path (no file:// scheme) gets rejected by FileSystemFile.bytes().
+    const bytes = decodeBase64ToBytes(
+      await NativeFile.readFileBase64(cachePath),
+    );
 
     let book: ReturnType<typeof extractPdfBook> | undefined;
     let jsError: unknown;

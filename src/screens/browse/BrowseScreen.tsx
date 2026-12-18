@@ -36,11 +36,6 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
           iconName: 'book-search',
           onPress: () => navigation.navigate('GlobalSearchScreen', {}),
         },
-        {
-          accessibilityLabel: getString('opds.title'),
-          iconName: 'server-network-outline',
-          onPress: () => navigation.navigate('OPDS'),
-        },
       ] as const,
     [navigation],
   );

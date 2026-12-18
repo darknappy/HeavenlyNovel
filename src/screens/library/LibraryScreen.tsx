@@ -116,8 +116,8 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     return chapters;
   }, [history]);
 
-  // Bookshelf "continue reading" shelf: most recently read novels that still
-  // have unread chapters, in history (most recent first) order.
+  // Recent-book hero: the first history entry (most recent first) whose novel
+  // is in the library and still has unread chapters.
   const continueItems = useMemo<ContinueReadingItem[]>(() => {
     const byId = new Map(library.map(novel => [novel.id, novel]));
     const seen = new Set<number>();
@@ -141,7 +141,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
           chapter,
         });
       }
-      if (items.length >= 8) {
+      if (items.length >= 1) {
         break;
       }
     }
@@ -225,7 +225,9 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   const searchbarPlaceholder =
     selectedNovelIds.length === 0
       ? getString('libraryScreen.searchbar')
-      : `${selectedNovelIds.length} selected`;
+      : getString('libraryScreen.selectedCount', {
+          count: selectedNovelIds.length,
+        });
 
   const openRandom = useCallback(() => {
     const randomNovel =
@@ -329,33 +331,6 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
             navigation={navigation}
             historyByNovelId={historyByNovelId}
             showContinueReadingButton={showContinueReadingButton}
-            listHeader={
-              !searchText && route.id === categories[0]?.id ? (
-                <BookshelfHeader
-                  continueItems={continueItems}
-                  hasNovels={library.length > 0}
-                  theme={theme}
-                  onOpenNovel={item =>
-                    navigation.navigate('ReaderStack', {
-                      screen: 'Novel',
-                      params: item,
-                    })
-                  }
-                  onContinue={(item, chapter) =>
-                    navigation.navigate('ReaderStack', {
-                      screen: 'Chapter',
-                      params: { novel: item, chapter },
-                    })
-                  }
-                  onImport={pickAndImport}
-                  onUpdateLibrary={() =>
-                    backgroundTasks.enqueue({ name: 'UPDATE_LIBRARY' })
-                  }
-                  onRandom={openRandom}
-                  onOpenOpds={() => navigation.navigate('OPDS')}
-                />
-              ) : undefined
-            }
           />
         </>
       );
@@ -369,10 +344,6 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       searchText,
       searchLower,
       styles.globalSearchBtn,
-      categories,
-      continueItems,
-      openRandom,
-      theme,
     ],
   );
 
@@ -578,6 +549,33 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
           theme={theme}
           backgroundColor={theme.tertiary}
           textColor={theme.onTertiary}
+        />
+      ) : null}
+
+      {!searchText && !isLoading && !libraryError && categories.length ? (
+        <BookshelfHeader
+          continueItems={continueItems}
+          categories={categories}
+          hasNovels={library.length > 0}
+          theme={theme}
+          onOpenNovel={item =>
+            navigation.navigate('ReaderStack', {
+              screen: 'Novel',
+              params: item,
+            })
+          }
+          onContinue={(item, chapter) =>
+            navigation.navigate('ReaderStack', {
+              screen: 'Chapter',
+              params: { novel: item, chapter },
+            })
+          }
+          onImport={pickAndImport}
+          onUpdateLibrary={() =>
+            backgroundTasks.enqueue({ name: 'UPDATE_LIBRARY' })
+          }
+          onRandom={openRandom}
+          onOpenOpds={() => navigation.navigate('OPDS')}
         />
       ) : null}
 

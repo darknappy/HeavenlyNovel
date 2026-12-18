@@ -57,6 +57,11 @@ class BitReader {
     this.buffer = 0;
     this.count = 0;
   }
+
+  /** Bytes of input consumed so far, rounding a partial byte up. */
+  bytePosition(): number {
+    return this.position - (this.count >> 3);
+  }
 }
 
 class Huffman {
@@ -196,7 +201,9 @@ const readDynamicTables = (reader: BitReader): [Huffman, Huffman] => {
   ];
 };
 
-export const inflateRaw = (data: Uint8Array): Uint8Array => {
+export const inflateRawWithConsumed = (
+  data: Uint8Array,
+): { bytes: Uint8Array; consumed: number } => {
   const reader = new BitReader(data);
   const sink = new ByteSink();
   let final = false;
@@ -251,8 +258,11 @@ export const inflateRaw = (data: Uint8Array): Uint8Array => {
     }
   }
 
-  return sink.result();
+  return { bytes: sink.result(), consumed: reader.bytePosition() };
 };
+
+export const inflateRaw = (data: Uint8Array): Uint8Array =>
+  inflateRawWithConsumed(data).bytes;
 
 const isZlibHeader = (data: Uint8Array): boolean =>
   data.length >= 6 &&

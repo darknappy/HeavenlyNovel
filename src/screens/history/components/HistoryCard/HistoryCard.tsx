@@ -21,7 +21,12 @@ const HistoryCard: React.FC<HistoryCardProps> = ({ history, onRemove }) => {
   const { navigate } = useNavigation<HistoryScreenProps['navigation']>();
 
   return (
-    <View>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.surfaceContainerLow ?? theme.surfaceVariant },
+      ]}
+    >
       <Pressable
         style={styles.row}
         android_ripple={{ color: theme.rippleColor }}
@@ -71,7 +76,10 @@ const HistoryCard: React.FC<HistoryCardProps> = ({ history, onRemove }) => {
           >
             {history.novelName}
           </Text>
-          <Text style={{ color: theme.onSurfaceVariant }}>
+          <Text
+            numberOfLines={1}
+            style={[styles.meta, { color: theme.onSurfaceVariant }]}
+          >
             {`${getString('historyScreen.chapter')} ${
               history.chapterNumber
             } • ${dayjs(history.readTime).format('LT').toUpperCase()}` +
@@ -100,34 +108,46 @@ export default HistoryCard;
 
 const styles = StyleSheet.create({
   buttonContainer: {
-    bottom: 8,
+    bottom: 0,
     justifyContent: 'center',
     position: 'absolute',
-    right: 16,
-    top: 8,
+    right: 8,
+    top: 0,
   },
   buttonSpacer: {
     width: 40,
   },
-  row: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  card: {
+    borderRadius: 16,
+    marginHorizontal: 12,
+    marginVertical: 4,
+    overflow: 'hidden',
   },
   cover: {
-    borderRadius: 4,
-    height: 80,
-    width: 56,
+    borderRadius: 10,
+    height: 92,
+    width: 64,
   },
   detailsContainer: {
     flex: 1,
     justifyContent: 'center',
     marginStart: 16,
-    minHeight: 80,
+    minHeight: 92,
+  },
+  meta: {
+    fontSize: 12.5,
+    marginTop: 4,
   },
   novelName: {
-    marginBottom: 4,
+    fontSize: 16,
+    fontWeight: '600',
+    lineHeight: 21,
+  },
+  row: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
 });
