@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import android.util.Base64
 import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.modules.network.CookieJarContainer
@@ -490,6 +491,21 @@ class NativeFileModule : Module() {
                         return@launch
                     }
                     promise.resolve(file.bufferedReader().use { it.readText() })
+                } catch (e: Exception) {
+                    rejectFileOperation(promise, "read", path, e)
+                }
+            }
+        }
+
+        AsyncFunction("readFileBase64") { path: String, promise: Promise ->
+            coroutineScope.launch {
+                try {
+                    val file = File(path)
+                    if (!file.isFile) {
+                        promise.reject("ENOENT", "File not found: '$path'", null)
+                        return@launch
+                    }
+                    promise.resolve(Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
                 } catch (e: Exception) {
                     rejectFileOperation(promise, "read", path, e)
                 }

@@ -7,6 +7,7 @@ import { translateTexts } from '@services/translation/providers';
 import { fetchWithTimeout } from '@services/translation/utils';
 
 import {
+  decompressDictzip,
   extractStarDictEntry,
   normalizeDictionaryWord,
   parseIdx,
@@ -116,10 +117,11 @@ const copyToDictionaryDir = async (
 };
 
 /**
- * Imports a StarDict dictionary (.ifo/.idx/.dict) or a plain-text dictionary
- * (.tsv/.txt, `word<TAB>definition`) from a folder the user picks. Files are
- * copied into app storage so the source folder can move afterwards.
- * Dictzip (.dz) files are rejected for now: they need a decompressor.
+ * Imports a StarDict dictionary (.ifo/.idx/.dict or .dict.dz dictzip) or a
+ * plain-text dictionary (.tsv/.txt, `word<TAB>definition`) from a folder the
+ * user picks. Files are copied into app storage so the source folder can move
+ * afterwards. Picking a parent folder (e.g. KOReader's dictionaries folder)
+ * imports every dictionary found in its subfolders.
  */
 export const importLocalDictionary =
   async (): Promise<DictionaryImportResult> => {
@@ -136,8 +138,10 @@ export const importLocalDictionary =
   };
 
 /**
- * Registers the dictionary found in a directory (picked by the user or
- * freshly downloaded/unzipped). Files are copied into app storage.
+ * Registers every dictionary found in a directory (picked by the user or
+ * freshly downloaded/unzipped). The scan is recursive, so picking a parent
+ * folder with one subfolder per dictionary (e.g. KOReader's dictionaries
+ * folder) imports all of them. Files are copied into app storage.
  */
 export const importLocalDictionaryFromDirectory = async (
   picked: Directory,
@@ -148,35 +152,33 @@ export const importLocalDictionaryFromDirectory = async (
   }
   const byLowerName = (name: string) =>
     files.find(file => baseName(file.name).toLowerCase() === name);
+  const lowerName = (file: File) => baseName(file.name).toLowerCase();
 
-  const ifo = files.find(file =>
-    baseName(file.name).toLowerCase().endsWith('.ifo'),
-  );
-  const id = `dict-${Date.now()}`;
   const root = new Directory(Paths.document, DICTIONARIES_DIR);
   if (!root.exists) {
     root.create({ intermediates: true, idempotent: true });
   }
-  const destination = new Directory(root, id);
-  destination.create({ intermediates: true, idempotent: true });
+  let counter = 0;
+  const createDestination = () => {
+    const id = `dict-${Date.now()}-${counter++}`;
+    const destination = new Directory(root, id);
+    destination.create({ intermediates: true, idempotent: true });
+    return { id, destination };
+  };
 
-  if (ifo) {
-    const stem = baseName(ifo.name)
-      .replace(/\.ifo$/i, '')
-      .toLowerCase();
+  const imported: LocalDictionary[] = [];
+  const ifos = files.filter(file => lowerName(file).endsWith('.ifo'));
+  for (const ifo of ifos) {
+    const stem = lowerName(ifo).replace(/\.ifo$/i, '');
     const idx = byLowerName(`${stem}.idx`);
-    const dictFile = byLowerName(`${stem}.dict`);
+    const dictFile =
+      byLowerName(`${stem}.dict`) ?? byLowerName(`${stem}.dict.dz`);
     if (!idx || !dictFile) {
-      const hasDz = files.some(file =>
-        baseName(file.name).toLowerCase().endsWith('.dz'),
-      );
-      return {
-        status: 'unsupported',
-        reason: hasDz ? 'dz' : 'missing-files',
-      };
+      continue;
     }
+    const { id, destination } = createDestination();
     const info = parseIfo(await readTextFile(ifo.uri));
-    const dictionary: LocalDictionary = {
+    imported.push({
       id,
       name: info.bookname || baseName(ifo.name).replace(/\.ifo$/i, ''),
       format: 'stardict',
@@ -185,26 +187,36 @@ export const importLocalDictionaryFromDirectory = async (
       idxUri: await copyToDictionaryDir(idx, destination),
       dictUri: await copyToDictionaryDir(dictFile, destination),
       wordCount: info.wordcount,
-    };
-    saveDictionaries([...getLocalDictionaries(), dictionary]);
-    return { status: 'imported', dictionary };
+    });
   }
 
-  const textFile =
-    files.find(file => baseName(file.name).toLowerCase().endsWith('.tsv')) ??
-    files.find(file => baseName(file.name).toLowerCase().endsWith('.txt'));
-  if (!textFile) {
-    return { status: 'unsupported', reason: 'missing-files' };
+  if (!imported.length && !ifos.length) {
+    const textFiles = files.filter(
+      file =>
+        lowerName(file).endsWith('.tsv') || lowerName(file).endsWith('.txt'),
+    );
+    for (const textFile of textFiles) {
+      const { id, destination } = createDestination();
+      imported.push({
+        id,
+        name: baseName(textFile.name).replace(/\.(tsv|txt)$/i, ''),
+        format: 'text',
+        directoryUri: destination.uri,
+        textUri: await copyToDictionaryDir(textFile, destination),
+      });
+    }
   }
-  const dictionary: LocalDictionary = {
-    id,
-    name: baseName(textFile.name).replace(/\.(tsv|txt)$/i, ''),
-    format: 'text',
-    directoryUri: destination.uri,
-    textUri: await copyToDictionaryDir(textFile, destination),
-  };
-  saveDictionaries([...getLocalDictionaries(), dictionary]);
-  return { status: 'imported', dictionary };
+
+  if (!imported.length) {
+    const hasDz = files.some(file => lowerName(file).endsWith('.dz'));
+    return {
+      status: 'unsupported',
+      reason: hasDz ? 'dz' : 'missing-files',
+    };
+  }
+
+  saveDictionaries([...getLocalDictionaries(), ...imported]);
+  return { status: 'imported', dictionary: imported[0] };
 };
 
 export const removeLocalDictionary = (id: string): void => {
@@ -243,7 +255,10 @@ const loadDictionary = async (
       new File(dictionary.dictUri).arrayBuffer(),
     ]);
     const info = parseIfo(ifoText);
-    const dictUint8 = new Uint8Array(dictBytes);
+    const rawDictBytes = new Uint8Array(dictBytes);
+    const dictUint8 = dictionary.dictUri.toLowerCase().endsWith('.dz')
+      ? decompressDictzip(rawDictBytes)
+      : rawDictBytes;
     loaded = {
       kind: 'stardict',
       refs: parseIdx(new Uint8Array(idxBytes), info.idxoffsetbits),

@@ -364,6 +364,9 @@ export interface StringMap {
   'taskQueue.cancelTaskTitle': 'string';
   'taskQueue.cancelTaskConfirmation': 'string';
   'taskQueue.keepTaskAction': 'string';
+  'taskQueue.title': 'string';
+  'taskQueue.remaining.one': 'string';
+  'taskQueue.remaining.other': 'string';
   'errorBoundary.title': 'string';
   'errorBoundary.description': 'string';
   'errorBoundary.copyStackTrace': 'string';
@@ -488,6 +491,7 @@ export interface StringMap {
   'libraryScreen.bookshelf.chaptersLeft.other': 'string';
   'libraryScreen.bookshelf.importShort': 'string';
   'libraryScreen.searchbar': 'string';
+  'libraryScreen.selectedCount': 'string';
   'more': 'string';
   'moreScreen.downloadOnly': 'string';
   'moreScreen.downloadOnlyDesc': 'string';
@@ -863,6 +867,11 @@ export interface StringMap {
   'readingInsights.emptyStateTitle': 'string';
   'readingInsights.emptyStateDesc': 'string';
   'readingInsights.emptyStateCta': 'string';
+  'readingInsights.sections.overview': 'string';
+  'readingInsights.sections.calendar': 'string';
+  'readingInsights.sections.habits': 'string';
+  'readingInsights.sections.year': 'string';
+  'readingInsights.sections.achievements': 'string';
   'dictionary.title': 'string';
   'dictionary.localDefinitions': 'string';
   'dictionary.noLocalResults': 'string';

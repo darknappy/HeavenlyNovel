@@ -1,12 +1,10 @@
 import { Appbar, List } from '@components';
-import { AboutScreenProps, MoreStackScreenProps } from '@navigators/types';
+import { AboutScreenProps } from '@navigators/types';
 import { ThemeColors } from '@theme/types';
 
 interface MoreHeaderProps {
   title: string;
-  navigation:
-    | AboutScreenProps['navigation']
-    | MoreStackScreenProps['navigation'];
+  navigation: AboutScreenProps['navigation'];
   theme: ThemeColors;
   goBack?: boolean;
 }

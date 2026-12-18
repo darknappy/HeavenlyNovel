@@ -144,7 +144,15 @@ const HistoryScreen = ({ navigation }: HistoryScreenProps) => {
             sections={groupHistoryByDate(displayedHistory)}
             keyExtractor={(item, index) => 'history' + index}
             renderSectionHeader={({ section: { date } }) => (
-              <Text style={[styles.dateHeader, { color: theme.onSurface }]}>
+              <Text
+                style={[
+                  styles.dateHeader,
+                  {
+                    color: theme.onSurfaceVariant,
+                    backgroundColor: theme.background,
+                  },
+                ]}
+              >
                 {formatDate(date, dateFormat, relativeTimestamps)}
               </Text>
             )}
@@ -179,10 +187,16 @@ export default HistoryScreen;
 
 const styles = StyleSheet.create({
   dateHeader: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    paddingHorizontal: 20,
+    paddingBottom: 6,
+    paddingTop: 18,
+    textTransform: 'uppercase',
   },
   listContainer: {
     flexGrow: 1,
+    paddingBottom: 16,
   },
 });

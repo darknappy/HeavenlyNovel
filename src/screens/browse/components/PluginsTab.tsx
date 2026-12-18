@@ -63,7 +63,14 @@ const PluginRow = memo(
     const isInstalled = status !== 'available';
 
     return (
-      <View style={styles.pluginRow}>
+      <View
+        style={[
+          styles.pluginRow,
+          {
+            backgroundColor: theme.surfaceContainerLow ?? theme.surfaceVariant,
+          },
+        ]}
+      >
         <Pressable
           accessibilityLabel={
             isInstalled
@@ -439,10 +446,13 @@ const styles = StyleSheet.create({
   },
   repositoryNotice: {
     alignItems: 'center',
+    borderRadius: 16,
     flexDirection: 'row',
     gap: 12,
+    marginHorizontal: 12,
+    marginTop: 12,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   repositoryNoticeText: {
     flex: 1,
@@ -459,23 +469,27 @@ const styles = StyleSheet.create({
     gap: 12,
     justifyContent: 'space-between',
     minHeight: 48,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
   },
   icon: {
-    borderRadius: 4,
-    height: 44,
-    width: 44,
+    borderRadius: 12,
+    height: 48,
+    width: 48,
   },
   name: {
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '600',
     lineHeight: 20,
   },
   pluginRow: {
     alignItems: 'center',
+    borderRadius: 16,
     flexDirection: 'row',
-    minHeight: 64,
+    marginHorizontal: 12,
+    marginVertical: 4,
+    minHeight: 72,
     overflow: 'hidden',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     position: 'relative',
   },
@@ -493,9 +507,12 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    paddingVertical: 10,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    paddingBottom: 6,
+    paddingTop: 18,
+    textTransform: 'uppercase',
   },
   updateAllButton: {
     borderRadius: 24,

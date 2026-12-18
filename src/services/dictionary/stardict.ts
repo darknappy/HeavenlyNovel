@@ -1,10 +1,11 @@
 /**
  * Minimal StarDict (.ifo/.idx/.dict) and plain-text dictionary parsing.
  *
- * Supports uncompressed `.dict` files (the common KOReader dictionaries are
- * often dictzip `.dz`; those need a decompressor and are rejected at import
- * time with a clear message instead of failing silently here).
+ * Supports uncompressed `.dict` files and dictzip `.dict.dz` files (the
+ * common KOReader dictionaries), decompressed whole at load time.
  */
+
+import { inflateRawWithConsumed } from '../pdf/inflate';
 
 export interface StarDictInfo {
   bookname?: string;
@@ -19,6 +20,62 @@ export interface StarDictEntryRef {
 }
 
 const textDecoder = new TextDecoder('utf-8');
+
+const skipZeroTerminated = (data: Uint8Array, offset: number): number => {
+  while (offset < data.length && data[offset] !== 0) {
+    offset++;
+  }
+  return offset + 1;
+};
+
+/**
+ * Decompresses a dictzip (.dz) payload: a concatenation of independent gzip
+ * members (one per chunk), each followed by a CRC32+ISIZE trailer. The whole
+ * dictionary is inflated into memory, matching how plain `.dict` files are
+ * already held by the loader.
+ */
+export const decompressDictzip = (data: Uint8Array): Uint8Array => {
+  const parts: Uint8Array[] = [];
+  let offset = 0;
+
+  while (offset < data.length) {
+    if (
+      data[offset] !== 0x1f ||
+      data[offset + 1] !== 0x8b ||
+      data[offset + 2] !== 8
+    ) {
+      throw new Error('Not a dictzip/gzip stream');
+    }
+    const flags = data[offset + 3];
+    offset += 10;
+    if (flags & 0x04) {
+      const extraLength = data[offset] | (data[offset + 1] << 8);
+      offset += 2 + extraLength;
+    }
+    if (flags & 0x08) {
+      offset = skipZeroTerminated(data, offset);
+    }
+    if (flags & 0x10) {
+      offset = skipZeroTerminated(data, offset);
+    }
+    if (flags & 0x02) {
+      offset += 2;
+    }
+
+    const { bytes, consumed } = inflateRawWithConsumed(data.subarray(offset));
+    parts.push(bytes);
+    offset += consumed + 8;
+  }
+
+  const totalLength = parts.reduce((sum, part) => sum + part.length, 0);
+  const result = new Uint8Array(totalLength);
+  let position = 0;
+  for (const part of parts) {
+    result.set(part, position);
+    position += part.length;
+  }
+  return result;
+};
 
 export const parseIfo = (text: string): StarDictInfo => {
   const fields = new Map<string, string>();

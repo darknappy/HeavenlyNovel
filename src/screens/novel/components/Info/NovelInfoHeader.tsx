@@ -186,205 +186,193 @@ const NovelInfoHeader = ({
   );
 
   return (
-    <>
-      <CoverImage
-        source={coverSource}
-        theme={theme}
-        hideBackdrop={hideBackdrop}
-      >
-        <NovelInfoContainer>
-          <NovelThumbnail
-            recyclingKey={`${novel.pluginId}:${novel.path}`}
-            source={coverSource}
-            theme={theme}
-            setCustomNovelCover={
-              isLoading ? showNotAvailable : setCustomNovelCover
-            }
-            saveNovelCover={isLoading ? showNotAvailable : saveNovelCover}
-          />
-          <View style={styles.novelDetails}>
-            <Row style={styles.infoRow}>
-              <NovelTitle
-                theme={theme}
-                onPress={handleTitlePress}
-                onLongPress={handleTitleLongPress}
-              >
-                {novel.name}
-              </NovelTitle>
-            </Row>
-            {isLoading && novel.id === 'NO_ID' ? (
-              <NovelDetailsSkeleton theme={theme} />
-            ) : (
-              <>
-                {novel.id !== 'NO_ID' && novel.author ? (
-                  <Row style={styles.infoRow}>
-                    <MaterialCommunityIcons
-                      name="fountain-pen-tip"
-                      size={14}
-                      color={theme.onSurfaceVariant}
-                      style={styles.marginRight}
-                    />
-                    <NovelInfo theme={theme}>{novel.author}</NovelInfo>
-                  </Row>
-                ) : null}
-                {novel.id !== 'NO_ID' && novel.artist ? (
-                  <Row style={styles.infoRow}>
-                    <MaterialCommunityIcons
-                      name="palette-outline"
-                      size={14}
-                      color={theme.onSurfaceVariant}
-                      style={styles.marginRight}
-                    />
-                    <NovelInfo theme={theme}>{novel.artist}</NovelInfo>
-                  </Row>
-                ) : null}
+    <CoverImage source={coverSource} theme={theme} hideBackdrop={hideBackdrop}>
+      <NovelInfoContainer>
+        <NovelThumbnail
+          recyclingKey={`${novel.pluginId}:${novel.path}`}
+          source={coverSource}
+          theme={theme}
+          setCustomNovelCover={
+            isLoading ? showNotAvailable : setCustomNovelCover
+          }
+          saveNovelCover={isLoading ? showNotAvailable : saveNovelCover}
+        />
+        <View style={styles.novelDetails}>
+          <Row style={styles.infoRow}>
+            <NovelTitle
+              theme={theme}
+              onPress={handleTitlePress}
+              onLongPress={handleTitleLongPress}
+            >
+              {novel.name}
+            </NovelTitle>
+          </Row>
+          {isLoading && novel.id === 'NO_ID' ? (
+            <NovelDetailsSkeleton theme={theme} />
+          ) : (
+            <>
+              {novel.id !== 'NO_ID' && novel.author ? (
                 <Row style={styles.infoRow}>
                   <MaterialCommunityIcons
-                    name={getStatusIcon(novelStatus)}
+                    name="fountain-pen-tip"
                     size={14}
                     color={theme.onSurfaceVariant}
                     style={styles.marginRight}
                   />
-                  <NovelInfo theme={theme}>
-                    {(novelStatus
-                      ? translateNovelStatus(novelStatus)
-                      : getString('novelScreen.unknownStatus')) +
-                      ' • ' +
-                      pluginName}
-                  </NovelInfo>
+                  <NovelInfo theme={theme}>{novel.author}</NovelInfo>
                 </Row>
-              </>
-            )}
-          </View>
-        </NovelInfoContainer>
-      </CoverImage>
-      <>
-        {isLoading && novel.id === 'NO_ID' ? (
-          <ButtonGroupSkeleton theme={theme} />
-        ) : (
-          <NovelScreenButtonGroup
-            novel={novel}
-            handleFollowNovel={handleFollowNovel}
-            handleTrackerSheet={handleTrackerSheet}
+              ) : null}
+              {novel.id !== 'NO_ID' && novel.artist ? (
+                <Row style={styles.infoRow}>
+                  <MaterialCommunityIcons
+                    name="palette-outline"
+                    size={14}
+                    color={theme.onSurfaceVariant}
+                    style={styles.marginRight}
+                  />
+                  <NovelInfo theme={theme}>{novel.artist}</NovelInfo>
+                </Row>
+              ) : null}
+              <Row style={styles.infoRow}>
+                <MaterialCommunityIcons
+                  name={getStatusIcon(novelStatus)}
+                  size={14}
+                  color={theme.onSurfaceVariant}
+                  style={styles.marginRight}
+                />
+                <NovelInfo theme={theme}>
+                  {(novelStatus
+                    ? translateNovelStatus(novelStatus)
+                    : getString('novelScreen.unknownStatus')) +
+                    ' • ' +
+                    pluginName}
+                </NovelInfo>
+              </Row>
+            </>
+          )}
+        </View>
+      </NovelInfoContainer>
+      {isLoading && novel.id === 'NO_ID' ? (
+        <ButtonGroupSkeleton theme={theme} />
+      ) : (
+        <NovelScreenButtonGroup
+          novel={novel}
+          handleFollowNovel={handleFollowNovel}
+          handleTrackerSheet={handleTrackerSheet}
+          theme={theme}
+        />
+      )}
+      {!novel.isLocal && (onDownloadUnread || onTranslateNovel) ? (
+        <View style={styles.primaryActions}>
+          {onDownloadUnread ? (
+            <Pressable
+              onPress={onDownloadUnread}
+              accessibilityRole="button"
+              accessibilityLabel={getString('novelScreen.downloadShort')}
+              style={[
+                styles.primaryAction,
+                {
+                  borderColor: theme.primary,
+                  backgroundColor: theme.primaryContainer,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="cloud-download-outline"
+                size={20}
+                color={theme.onPrimaryContainer}
+              />
+              <Text
+                style={[
+                  styles.primaryActionText,
+                  { color: theme.onPrimaryContainer },
+                ]}
+                numberOfLines={1}
+              >
+                {getString('novelScreen.downloadShort')}
+              </Text>
+            </Pressable>
+          ) : null}
+          {onTranslateNovel ? (
+            <Pressable
+              onPress={onTranslateNovel}
+              accessibilityRole="button"
+              accessibilityLabel={getString('novelScreen.translateShort')}
+              style={[
+                styles.primaryAction,
+                {
+                  borderColor: theme.primary,
+                  backgroundColor: theme.primaryContainer,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="translate"
+                size={20}
+                color={theme.onPrimaryContainer}
+              />
+              <Text
+                style={[
+                  styles.primaryActionText,
+                  { color: theme.onPrimaryContainer },
+                ]}
+                numberOfLines={1}
+              >
+                {getString('novelScreen.translateShort')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {isLoading && (!novel.genres || !novel.summary) ? (
+        <NovelMetaSkeleton />
+      ) : (
+        <>
+          <NovelSummary
+            summary={novel.summary || getString('novelScreen.noSummary')}
+            isExpanded={!novel.inLibrary}
             theme={theme}
           />
-        )}
-        {!novel.isLocal && (onDownloadUnread || onTranslateNovel) ? (
-          <View style={styles.primaryActions}>
-            {onDownloadUnread ? (
-              <Pressable
-                onPress={onDownloadUnread}
-                accessibilityRole="button"
-                accessibilityLabel={getString('novelScreen.downloadShort')}
-                style={[
-                  styles.primaryAction,
-                  {
-                    borderColor: theme.primary,
-                    backgroundColor: theme.primaryContainer,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="cloud-download-outline"
-                  size={20}
-                  color={theme.onPrimaryContainer}
-                />
-                <Text
-                  style={[
-                    styles.primaryActionText,
-                    { color: theme.onPrimaryContainer },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {getString('novelScreen.downloadShort')}
+          {novel.genres ? (
+            <NovelGenres theme={theme} genres={novel.genres} />
+          ) : null}
+        </>
+      )}
+      <ReadButton
+        navigateToChapter={navigateToChapter}
+        firstUnreadChapter={firstUnreadChapter}
+        lastRead={lastRead}
+      />
+      {isLoading && (!novel.genres || !novel.summary) ? (
+        <VerticalBarSkeleton />
+      ) : (
+        <View style={styles.bottomsheetContainer}>
+          <Pressable
+            style={styles.bottomsheet}
+            onPress={handleOpenBottomSheet}
+            android_ripple={ripple}
+          >
+            <View style={styles.flex}>
+              {fetching && totalChapters === undefined ? (
+                <ChapterCountSkeleton theme={theme} />
+              ) : (
+                <Text style={[{ color: theme.onSurface }, styles.chapters]}>
+                  {`${totalChapters ?? 0} ${getString('novelScreen.chapters')}`}
                 </Text>
-              </Pressable>
-            ) : null}
-            {onTranslateNovel ? (
-              <Pressable
-                onPress={onTranslateNovel}
-                accessibilityRole="button"
-                accessibilityLabel={getString('novelScreen.translateShort')}
-                style={[
-                  styles.primaryAction,
-                  {
-                    borderColor: theme.primary,
-                    backgroundColor: theme.primaryContainer,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="translate"
-                  size={20}
-                  color={theme.onPrimaryContainer}
-                />
-                <Text
-                  style={[
-                    styles.primaryActionText,
-                    { color: theme.onPrimaryContainer },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {getString('novelScreen.translateShort')}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        {isLoading && (!novel.genres || !novel.summary) ? (
-          <NovelMetaSkeleton />
-        ) : (
-          <>
-            <NovelSummary
-              summary={novel.summary || getString('novelScreen.noSummary')}
-              isExpanded={!novel.inLibrary}
-              theme={theme}
-            />
-            {novel.genres ? (
-              <NovelGenres theme={theme} genres={novel.genres} />
-            ) : null}
-          </>
-        )}
-        <ReadButton
-          navigateToChapter={navigateToChapter}
-          firstUnreadChapter={firstUnreadChapter}
-          lastRead={lastRead}
-        />
-        {isLoading && (!novel.genres || !novel.summary) ? (
-          <VerticalBarSkeleton />
-        ) : (
-          <View style={styles.bottomsheetContainer}>
-            <Pressable
-              style={styles.bottomsheet}
+              )}
+            </View>
+            <IconButton
+              icon="filter-variant"
+              iconColor={
+                filter.length > 0 ? filterColor(theme.isDark) : theme.onSurface
+              }
+              size={24}
               onPress={handleOpenBottomSheet}
-              android_ripple={ripple}
-            >
-              <View style={styles.flex}>
-                {fetching && totalChapters === undefined ? (
-                  <ChapterCountSkeleton theme={theme} />
-                ) : (
-                  <Text style={[{ color: theme.onSurface }, styles.chapters]}>
-                    {`${totalChapters ?? 0} ${getString(
-                      'novelScreen.chapters',
-                    )}`}
-                  </Text>
-                )}
-              </View>
-              <IconButton
-                icon="filter-variant"
-                iconColor={
-                  filter.length > 0
-                    ? filterColor(theme.isDark)
-                    : theme.onSurface
-                }
-                size={24}
-                onPress={handleOpenBottomSheet}
-              />
-            </Pressable>
-          </View>
-        )}
-      </>
-    </>
+            />
+          </Pressable>
+        </View>
+      )}
+    </CoverImage>
   );
 };
 

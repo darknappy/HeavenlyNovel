@@ -10,7 +10,6 @@ import Updates from '../screens/updates/UpdatesScreen';
 import History from '../screens/history/HistoryScreen';
 import Browse from '../screens/browse/BrowseScreen';
 import ReadingInsights from '../screens/ReadingInsightsScreen/ReadingInsightsScreen';
-import More from '../screens/more/MoreScreen';
 
 import { getString } from '@i18n/translations';
 import {
@@ -79,8 +78,11 @@ const MainTopBar = ({
       {action('server-network-outline', getString('opds.title'), () =>
         navigation.navigate('OPDS'),
       )}
-      {action('cog-outline', getString('more'), () =>
-        navigation.navigate('BottomNavigator', { screen: 'More' }),
+      {action('cog-outline', getString('common.settings'), () =>
+        navigation.navigate('MoreStack', {
+          screen: 'SettingsStack',
+          params: { screen: 'Settings' },
+        }),
       )}
     </View>
   );
@@ -126,9 +128,6 @@ const BottomNavigator = ({
           break;
         case 'ReadingInsights':
           iconName = 'chart-bar';
-          break;
-        case 'More':
-          iconName = 'menu';
           break;
         default:
           iconName = 'circle-outline';
@@ -205,13 +204,6 @@ const BottomNavigator = ({
           component={ReadingInsightsTab}
           options={{
             title: getString('readingInsights.tabTitle'),
-          }}
-        />
-        <Tab.Screen
-          name="More"
-          component={More}
-          options={{
-            title: getString('more'),
           }}
         />
       </Tab.Navigator>
