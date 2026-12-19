@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import CommonCrypto
 import Foundation
 
 public class NativeFileModule: Module {
@@ -15,6 +16,26 @@ public class NativeFileModule: Module {
 
     AsyncFunction("readFileBase64") { (path: String) -> String in
       try Data(contentsOf: URL(fileURLWithPath: path)).base64EncodedString()
+    }
+
+    AsyncFunction("writeFileBase64") { (path: String, contentBase64: String) in
+      guard let data = Data(base64Encoded: contentBase64) else {
+        throw NSError(
+          domain: "NativeFile",
+          code: 1,
+          userInfo: [NSLocalizedDescriptionKey: "Invalid base64 content"]
+        )
+      }
+      try data.write(to: URL(fileURLWithPath: path))
+    }
+
+    AsyncFunction("md5FirstMegabyte") { (path: String) -> String in
+      let data = try Data(contentsOf: URL(fileURLWithPath: path)).prefix(1024 * 1024)
+      var digest = [UInt8](repeating: 0, count: Int(CC_MD5_DIGEST_LENGTH))
+      data.withUnsafeBytes { bytes in
+        CC_MD5(bytes.baseAddress, CC_LONG(data.count), &digest)
+      }
+      return digest.map { String(format: "%02x", $0) }.joined()
     }
 
     Function("copyFile") { (sourcePath: String, destPath: String) in

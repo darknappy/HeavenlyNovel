@@ -10,6 +10,7 @@ import m0006 from './20261122122157_open_dexter_bennett/migration.sql';
 import m0007 from './20261201101744_downloaded_chapter_index/migration.sql';
 import m0008 from './20261202120000_reading_sessions/migration.sql';
 import m0009 from './20261204134256_black_professor_monster/migration.sql';
+import m0010 from './20261219131854_add_novel_rating/migration.sql';
 
 export default {
   migrations: {
@@ -23,5 +24,6 @@ export default {
     '20261201101744_downloaded_chapter_index': m0007,
     '20261202120000_reading_sessions': m0008,
     '20261204134256_black_professor_monster': m0009,
+    '20261219131854_add_novel_rating': m0010,
   },
 };

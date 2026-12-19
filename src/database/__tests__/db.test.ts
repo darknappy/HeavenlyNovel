@@ -834,6 +834,7 @@ describe('production migrations', () => {
         '20261201101744_downloaded_chapter_index',
         '20261202120000_reading_sessions',
         '20261204134256_black_professor_monster',
+        '20261219131854_add_novel_rating',
       ]);
       expect(
         sqlite

@@ -60,6 +60,7 @@ const entry: OpdsEntry = {
   id: 'book-1',
   title: 'Mi Libro: Volumen 1',
   authors: ['Ana'],
+  categories: [],
   downloads: [
     {
       href: 'https://kavita.example.com:5000/api/Opds/KEY/books/1/volume1.pdf',
@@ -262,7 +263,11 @@ describe('OPDS settings', () => {
       username: '  ana  ',
       password: '',
     });
-    expect(saved).toEqual({ serverUrl: SERVER_URL, username: 'ana' });
+    expect(saved).toEqual({
+      serverUrl: SERVER_URL,
+      username: 'ana',
+      syncProgress: true,
+    });
     expect(setMMKVObject).toHaveBeenCalledWith('OPDS_SETTINGS', saved);
   });
 
@@ -285,6 +290,7 @@ describe('OPDS settings', () => {
       serverUrl: SERVER_URL,
       username: 'ana',
       password: 'clave',
+      syncProgress: true,
     });
 
     jest.mocked(getMMKVObject).mockReturnValue({ serverUrl: '::bad::' });

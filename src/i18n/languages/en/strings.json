@@ -1535,7 +1535,8 @@
     "tooLarge": "This PDF is too large to import.",
     "invalidPdf": "This file is not a valid PDF.",
     "protectedPdf": "This PDF is protected and can't be imported.",
-    "corruptFile": "The PDF file is corrupted or uses unsupported compression."
+    "corruptFile": "The PDF file is corrupted or uses unsupported compression.",
+    "frontMatter": "Front matter"
   },
   "opds": {
     "title": "OPDS catalog",
@@ -1565,7 +1566,19 @@
     "connecting": "Connecting…",
     "discoverServer": "Find on my network",
     "discovering": "Searching…",
-    "discoverNone": "No OPDS server found on this network"
+    "discoverNone": "No OPDS server found on this network",
+    "syncSection": "Reading sync",
+    "syncWithKavita": "Sync progress with Kavita",
+    "kosyncHint": "Sync reading progress with KOReader (e.g. on a Kobo) through a kosync server, using the same book file on both devices.",
+    "kosyncServerUrl": "Kosync server URL",
+    "kosyncUsername": "Kosync username",
+    "kosyncPassword": "Kosync password",
+    "kosyncEnabled": "Enable KOReader kosync",
+    "kosyncRegister": "Create account on this kosync server",
+    "kosyncNeedAccount": "Enter a kosync username and password first",
+    "kosyncRegistered": "Kosync account created",
+    "kosyncRegisterFailed": "Could not create the kosync account (it may already exist)",
+    "openKavitaWeb": "Open Kavita in full-screen web view"
   },
   "translationErrors": {
     "providerStatus": "%{provider} responded %{status}",
@@ -1578,5 +1591,21 @@
     "libreUnexpected": "LibreTranslate returned an unexpected response",
     "microsoftUnexpected": "Edge Translator returned an unexpected response"
   },
-  "updatesShort": "Updates"
+  "updatesShort": "Updates",
+  "localImport": {
+    "partName": "Part %{count}",
+    "frontMatter": "Front matter",
+    "parts": "%{count} parts imported",
+    "unsupportedFormat": "This file format is not supported",
+    "importFailed": "Import failed",
+    "noText": "No readable text was found in this file",
+    "corruptFile": "This file could not be read",
+    "encryptedBook": "This book is protected and cannot be imported"
+  },
+  "sync": {
+    "remoteProgressTitle": "Progress on another device",
+    "remoteProgressMessage": "This book is at %{percent}% on %{device}. Continue from there?",
+    "resumeFromRemote": "Continue there",
+    "kosyncDevice": "KOReader"
+  }
 }

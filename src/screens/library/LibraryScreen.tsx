@@ -154,9 +154,25 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
 
   const [selectedCategoryId, setSelectedCategoryId] =
     useState(lastUsedCategoryId);
+
+  // The continue-reading hero sits above the tabs (outside the scrolling
+  // lists), so it would stay on screen forever. Collapse it once the user
+  // scrolls down a bit and bring it back near the top; the quick actions
+  // below it stay reachable either way.
+  const [heroCollapsed, setHeroCollapsed] = useState(false);
+  const heroCollapsedRef = useRef(false);
+  const handleListScroll = useCallback((offsetY: number) => {
+    const next = heroCollapsedRef.current ? offsetY > 48 : offsetY > 160;
+    if (next !== heroCollapsedRef.current) {
+      heroCollapsedRef.current = next;
+      setHeroCollapsed(next);
+    }
+  }, []);
   const index = getLibraryCategoryIndex(categories, selectedCategoryId);
   const setIndex = useCallback(
     (nextIndex: number) => {
+      heroCollapsedRef.current = false;
+      setHeroCollapsed(false);
       const categoryId = categories[nextIndex]?.id;
       if (categoryId !== undefined) {
         setSelectedCategoryId(categoryId);
@@ -242,7 +258,23 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
 
   const pickAndImport = useCallback(() => {
     DocumentPicker.getDocumentAsync({
-      type: ['application/epub+zip', 'application/pdf'],
+      type: [
+        'application/epub+zip',
+        'application/pdf',
+        'text/plain',
+        'application/rtf',
+        'text/rtf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.oasis.opendocument.text',
+        'application/x-mobipocket-ebook',
+        'application/vnd.amazon.ebook',
+        'application/vnd.amazon.azw3',
+        'application/x-fictionbook+xml',
+        'text/xml',
+        'application/xml',
+        // MOBI/FB2 files are frequently served with a generic MIME type.
+        'application/octet-stream',
+      ],
       copyToCacheDirectory: false,
       multiple: true,
     }).then(importNovel);
@@ -331,6 +363,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
             navigation={navigation}
             historyByNovelId={historyByNovelId}
             showContinueReadingButton={showContinueReadingButton}
+            onScroll={handleListScroll}
           />
         </>
       );
@@ -339,6 +372,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       library,
       historyByNovelId,
       showContinueReadingButton,
+      handleListScroll,
       navigation,
       pickAndImport,
       searchText,
@@ -406,12 +440,12 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     [selectedNovelIds.length, currentNovels],
   );
 
+  // Only "update this category" stays in the searchbar dropdown: updating
+  // the whole library, importing, opening a random novel and the OPDS
+  // catalog already have quick actions in the header (BookshelfHeader), so
+  // repeating them here was noise.
   const menuButtons = useMemo(
     () => [
-      {
-        title: getString('libraryScreen.extraMenu.updateLibrary'),
-        onPress: () => backgroundTasks.enqueue({ name: 'UPDATE_LIBRARY' }),
-      },
       {
         title: getString('libraryScreen.extraMenu.updateCategory'),
         onPress: () =>
@@ -424,16 +458,8 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
             },
           }),
       },
-      {
-        title: getString('libraryScreen.extraMenu.importEpub'),
-        onPress: pickAndImport,
-      },
-      {
-        title: getString('libraryScreen.extraMenu.openRandom'),
-        onPress: openRandom,
-      },
     ],
-    [categories, index, pickAndImport, openRandom],
+    [categories, index],
   );
 
   const handleFABPress = useCallback(() => {
@@ -555,6 +581,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       {!searchText && !isLoading && !libraryError && categories.length ? (
         <BookshelfHeader
           continueItems={continueItems}
+          collapsed={heroCollapsed}
           categories={categories}
           hasNovels={library.length > 0}
           theme={theme}

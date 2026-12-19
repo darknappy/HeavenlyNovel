@@ -1,4 +1,8 @@
 import { getString } from '@i18n/translations';
+import {
+  splitTextChapters,
+  type LocalTextChapter,
+} from '@services/local/textChapters';
 
 import {
   applyPdfPredictor,
@@ -19,9 +23,11 @@ import {
  * fall back to WinAnsi/Latin-1 plus `/Differences`.
  */
 
-export interface PdfChapter {
-  name: string;
-  text: string;
+export type PdfChapter = LocalTextChapter;
+
+export interface PdfCoverImage {
+  bytes: Uint8Array;
+  extension: 'jpg' | 'png';
 }
 
 export interface PdfBook {
@@ -29,10 +35,10 @@ export interface PdfBook {
   author: string;
   pages: number;
   chapters: PdfChapter[];
+  cover?: PdfCoverImage;
 }
 
 const LATIN1_CHUNK = 0x8000;
-const CHARS_PER_CHAPTER = 6000;
 export const MAX_PDF_BYTES = 96 * 1024 * 1024;
 const MAX_RANGE_CODES = 65_536;
 
@@ -952,26 +958,42 @@ const decodeWithFont = (
 const tidy = (value: string): string => {
   let result = '';
   let previous = '\n';
+  let newlineRun = 0;
   for (const char of value) {
     if (char === '\n') {
-      if (previous !== '\n') {
+      // Keep one blank line (two consecutive newlines) so paragraph
+      // separations survive; collapse longer runs via the cap below.
+      newlineRun++;
+      if (newlineRun <= 2) {
         result += '\n';
       }
       previous = '\n';
     } else if (char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127) {
+      newlineRun = 0;
       if (!(char === ' ' && (previous === ' ' || previous === '\n'))) {
         result += char;
       }
       previous = char;
+    } else {
+      newlineRun = 0;
     }
   }
   return result.replace(/\n{3,}/g, '\n\n').trim();
 };
 
-const flushLine = (lines: string[], current: string[]): void => {
+const flushLine = (
+  lines: string[],
+  current: string[],
+  paragraphBreak = false,
+): void => {
   const text = tidy(current.join(''));
   if (text) {
     lines.push(text);
+    // A noticeably larger vertical gap than the line leading is how PDFs
+    // mark a new paragraph; preserve it as a blank line after this line.
+    if (paragraphBreak && lines[lines.length - 1] !== '') {
+      lines.push('');
+    }
   }
   current.length = 0;
 };
@@ -1025,6 +1047,7 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
   let font: PdfFont | undefined;
   let operands: PdfValue[] = [];
   let lastY: number | undefined;
+  let fontSize = 12;
 
   const show = (value: PdfValue | undefined): void => {
     if (!value || Array.isArray(value) || typeof value !== 'object') {
@@ -1062,6 +1085,10 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
     switch (operator) {
       case 'Tf': {
         const name = operands[operands.length - 2];
+        const size = operands[operands.length - 1];
+        if (typeof size === 'number' && size > 0) {
+          fontSize = size;
+        }
         if (
           name &&
           !Array.isArray(name) &&
@@ -1102,11 +1129,14 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
         }
         break;
       }
+      case 'BT':
+        lastY = undefined;
+        break;
       case 'Td':
       case 'TD': {
         const y = operands[operands.length - 1];
         if (typeof y === 'number' && Math.abs(y) > 0.01) {
-          flushLine(lines, current);
+          flushLine(lines, current, Math.abs(y) > fontSize * 1.9);
         }
         break;
       }
@@ -1115,12 +1145,11 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
         break;
       case 'Tm': {
         const y = operands[5];
-        if (
-          typeof y === 'number' &&
-          lastY !== undefined &&
-          Math.abs(y - lastY) > 0.01
-        ) {
-          flushLine(lines, current);
+        if (typeof y === 'number' && lastY !== undefined) {
+          const gap = Math.abs(y - lastY);
+          if (gap > 0.01) {
+            flushLine(lines, current, gap > fontSize * 1.9);
+          }
         }
         if (typeof y === 'number') {
           lastY = y;
@@ -1143,6 +1172,170 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
   return tidy(lines.join('\n'));
 };
 
+const pdfImageToRgb = (
+  decoded: Uint8Array,
+  width: number,
+  height: number,
+  components: number,
+): Uint8Array | undefined => {
+  const rowBytes = width * components;
+  const expected = rowBytes * height;
+  let samples = decoded;
+  if (samples.length !== expected) {
+    // Some encoders leave the per-row filter byte in place.
+    if (samples.length < height * (rowBytes + 1)) {
+      return undefined;
+    }
+    const stripped = new Uint8Array(expected);
+    for (let row = 0; row < height; row++) {
+      stripped.set(
+        samples.subarray(
+          row * (rowBytes + 1) + 1,
+          row * (rowBytes + 1) + 1 + rowBytes,
+        ),
+        row * rowBytes,
+      );
+    }
+    samples = stripped;
+  }
+
+  const rgb = new Uint8Array(width * height * 3);
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    const offset = pixel * components;
+    const target = pixel * 3;
+    if (components === 3) {
+      rgb[target] = samples[offset];
+      rgb[target + 1] = samples[offset + 1];
+      rgb[target + 2] = samples[offset + 2];
+    } else if (components === 1) {
+      const gray = samples[offset];
+      rgb[target] = gray;
+      rgb[target + 1] = gray;
+      rgb[target + 2] = gray;
+    } else if (components === 4) {
+      const k = samples[offset + 3];
+      rgb[target] = 255 - Math.min(255, samples[offset] + k);
+      rgb[target + 1] = 255 - Math.min(255, samples[offset + 1] + k);
+      rgb[target + 2] = 255 - Math.min(255, samples[offset + 2] + k);
+    } else {
+      return undefined;
+    }
+  }
+  return rgb;
+};
+
+const CRC_TABLE = ((): Uint32Array => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+const crc32 = (bytes: Uint8Array): number => {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+};
+
+const pngChunk = (type: string, data: Uint8Array): Uint8Array => {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) {
+    out[4 + i] = type.charCodeAt(i);
+  }
+  out.set(data, 8);
+  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+};
+
+/** Minimal PNG encoder (stored zlib blocks) for extracted raw PDF images. */
+const encodePng = (
+  width: number,
+  height: number,
+  rgb: Uint8Array,
+): Uint8Array => {
+  const rowBytes = width * 3;
+  const raw = new Uint8Array(height * (rowBytes + 1));
+  for (let row = 0; row < height; row++) {
+    const target = row * (rowBytes + 1);
+    raw[target] = 0;
+    raw.set(rgb.subarray(row * rowBytes, (row + 1) * rowBytes), target + 1);
+  }
+
+  const blockCount = Math.max(1, Math.ceil(raw.length / 65535));
+  const zlib = new Uint8Array(2 + raw.length + blockCount * 5 + 4);
+  zlib[0] = 0x78;
+  zlib[1] = 0x01;
+  let offset = 2;
+  let source = 0;
+  while (source < raw.length || blockCount === 1) {
+    const length = Math.min(65535, raw.length - source);
+    const isLast = source + length >= raw.length;
+    zlib[offset++] = isLast ? 1 : 0;
+    zlib[offset++] = length & 0xff;
+    zlib[offset++] = (length >> 8) & 0xff;
+    const complement = length ^ 0xffff;
+    zlib[offset++] = complement & 0xff;
+    zlib[offset++] = (complement >> 8) & 0xff;
+    zlib.set(raw.subarray(source, source + length), offset);
+    offset += length;
+    source += length;
+    if (isLast) {
+      break;
+    }
+  }
+  let a = 1;
+  let b = 0;
+  for (const byte of raw) {
+    a = (a + byte) % 65521;
+    b = (b + a) % 65521;
+  }
+  const adler = ((b << 16) | a) >>> 0;
+  zlib[offset++] = (adler >> 24) & 0xff;
+  zlib[offset++] = (adler >> 16) & 0xff;
+  zlib[offset++] = (adler >> 8) & 0xff;
+  zlib[offset++] = adler & 0xff;
+
+  const header = new Uint8Array([
+    width >> 24,
+    width >> 16,
+    width >> 8,
+    width,
+    height >> 24,
+    height >> 16,
+    height >> 8,
+    height,
+    8,
+    2,
+    0,
+    0,
+    0,
+  ]);
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const chunks = [
+    signature,
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', zlib.subarray(0, offset)),
+    pngChunk('IEND', new Uint8Array()),
+  ];
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const png = new Uint8Array(total);
+  let target = 0;
+  for (const chunk of chunks) {
+    png.set(chunk, target);
+    target += chunk.length;
+  }
+  return png;
+};
+
 class PdfFile {
   readonly source: string;
   private readonly bytes: Uint8Array;
@@ -1152,6 +1345,7 @@ class PdfFile {
   private readonly pages: {
     dictionary: PdfDict;
     resources?: PdfDict;
+    ref?: number;
   }[] = [];
 
   constructor(bytes: Uint8Array) {
@@ -1199,13 +1393,7 @@ class PdfFile {
   }
 
   text(): string {
-    const parts: string[] = [];
-    for (const page of this.pages) {
-      const extracted = this.extractPage(page.dictionary, page.resources);
-      if (extracted.trim()) {
-        parts.push(extracted.trim());
-      }
-    }
+    const parts = this.pagesText().filter(pageText => pageText.length > 0);
     if (parts.length) {
       return parts.join('\n\n');
     }
@@ -1240,6 +1428,272 @@ class PdfFile {
     return parts.join('\n\n');
   }
 
+  pagesText(): string[] {
+    return this.pages.map(page =>
+      this.extractPage(page.dictionary, page.resources).trim(),
+    );
+  }
+
+  /** Bookmarks from the PDF outline, mapped to page indexes. */
+  outline(): { title: string; pageIndex: number }[] {
+    const catalog = [...this.objects.values()]
+      .map(object => parseDictSource(object.dictionary))
+      .find(
+        dictionary =>
+          dictionary && this.name(dictionary.entries.get('Type')) === 'Catalog',
+      );
+    const outlines = this.dict(catalog?.entries.get('Outlines'));
+    if (!outlines) {
+      return [];
+    }
+
+    const results: { title: string; pageIndex: number }[] = [];
+    const seen = new Set<number>();
+
+    const visitChain = (
+      firstValue: PdfValue | undefined,
+      depth: number,
+    ): void => {
+      if (depth > 32) {
+        return;
+      }
+      let current = firstValue;
+      let guard = 0;
+      while (current && guard++ < 1000) {
+        const item = this.dict(current);
+        if (!item) {
+          return;
+        }
+        const refNumber =
+          !Array.isArray(current) &&
+          typeof current === 'object' &&
+          current.type === 'ref'
+            ? current.object
+            : undefined;
+        if (refNumber !== undefined) {
+          if (seen.has(refNumber)) {
+            return;
+          }
+          seen.add(refNumber);
+        }
+        const title = decodePdfString(item.entries.get('Title'))
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 160);
+        const dest =
+          item.entries.get('Dest') ??
+          this.dict(item.entries.get('A'))?.entries.get('D');
+        const pageIndex = this.destPageIndex(dest);
+        if (title && pageIndex !== undefined) {
+          results.push({ title, pageIndex });
+        }
+        const first = item.entries.get('First');
+        if (first) {
+          visitChain(first, depth + 1);
+        }
+        current = item.entries.get('Next');
+      }
+    };
+
+    visitChain(outlines.entries.get('First'), 0);
+    results.sort((a, b) => a.pageIndex - b.pageIndex);
+    return results.filter(
+      (entry, index) =>
+        index === 0 || entry.pageIndex !== results[index - 1].pageIndex,
+    );
+  }
+
+  private destPageIndex(value: PdfValue | undefined): number | undefined {
+    if (typeof value === 'number') {
+      return Number.isInteger(value) && value >= 0 ? value : undefined;
+    }
+    const target = Array.isArray(value) ? value[0] : value;
+    if (typeof target === 'number') {
+      return Number.isInteger(target) && target >= 0 ? target : undefined;
+    }
+    if (
+      target &&
+      !Array.isArray(target) &&
+      typeof target === 'object' &&
+      target.type === 'ref'
+    ) {
+      const index = this.pages.findIndex(page => page.ref === target.object);
+      return index >= 0 ? index : undefined;
+    }
+    return undefined;
+  }
+
+  private colorComponents(dictionary: PdfDict): number | undefined {
+    const byName = (name: string | undefined): number | undefined => {
+      switch (name) {
+        case 'DeviceRGB':
+        case 'RGB':
+          return 3;
+        case 'DeviceGray':
+        case 'Gray':
+        case 'G':
+          return 1;
+        case 'DeviceCMYK':
+        case 'CMYK':
+          return 4;
+        default:
+          return undefined;
+      }
+    };
+    const value = dictionary.entries.get('ColorSpace');
+    if (!value) {
+      return undefined;
+    }
+    if (Array.isArray(value)) {
+      const first = value[0];
+      const firstName =
+        first &&
+        !Array.isArray(first) &&
+        typeof first === 'object' &&
+        first.type === 'name'
+          ? first.value
+          : undefined;
+      if (firstName === 'ICCBased') {
+        const profile = this.dict(value[1]);
+        const components = profile?.entries.get('N');
+        return typeof components === 'number' ? components : undefined;
+      }
+      return byName(firstName);
+    }
+    if (typeof value === 'object' && value.type === 'name') {
+      return byName(value.value);
+    }
+    if (typeof value === 'object' && value.type === 'ref') {
+      const target = this.resolve(value);
+      return Array.isArray(target)
+        ? this.colorComponents({
+            type: 'dict',
+            entries: new Map([['ColorSpace', target]]),
+          })
+        : undefined;
+    }
+    return undefined;
+  }
+
+  /**
+   * The first cover-like image of the first pages (the usual place a
+   * generated PDF puts its cover). JPEG images are stored as-is; raw/Flate
+   * images are re-encoded as PNG.
+   */
+  coverImage(): PdfCoverImage | undefined {
+    interface Candidate extends PdfCoverImage {
+      area: number;
+      pageIndex: number;
+      width: number;
+      height: number;
+    }
+    const candidates: Candidate[] = [];
+    const supportedFilters = new Set([
+      'FlateDecode',
+      'Fl',
+      'ASCII85Decode',
+      'A85',
+      'ASCIIHexDecode',
+      'AHx',
+      'RunLengthDecode',
+      'RL',
+    ]);
+
+    this.pages.slice(0, 3).forEach((page, pageIndex) => {
+      const resources =
+        this.dict(page.dictionary.entries.get('Resources')) ?? page.resources;
+      const xobjects = this.dict(resources?.entries.get('XObject'));
+      if (!xobjects) {
+        return;
+      }
+      for (const value of xobjects.entries.values()) {
+        const refNumber =
+          value &&
+          !Array.isArray(value) &&
+          typeof value === 'object' &&
+          value.type === 'ref'
+            ? value.object
+            : undefined;
+        if (refNumber === undefined) {
+          continue;
+        }
+        const dictionary = this.dictionary(refNumber);
+        if (
+          !dictionary ||
+          this.name(dictionary.entries.get('Subtype')) !== 'Image'
+        ) {
+          continue;
+        }
+        const width = dictionary.entries.get('Width');
+        const height = dictionary.entries.get('Height');
+        const bits = dictionary.entries.get('BitsPerComponent') ?? 8;
+        if (
+          typeof width !== 'number' ||
+          typeof height !== 'number' ||
+          width <= 0 ||
+          height <= 0 ||
+          bits !== 8
+        ) {
+          continue;
+        }
+        const area = width * height;
+        const filters = streamFilters(dictionary);
+        if (
+          filters.some(filter => filter === 'DCTDecode' || filter === 'DCT')
+        ) {
+          const raw = this.objects.get(refNumber)?.stream;
+          if (raw && raw.length > 4 && raw[0] === 0xff && raw[1] === 0xd8) {
+            candidates.push({
+              bytes: raw,
+              extension: 'jpg',
+              area,
+              pageIndex,
+              width,
+              height,
+            });
+          }
+          continue;
+        }
+        if (!filters.every(filter => supportedFilters.has(filter))) {
+          continue;
+        }
+        const components = this.colorComponents(dictionary);
+        const decoded = components ? this.streamData(refNumber) : undefined;
+        if (!components || !decoded) {
+          continue;
+        }
+        const rgb = pdfImageToRgb(decoded, width, height, components);
+        if (rgb) {
+          candidates.push({
+            bytes: encodePng(width, height, rgb),
+            extension: 'png',
+            area,
+            pageIndex,
+            width,
+            height,
+          });
+        }
+      }
+    });
+
+    for (let pageIndex = 0; pageIndex < 3; pageIndex++) {
+      const large = candidates
+        .filter(
+          candidate =>
+            candidate.pageIndex === pageIndex &&
+            candidate.width >= 400 &&
+            candidate.height >= 400,
+        )
+        .sort((a, b) => b.area - a.area)[0];
+      if (large) {
+        return large;
+      }
+    }
+    return candidates
+      .filter(candidate => candidate.width >= 200)
+      .sort((a, b) => a.pageIndex - b.pageIndex || b.area - a.area)[0];
+  }
+
   private scanObjects(): void {
     const header = /(\d+)\s+(\d+)\s+obj\b/g;
     let match: RegExpExecArray | null;
@@ -1266,10 +1720,19 @@ class PdfFile {
         let dataEnd = lengthMatch
           ? dataStart + Number(lengthMatch[1])
           : this.source.indexOf('endstream', dataStart);
+        // Streams are usually followed by a newline before `endstream`;
+        // that newline is framing, not part of the stream data.
+        let endMarker = dataEnd;
+        if (this.source[endMarker] === '\r') {
+          endMarker++;
+        }
+        if (this.source[endMarker] === '\n') {
+          endMarker++;
+        }
         if (
           dataEnd < dataStart ||
           dataEnd > this.source.length ||
-          !this.source.startsWith('endstream', dataEnd)
+          !this.source.startsWith('endstream', endMarker)
         ) {
           dataEnd = this.source.indexOf('endstream', dataStart);
         }
@@ -1368,6 +1831,13 @@ class PdfFile {
       if (!dictionary) {
         return;
       }
+      const ownRef =
+        value &&
+        !Array.isArray(value) &&
+        typeof value === 'object' &&
+        value.type === 'ref'
+          ? value.object
+          : undefined;
       const type = this.name(dictionary.entries.get('Type'));
       const resources =
         this.dict(dictionary.entries.get('Resources')) ?? inheritedResources;
@@ -1385,7 +1855,7 @@ class PdfFile {
         dictionary.entries.has('Contents') ||
         dictionary.entries.has('MediaBox')
       ) {
-        this.pages.push({ dictionary, resources });
+        this.pages.push({ dictionary, resources, ref: ownRef });
       }
     };
 
@@ -1393,7 +1863,7 @@ class PdfFile {
       walk(root, undefined, 0);
     }
     if (!this.pages.length) {
-      for (const object of this.objects.values()) {
+      for (const [number, object] of this.objects.entries()) {
         const dictionary = parseDictSource(object.dictionary);
         if (
           dictionary &&
@@ -1402,6 +1872,7 @@ class PdfFile {
           this.pages.push({
             dictionary,
             resources: this.dict(dictionary.entries.get('Resources')),
+            ref: number,
           });
         }
       }
@@ -1657,38 +2128,10 @@ class PdfFile {
   }
 }
 
-export const chunkPdfText = (text: string): PdfChapter[] => {
-  const trimmed = text.trim();
-  const chapters: PdfChapter[] = [];
-  if (trimmed.length < 50) {
-    return chapters;
-  }
-
-  let part = 1;
-  let start = 0;
-  while (start < trimmed.length) {
-    let end = Math.min(trimmed.length, start + CHARS_PER_CHAPTER);
-    if (end < trimmed.length) {
-      const paragraph = trimmed.lastIndexOf('\n\n', end);
-      if (paragraph > start + 2000) {
-        end = paragraph;
-      }
-    }
-    const chunk = trimmed.slice(start, end).trim();
-    if (chunk) {
-      chapters.push({
-        name: getString('pdfImport.partName', { count: part }),
-        text: chunk,
-      });
-    }
-    part++;
-    start = end;
-    while (start < trimmed.length && /\s/.test(trimmed[start])) {
-      start++;
-    }
-  }
-  return chapters;
-};
+export const chunkPdfText = (text: string): PdfChapter[] =>
+  splitTextChapters(text, {
+    partName: count => getString('pdfImport.partName', { count }),
+  });
 
 export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
   if (bytes.length > MAX_PDF_BYTES) {
@@ -1713,7 +2156,49 @@ export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
     pages: file.pageCount,
     chapters: [],
   };
+  try {
+    book.cover = file.coverImage();
+  } catch {
+    // A broken image must never block importing the text.
+  }
 
-  book.chapters = chunkPdfText(file.text());
+  const outline = file.outline();
+  const pageTexts = file.pagesText();
+  if (outline.length >= 2) {
+    // Real bookmarks delimit the chapters; keep their titles.
+    const outlineChapters: PdfChapter[] = [];
+    const firstEntry = outline[0];
+    if (firstEntry.pageIndex > 0) {
+      const front = pageTexts
+        .slice(0, firstEntry.pageIndex)
+        .join('\n\n')
+        .trim();
+      if (front.length >= 50) {
+        outlineChapters.push({
+          name: getString('pdfImport.frontMatter'),
+          text: front,
+        });
+      }
+    }
+    outline.forEach((entry, entryIndex) => {
+      const end = outline[entryIndex + 1]?.pageIndex ?? pageTexts.length;
+      const body = pageTexts.slice(entry.pageIndex, end).join('\n\n').trim();
+      if (body.length >= 50) {
+        outlineChapters.push({ name: entry.title, text: body });
+      }
+    });
+    if (outlineChapters.length >= 2) {
+      book.chapters = outlineChapters;
+      return book;
+    }
+  }
+
+  const fallbackText = pageTexts.some(Boolean)
+    ? pageTexts.filter(Boolean).join('\n\n')
+    : file.text();
+  book.chapters = splitTextChapters(fallbackText, {
+    partName: count => getString('pdfImport.partName', { count }),
+    frontMatterName: getString('pdfImport.frontMatter'),
+  });
   return book;
 };

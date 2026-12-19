@@ -1434,7 +1434,8 @@
     "tooLarge": "Este PDF es demasiado grande para importarlo.",
     "invalidPdf": "Este archivo no es un PDF válido.",
     "protectedPdf": "Este PDF está protegido y no se puede importar.",
-    "corruptFile": "El PDF está dañado o usa compresión no compatible."
+    "corruptFile": "El PDF está dañado o usa compresión no compatible.",
+    "frontMatter": "Páginas iniciales"
   },
   "translationErrors": {
     "providerStatus": "%{provider} respondió %{status}",
@@ -1538,7 +1539,19 @@
     "connecting": "Conectando…",
     "discoverServer": "Buscar en mi red local",
     "discovering": "Buscando…",
-    "discoverNone": "Ningún servidor OPDS encontrado en esta red"
+    "discoverNone": "Ningún servidor OPDS encontrado en esta red",
+    "syncSection": "Sincronización de lectura",
+    "syncWithKavita": "Sincronizar progreso con Kavita",
+    "kosyncHint": "Sincroniza el progreso de lectura con KOReader (p. ej. en un Kobo) mediante un servidor kosync, usando el mismo archivo de libro en ambos dispositivos.",
+    "kosyncServerUrl": "URL del servidor kosync",
+    "kosyncUsername": "Usuario kosync",
+    "kosyncPassword": "Contraseña kosync",
+    "kosyncEnabled": "Activar kosync de KOReader",
+    "kosyncRegister": "Crear cuenta en este servidor kosync",
+    "kosyncNeedAccount": "Introduce primero un usuario y una contraseña kosync",
+    "kosyncRegistered": "Cuenta kosync creada",
+    "kosyncRegisterFailed": "No se pudo crear la cuenta kosync (puede que ya exista)",
+    "openKavitaWeb": "Abrir Kavita en vista web a pantalla completa"
   },
   "updatesShort": "Novedades",
   "upcomingScreen": {
@@ -1578,5 +1591,21 @@
     "noChaptersThisWeek": "Sin capítulos leídos esta semana",
     "incognito": "Modo incógnito activado",
     "incognitoDesc": "El historial de lectura está oculto"
+  },
+  "localImport": {
+    "partName": "Parte %{count}",
+    "frontMatter": "Páginas iniciales",
+    "parts": "%{count} partes importadas",
+    "unsupportedFormat": "Este formato de archivo no es compatible",
+    "importFailed": "Error al importar",
+    "noText": "No se ha encontrado texto legible en este archivo",
+    "corruptFile": "No se ha podido leer este archivo",
+    "encryptedBook": "Este libro está protegido y no se puede importar"
+  },
+  "sync": {
+    "remoteProgressTitle": "Progreso en otro dispositivo",
+    "remoteProgressMessage": "Este libro está al %{percent}% en %{device}. ¿Continuar desde ahí?",
+    "resumeFromRemote": "Continuar ahí",
+    "kosyncDevice": "KOReader"
   }
 }

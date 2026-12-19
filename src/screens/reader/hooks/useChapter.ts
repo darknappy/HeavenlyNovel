@@ -17,6 +17,7 @@ import {
   useTranslationSettings,
 } from '@hooks/persisted';
 import { translateChapterHtml } from '@services/translation';
+import { scheduleBookProgressSync } from '@services/sync/bookSync';
 import { fetchChapter, fetchPage } from '@services/plugin/fetch';
 import { NOVEL_STORAGE } from '@utils/Storages';
 import {
@@ -750,6 +751,9 @@ export default function useChapter(
         return;
       }
       updateChapterProgress(target.id, progress);
+      // Best-effort sync to Kavita/KOReader kosync for imported books.
+      // The service throttles and stays silent when no backend is linked.
+      scheduleBookProgressSync(novel.id, target.id, progress);
 
       // Progress is reported repeatedly while reading the end of a chapter;
       // marking it read (and pushing it to the tracker, which is a network
@@ -761,7 +765,13 @@ export default function useChapter(
         updateTracker(target.name);
       }
     },
-    [incognitoMode, markChapterRead, updateChapterProgress, updateTracker],
+    [
+      incognitoMode,
+      markChapterRead,
+      novel.id,
+      updateChapterProgress,
+      updateTracker,
+    ],
   );
 
   /**

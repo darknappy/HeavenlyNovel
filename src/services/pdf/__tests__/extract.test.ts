@@ -178,6 +178,200 @@ describe('extractPdfBook', () => {
     expect(book.chapters[0]?.text).toContain('Hola mundo Hola mundo');
   });
 
+  it('marks paragraph breaks from larger vertical gaps', () => {
+    const content = [
+      'BT /F1 12 Tf 72 712 Td (Primera linea del parrafo que continua) Tj',
+      '0 -14 Td (en la siguiente linea del mismo parrafo) Tj',
+      '0 -40 Td (Segundo parrafo empieza aqui con mas texto) Tj ET',
+    ].join('\n');
+    const pdf = toPdf(new Uint8Array(deflateSync(Buffer.from(content))));
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.chapters[0]?.text).toMatch(
+      /Primera linea del parrafo que continua\s+en la siguiente linea del mismo parrafo/,
+    );
+    expect(book.chapters[0]?.text).toContain(
+      '\n\nSegundo parrafo empieza aqui',
+    );
+  });
+
+  it('detects chapters from heading lines', () => {
+    const body =
+      'Este es el cuerpo del capitulo con texto suficiente para leer un buen rato en el lector de la aplicacion movil.';
+    const content = [
+      'BT /F1 12 Tf 72 712 Td (Capítulo 1: El viaje) Tj',
+      `0 -14 Td (${body}) Tj`,
+      `0 -35 Td (Capítulo 2: La vuelta) Tj`,
+      `0 -14 Td (${body}) Tj ET`,
+    ].join('\n');
+    const pdf = toPdf(
+      new Uint8Array(deflateSync(Buffer.from(content, 'latin1'))),
+    );
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.chapters.map(chapter => chapter.name)).toEqual([
+      'Capítulo 1: El viaje',
+      'Capítulo 2: La vuelta',
+    ]);
+    expect(book.chapters[0].text).toContain('cuerpo del capitulo');
+    expect(book.chapters[1].text).not.toContain('Capítulo 1');
+  });
+
+  it('uses the PDF outline as chapters', () => {
+    const pageText = (seed: string) =>
+      `BT /F1 12 Tf 72 712 Td (${seed} con texto suficiente para formar un capitulo completo y legible) Tj ET`;
+    const pdf = buildPdf([
+      [
+        encode(
+          '1 0 obj << /Type /Catalog /Pages 2 0 R /Outlines 7 0 R >> endobj\n',
+        ),
+      ],
+      [
+        encode(
+          '2 0 obj << /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >> endobj\n',
+        ),
+      ],
+      [
+        encode(
+          '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
+            '/Resources << /Font << /F1 10 0 R >> >> /Contents 4 0 R >> endobj\n',
+        ),
+      ],
+      streamObject(
+        4,
+        '/Filter /FlateDecode',
+        new Uint8Array(deflateSync(Buffer.from(pageText('Primera pagina')))),
+      ),
+      [
+        encode(
+          '5 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
+            '/Resources << /Font << /F1 10 0 R >> >> /Contents 6 0 R >> endobj\n',
+        ),
+      ],
+      streamObject(
+        6,
+        '/Filter /FlateDecode',
+        new Uint8Array(deflateSync(Buffer.from(pageText('Segunda pagina')))),
+      ),
+      [
+        encode(
+          '7 0 obj << /Type /Outlines /First 8 0 R /Last 9 0 R /Count 2 >> endobj\n',
+        ),
+      ],
+      [
+        encode(
+          '8 0 obj << /Title (Capitulo uno) /Parent 7 0 R /Next 9 0 R ' +
+            '/Dest [3 0 R /XYZ 0 792 0] >> endobj\n',
+        ),
+      ],
+      [
+        encode(
+          '9 0 obj << /Title (Capitulo dos) /Parent 7 0 R /Prev 8 0 R ' +
+            '/Dest [5 0 R /XYZ 0 792 0] >> endobj\n',
+        ),
+      ],
+      [
+        encode(
+          '10 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+        ),
+      ],
+    ]);
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.chapters.map(chapter => chapter.name)).toEqual([
+      'Capitulo uno',
+      'Capitulo dos',
+    ]);
+    expect(book.chapters[0].text).toContain('Primera pagina');
+    expect(book.chapters[1].text).toContain('Segunda pagina');
+  });
+
+  it('extracts a JPEG cover image from the first page', () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
+    const content =
+      'BT /F1 12 Tf 72 712 Td (Texto del libro con contenido suficiente para un capitulo) Tj ET';
+    const pdf = buildPdf([
+      [encode('1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n')],
+      [encode('2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n')],
+      [
+        encode(
+          '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
+            '/Resources << /Font << /F1 10 0 R >> /XObject << /Im1 7 0 R >> >> ' +
+            '/Contents 4 0 R >> endobj\n',
+        ),
+      ],
+      streamObject(
+        4,
+        '/Filter /FlateDecode',
+        new Uint8Array(deflateSync(Buffer.from(content))),
+      ),
+      streamObject(
+        7,
+        '/Type /XObject /Subtype /Image /Width 800 /Height 1200 ' +
+          '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode',
+        jpeg,
+      ),
+      [
+        encode(
+          '10 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+        ),
+      ],
+    ]);
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.cover?.extension).toBe('jpg');
+    expect(Array.from(book.cover?.bytes ?? [])).toEqual(Array.from(jpeg));
+  });
+
+  it('re-encodes a raw Flate cover image as PNG', () => {
+    const width = 400;
+    const height = 300;
+    const raw = new Uint8Array(width * height * 3);
+    for (let i = 0; i < raw.length; i++) {
+      raw[i] = i % 251;
+    }
+    const content =
+      'BT /F1 12 Tf 72 712 Td (Texto del libro con contenido suficiente para un capitulo) Tj ET';
+    const pdf = buildPdf([
+      [encode('1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n')],
+      [encode('2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n')],
+      [
+        encode(
+          '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
+            '/Resources << /Font << /F1 10 0 R >> /XObject << /Im1 7 0 R >> >> ' +
+            '/Contents 4 0 R >> endobj\n',
+        ),
+      ],
+      streamObject(
+        4,
+        '/Filter /FlateDecode',
+        new Uint8Array(deflateSync(Buffer.from(content))),
+      ),
+      streamObject(
+        7,
+        `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} ` +
+          '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode',
+        new Uint8Array(deflateSync(Buffer.from(raw))),
+      ),
+      [
+        encode(
+          '10 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+        ),
+      ],
+    ]);
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.cover?.extension).toBe('png');
+    expect(Array.from(book.cover?.bytes.subarray(0, 4) ?? [])).toEqual([
+      137, 80, 78, 71,
+    ]);
+  });
+
   it('returns no chapters for a PDF without readable text', () => {
     const pdf = toPdf(new Uint8Array(deflateSync(Buffer.from(''))));
 

@@ -14,6 +14,8 @@ import { epub } from '@modules/nitro-epub';
 import { showToast } from '@utils/showToast';
 import { insertLocalNovel } from '@services/local/insert';
 import { importPdf } from '@services/pdf/import';
+import { importLocalDocument } from '@services/local/importDocument';
+import { registerKosyncDocument } from '@services/sync/kosync';
 import { createImportProgressReporter } from './importProgress';
 
 const decodePath = (path: string) => {
@@ -80,6 +82,7 @@ export const importEpub = async (
 
   const epubFilePath = NativeFile.ExternalCachesDirectoryPath + '/novel.epub';
   const epubDirPath = NativeFile.ExternalCachesDirectoryPath + '/epub';
+  let importedNovelId: number | undefined;
 
   try {
     if (await NativeFile.exists(epubDirPath)) {
@@ -87,6 +90,9 @@ export const importEpub = async (
     }
     await NativeFile.mkdir(epubDirPath);
     await NativeFile.copyFile(uri, epubFilePath);
+    const pendingHash = await NativeFile.md5FirstMegabyte?.(epubFilePath).catch(
+      () => undefined,
+    );
     await NativeZipArchive.unzip(epubFilePath, epubDirPath);
 
     const novel = await epub.parseNovelAndChapters(epubDirPath);
@@ -101,6 +107,10 @@ export const importEpub = async (
       novel.artist || '',
       novel.summary || '',
     );
+    importedNovelId = novelId;
+    if (pendingHash) {
+      registerKosyncDocument(novelId, pendingHash);
+    }
     const now = dayjs().toISOString();
     if (novel.chapters) {
       const reportProgress = createImportProgressReporter(setMeta);
@@ -153,6 +163,7 @@ export const importEpub = async (
     progress: 1,
     isRunning: false,
   }));
+  return importedNovelId;
 };
 
 export const importEpubBatch = async (
@@ -190,10 +201,13 @@ export const importEpubBatch = async (
     };
 
     try {
-      if (file.filename.toLowerCase().endsWith('.pdf')) {
+      const lowerName = file.filename.toLowerCase();
+      if (lowerName.endsWith('.pdf')) {
         await importPdf(file, updateFileProgress);
-      } else {
+      } else if (lowerName.endsWith('.epub')) {
         await importEpub(file, updateFileProgress);
+      } else {
+        await importLocalDocument(file, updateFileProgress);
       }
     } catch (error) {
       if (error === progressError) throw error;

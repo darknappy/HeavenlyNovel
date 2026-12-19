@@ -39,6 +39,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PushbackInputStream
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import kotlin.coroutines.coroutineContext
@@ -482,6 +483,17 @@ class NativeFileModule : Module() {
             }
         }
 
+        AsyncFunction("writeFileBase64") { path: String, contentBase64: String, promise: Promise ->
+            coroutineScope.launch {
+                try {
+                    FileOutputStream(File(path)).use { it.write(Base64.decode(contentBase64, Base64.NO_WRAP)) }
+                    promise.resolve(null)
+                } catch (e: Exception) {
+                    rejectFileOperation(promise, "write", path, e)
+                }
+            }
+        }
+
         AsyncFunction("readFile") { path: String, promise: Promise ->
             coroutineScope.launch {
                 try {
@@ -508,6 +520,30 @@ class NativeFileModule : Module() {
                     promise.resolve(Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
                 } catch (e: Exception) {
                     rejectFileOperation(promise, "read", path, e)
+                }
+            }
+        }
+
+        AsyncFunction("md5FirstMegabyte") { path: String, promise: Promise ->
+            coroutineScope.launch {
+                try {
+                    val file = File(path)
+                    if (!file.isFile) {
+                        promise.reject("ENOENT", "File not found: '$path'", null)
+                        return@launch
+                    }
+                    val digest = MessageDigest.getInstance("MD5")
+                    FileInputStream(file).use { input ->
+                        val buffer = ByteArray(1024 * 1024)
+                        val read = input.read(buffer)
+                        if (read > 0) {
+                            digest.update(buffer, 0, read)
+                        }
+                    }
+                    val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                    promise.resolve(hash)
+                } catch (e: Exception) {
+                    rejectFileOperation(promise, "hash", path, e)
                 }
             }
         }

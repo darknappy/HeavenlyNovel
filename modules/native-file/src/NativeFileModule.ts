@@ -36,8 +36,10 @@ type NativeFileModule = {
   pickDocument(mimeType: string): Promise<string>;
   pickDirectory(): Promise<DirectorySelection>;
   writeFile(path: string, content: string): Promise<void>;
+  writeFileBase64(path: string, contentBase64: string): Promise<void>;
   readFile(path: string): Promise<string>;
   readFileBase64(path: string): Promise<string>;
+  md5FirstMegabyte(path: string): Promise<string>;
   fileSize(path: string): Promise<number>;
   extractPdfText(path: string): Promise<PdfTextResult>;
   copyFile(filepath: string, destPath: string): Promise<void>;

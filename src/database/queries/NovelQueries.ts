@@ -398,6 +398,19 @@ export const restoreLibrary = async (novel: NovelInfo) => {
   }
 };
 
+export const updateNovelRating = async (
+  novelId: number,
+  rating: number,
+): Promise<void> => {
+  await dbManager.write(async tx => {
+    await tx
+      .update(novelSchema)
+      .set({ rating })
+      .where(eq(novelSchema.id, novelId))
+      .run();
+  });
+};
+
 export const updateNovelInfo = async (info: NovelInfo) => {
   // An empty cover in the incoming info means "not provided" (partial or
   // stale snapshots), never "delete the stored cover". Omitting the key

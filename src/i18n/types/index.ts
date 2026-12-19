@@ -1231,6 +1231,7 @@ export interface StringMap {
   'pdfImport.invalidPdf': 'string';
   'pdfImport.protectedPdf': 'string';
   'pdfImport.corruptFile': 'string';
+  'pdfImport.frontMatter': 'string';
   'opds.title': 'string';
   'opds.serverUrl': 'string';
   'opds.serverUrlPlaceholder': 'string';
@@ -1259,6 +1260,18 @@ export interface StringMap {
   'opds.discoverServer': 'string';
   'opds.discovering': 'string';
   'opds.discoverNone': 'string';
+  'opds.syncSection': 'string';
+  'opds.syncWithKavita': 'string';
+  'opds.kosyncHint': 'string';
+  'opds.kosyncServerUrl': 'string';
+  'opds.kosyncUsername': 'string';
+  'opds.kosyncPassword': 'string';
+  'opds.kosyncEnabled': 'string';
+  'opds.kosyncRegister': 'string';
+  'opds.kosyncNeedAccount': 'string';
+  'opds.kosyncRegistered': 'string';
+  'opds.kosyncRegisterFailed': 'string';
+  'opds.openKavitaWeb': 'string';
   'translationErrors.providerStatus': 'string';
   'translationErrors.emptyTranslation': 'string';
   'translationErrors.missingGeminiKey': 'string';
@@ -1269,4 +1282,16 @@ export interface StringMap {
   'translationErrors.libreUnexpected': 'string';
   'translationErrors.microsoftUnexpected': 'string';
   'updatesShort': 'string';
+  'localImport.partName': 'string';
+  'localImport.frontMatter': 'string';
+  'localImport.parts': 'string';
+  'localImport.unsupportedFormat': 'string';
+  'localImport.importFailed': 'string';
+  'localImport.noText': 'string';
+  'localImport.corruptFile': 'string';
+  'localImport.encryptedBook': 'string';
+  'sync.remoteProgressTitle': 'string';
+  'sync.remoteProgressMessage': 'string';
+  'sync.resumeFromRemote': 'string';
+  'sync.kosyncDevice': 'string';
 }

@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 
 import { NovelCoverImage } from '@components';
@@ -21,6 +21,8 @@ export interface BookshelfCategory {
 interface BookshelfHeaderProps {
   continueItems: ContinueReadingItem[];
   categories?: BookshelfCategory[];
+  /** Collapses only the continue-reading hero (quick actions stay put). */
+  collapsed?: boolean;
   hasNovels?: boolean;
   theme: ThemeColors;
   onOpenNovel: (novel: NovelInfo) => void;
@@ -80,6 +82,7 @@ const QuickAction = ({
 const BookshelfHeader = ({
   continueItems,
   categories = [],
+  collapsed = false,
   hasNovels = true,
   theme,
   onOpenNovel,
@@ -89,6 +92,16 @@ const BookshelfHeader = ({
   onRandom,
   onOpenOpds,
 }: BookshelfHeaderProps) => {
+  const collapseAnim = useRef(new Animated.Value(1)).current;
+  const [heroHeight, setHeroHeight] = useState(0);
+
+  useEffect(() => {
+    Animated.timing(collapseAnim, {
+      toValue: collapsed ? 0 : 1,
+      duration: 220,
+      useNativeDriver: false,
+    }).start();
+  }, [collapsed, collapseAnim]);
   const recent = continueItems[0];
   const total = recent?.novel.totalChapters ?? 0;
   const unread = recent?.novel.chaptersUnread ?? 0;
@@ -101,123 +114,146 @@ const BookshelfHeader = ({
   return (
     <View style={styles.container}>
       {recent ? (
-        <>
-          <Text
-            style={[styles.sectionTitle, { color: theme.onSurfaceVariant }]}
+        <Animated.View
+          style={[
+            styles.heroCollapse,
+            {
+              height: heroHeight
+                ? collapseAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, heroHeight],
+                  })
+                : undefined,
+              opacity: collapseAnim,
+            },
+          ]}
+          pointerEvents={collapsed ? 'none' : 'auto'}
+        >
+          <View
+            onLayout={event => {
+              const height = event.nativeEvent.layout.height;
+              if (height > 0 && Math.abs(height - heroHeight) > 1) {
+                setHeroHeight(height);
+              }
+            }}
           >
-            {getString('libraryScreen.bookshelf.continueReading')}
-          </Text>
-          <View style={styles.hero}>
-            <Pressable
-              onPress={() => onOpenNovel(recent.novel)}
-              accessibilityRole="button"
-              accessibilityLabel={recent.novel.name}
+            <Text
+              style={[styles.sectionTitle, { color: theme.onSurfaceVariant }]}
             >
-              <NovelCoverImage
-                uri={recent.novel.cover}
-                theme={theme}
-                iconSize={36}
-                style={styles.heroCover}
-              />
-            </Pressable>
-            <View style={styles.heroDetails}>
+              {getString('libraryScreen.bookshelf.continueReading')}
+            </Text>
+            <View style={styles.hero}>
               <Pressable
                 onPress={() => onOpenNovel(recent.novel)}
                 accessibilityRole="button"
                 accessibilityLabel={recent.novel.name}
               >
-                <Text
-                  style={[styles.heroTitle, { color: theme.onSurface }]}
-                  numberOfLines={3}
-                >
-                  {recent.novel.name}
-                </Text>
-                {recent.novel.author ? (
-                  <Text
-                    style={[
-                      styles.heroAuthor,
-                      { color: theme.onSurfaceVariant },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {recent.novel.author}
-                  </Text>
-                ) : null}
+                <NovelCoverImage
+                  uri={recent.novel.cover}
+                  theme={theme}
+                  iconSize={36}
+                  style={styles.heroCover}
+                />
               </Pressable>
-              {novelCategories.length ? (
-                <View style={styles.chipRow}>
-                  {novelCategories.slice(0, 3).map(category => (
-                    <View
-                      key={category.id}
+              <View style={styles.heroDetails}>
+                <Pressable
+                  onPress={() => onOpenNovel(recent.novel)}
+                  accessibilityRole="button"
+                  accessibilityLabel={recent.novel.name}
+                >
+                  <Text
+                    style={[styles.heroTitle, { color: theme.onSurface }]}
+                    numberOfLines={3}
+                  >
+                    {recent.novel.name}
+                  </Text>
+                  {recent.novel.author ? (
+                    <Text
                       style={[
-                        styles.chip,
-                        { backgroundColor: theme.surfaceVariant },
+                        styles.heroAuthor,
+                        { color: theme.onSurfaceVariant },
                       ]}
+                      numberOfLines={1}
                     >
-                      <Text
+                      {recent.novel.author}
+                    </Text>
+                  ) : null}
+                </Pressable>
+                {novelCategories.length ? (
+                  <View style={styles.chipRow}>
+                    {novelCategories.slice(0, 3).map(category => (
+                      <View
+                        key={category.id}
                         style={[
-                          styles.chipText,
-                          { color: theme.onSurfaceVariant },
+                          styles.chip,
+                          { backgroundColor: theme.surfaceVariant },
                         ]}
-                        numberOfLines={1}
                       >
-                        {category.name}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-              <View
-                style={[
-                  styles.progressTrack,
-                  { backgroundColor: theme.surfaceVariant },
-                ]}
-              >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            { color: theme.onSurfaceVariant },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {category.name}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 <View
                   style={[
-                    styles.progressFill,
-                    {
-                      backgroundColor: theme.primary,
-                      width: `${Math.min(1, progress) * 100}%`,
-                    },
+                    styles.progressTrack,
+                    { backgroundColor: theme.surfaceVariant },
                   ]}
-                />
-              </View>
-              <View style={styles.heroFooter}>
-                <Text
-                  style={[styles.heroSub, { color: theme.onSurfaceVariant }]}
-                  numberOfLines={1}
                 >
-                  {getString('libraryScreen.bookshelf.chaptersLeft', {
-                    count: unread,
-                  })}
-                </Text>
-                {recent.chapter ? (
-                  <Pressable
-                    onPress={() => onContinue(recent.novel, recent.chapter!)}
-                    accessibilityRole="button"
-                    accessibilityLabel={getString('common.resume')}
+                  <View
                     style={[
-                      styles.resumeButton,
-                      { backgroundColor: theme.primary },
+                      styles.progressFill,
+                      {
+                        backgroundColor: theme.primary,
+                        width: `${Math.min(1, progress) * 100}%`,
+                      },
                     ]}
+                  />
+                </View>
+                <View style={styles.heroFooter}>
+                  <Text
+                    style={[styles.heroSub, { color: theme.onSurfaceVariant }]}
+                    numberOfLines={1}
                   >
-                    <MaterialCommunityIcons
-                      name="play"
-                      size={18}
-                      color={theme.onPrimary}
-                    />
-                    <Text
-                      style={[styles.resumeText, { color: theme.onPrimary }]}
+                    {getString('libraryScreen.bookshelf.chaptersLeft', {
+                      count: unread,
+                    })}
+                  </Text>
+                  {recent.chapter ? (
+                    <Pressable
+                      onPress={() => onContinue(recent.novel, recent.chapter!)}
+                      accessibilityRole="button"
+                      accessibilityLabel={getString('common.resume')}
+                      style={[
+                        styles.resumeButton,
+                        { backgroundColor: theme.primary },
+                      ]}
                     >
-                      {getString('common.resume')}
-                    </Text>
-                  </Pressable>
-                ) : null}
+                      <MaterialCommunityIcons
+                        name="play"
+                        size={18}
+                        color={theme.onPrimary}
+                      />
+                      <Text
+                        style={[styles.resumeText, { color: theme.onPrimary }]}
+                      >
+                        {getString('common.resume')}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             </View>
           </View>
-        </>
+        </Animated.View>
       ) : null}
 
       <View style={styles.quickRow}>
@@ -274,6 +310,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 2,
+  },
+  heroCollapse: {
+    overflow: 'hidden',
   },
   hero: {
     flexDirection: 'row',
