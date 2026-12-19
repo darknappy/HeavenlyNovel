@@ -287,7 +287,10 @@
       "description": "Completa la configuración del plugin. Reinicia la aplicación para aplicar la configuración."
     },
     "repositoriesUnreachable": "No se pudo contactar con los repositorios de complementos",
-    "repositoriesUnreachableCached": "No se pudo contactar con los repositorios de complementos. Mostrando complementos en caché."
+    "repositoriesUnreachableCached": "No se pudo contactar con los repositorios de complementos. Mostrando complementos en caché.",
+    "loadingPlugins": "Cargando complementos disponibles…",
+    "availableEmpty": "No hay complementos disponibles para instalar. Revisa tus repositorios o vuelve a intentarlo.",
+    "availableHiddenByLanguage": "El filtro de idiomas oculta %{count} complementos disponibles. Toca para revisar los idiomas."
   },
   "browseSettings": "Ajustes de Navegación",
   "browseSettingsScreen": {
