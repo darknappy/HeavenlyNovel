@@ -253,6 +253,9 @@ jobs:
             git push origin HEAD:master
           fi
 
+      - name: Generate Release Notes
+        run: node scripts/generate-release-notes.cjs --output "$RUNNER_TEMP/release-notes.md"
+
       - name: Create Draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -261,5 +264,5 @@ jobs:
             release-artifacts/* \
             --target "$RELEASE_SHA" \
             --title "HeavenlyNovel v$RELEASE_VERSION" \
-            --generate-notes \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
             --draft
