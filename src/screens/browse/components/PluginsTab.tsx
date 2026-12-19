@@ -1,5 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -14,6 +15,7 @@ import MaterialCommunityIcons from '@react-native-vector-icons/material-design-i
 import { Button, EmptyView, IconButtonV2 } from '@components';
 import { FastScrollbar, useFastScrollMetrics } from '@components/FastScrollbar';
 import {
+  useAvailablePlugins,
   useFailedRepositoryCount,
   useFilteredAvailablePlugins,
   useInstalledPlugins,
@@ -162,9 +164,14 @@ const PluginsTabContent = memo(
   ({ navigation, searchText, theme }: PluginsTabProps) => {
     const installedPlugins = useInstalledPlugins();
     const availablePlugins = useFilteredAvailablePlugins();
+    const rawAvailablePlugins = useAvailablePlugins();
     const { installPlugin, refreshPlugins, updatePlugin } = usePluginActions();
     const failedRepositoryCount = useFailedRepositoryCount();
     const [refreshing, setRefreshing] = useState(false);
+    const [autoRefreshing, setAutoRefreshing] = useState(
+      () => rawAvailablePlugins.length === 0,
+    );
+    const autoRefreshAttempted = useRef(false);
     const [pendingPluginIds, setPendingPluginIds] = useState<Set<string>>(
       () => new Set(),
     );
@@ -250,6 +257,23 @@ const PluginsTabContent = memo(
         }),
       [availablePlugins, installedPlugins, searchText],
     );
+
+    const installableRawCount = useMemo(() => {
+      const installedPluginIds = new Set(
+        installedPlugins.map(plugin => plugin.id),
+      );
+      return rawAvailablePlugins.filter(
+        plugin => !installedPluginIds.has(plugin.id),
+      ).length;
+    }, [installedPlugins, rawAvailablePlugins]);
+
+    const hasAvailableData = rawAvailablePlugins.length > 0;
+    const hiddenByLanguageCount =
+      entries.length > 0 && hasAvailableData && availablePlugins.length === 0
+        ? installableRawCount
+        : 0;
+    const showEmptyAvailableNotice =
+      entries.length > 0 && !hasAvailableData && !autoRefreshing && !refreshing;
 
     const openRepositories = useCallback(
       () =>
@@ -337,9 +361,35 @@ const PluginsTabContent = memo(
       }
     }, [refreshPlugins]);
 
+    useEffect(() => {
+      if (rawAvailablePlugins.length > 0 || autoRefreshAttempted.current) {
+        return;
+      }
+      autoRefreshAttempted.current = true;
+      void refresh().finally(() => setAutoRefreshing(false));
+    }, [rawAvailablePlugins.length, refresh]);
+
     return (
       <View style={styles.listContainer}>
-        {failedRepositoryCount > 0 ? (
+        {autoRefreshing ? (
+          <View
+            style={[
+              styles.repositoryNotice,
+              { backgroundColor: theme.surfaceVariant },
+            ]}
+          >
+            <ActivityIndicator size="small" color={theme.primary} />
+            <Text
+              style={[
+                styles.repositoryNoticeText,
+                { color: theme.onSurfaceVariant },
+              ]}
+            >
+              {getString('browseScreen.loadingPlugins')}
+            </Text>
+          </View>
+        ) : null}
+        {failedRepositoryCount > 0 && hasAvailableData ? (
           <Pressable
             accessibilityRole="button"
             disabled={refreshing}
@@ -363,6 +413,79 @@ const PluginsTabContent = memo(
               {getString('browseScreen.repositoriesUnreachableCached')}
             </Text>
           </Pressable>
+        ) : null}
+        {hiddenByLanguageCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={openBrowseSettings}
+            style={[
+              styles.repositoryNotice,
+              { backgroundColor: theme.surfaceVariant },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="translate"
+              size={18}
+              color={theme.onSurfaceVariant}
+            />
+            <Text
+              style={[
+                styles.repositoryNoticeText,
+                { color: theme.onSurfaceVariant },
+              ]}
+            >
+              {getString('browseScreen.availableHiddenByLanguage', {
+                count: hiddenByLanguageCount,
+              })}
+            </Text>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={20}
+              color={theme.onSurfaceVariant}
+            />
+          </Pressable>
+        ) : null}
+        {showEmptyAvailableNotice ? (
+          <View
+            style={[
+              styles.emptyNotice,
+              { backgroundColor: theme.surfaceVariant },
+            ]}
+          >
+            <View style={styles.emptyNoticeHeader}>
+              <MaterialCommunityIcons
+                name="cloud-off-outline"
+                size={18}
+                color={theme.onSurfaceVariant}
+              />
+              <Text
+                style={[
+                  styles.repositoryNoticeText,
+                  { color: theme.onSurfaceVariant },
+                ]}
+              >
+                {getString(
+                  failedRepositoryCount > 0
+                    ? 'browseScreen.repositoriesUnreachable'
+                    : 'browseScreen.availableEmpty',
+                )}
+              </Text>
+            </View>
+            <View style={styles.emptyNoticeActions}>
+              <Button
+                compact
+                mode="contained-tonal"
+                onPress={refresh}
+                title={getString('common.retry')}
+              />
+              <Button
+                compact
+                mode="outlined"
+                onPress={openRepositories}
+                title={getString('browseScreen.repositories')}
+              />
+            </View>
+          </View>
         ) : null}
         <AnimatedLegendList
           data={entries}
@@ -458,6 +581,24 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 18,
+  },
+  emptyNotice: {
+    borderRadius: 16,
+    gap: 10,
+    marginHorizontal: 12,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  emptyNoticeActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  emptyNoticeHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
   },
   details: {
     flex: 1,

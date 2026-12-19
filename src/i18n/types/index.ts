@@ -255,6 +255,9 @@ export interface StringMap {
   'browseScreen.updatedTo': 'string';
   'browseScreen.settings.title': 'string';
   'browseScreen.settings.description': 'string';
+  'browseScreen.loadingPlugins': 'string';
+  'browseScreen.availableEmpty': 'string';
+  'browseScreen.availableHiddenByLanguage': 'string';
   'browseSettings': 'string';
   'browseSettingsScreen.concurrentSearches': 'string';
   'browseSettingsScreen.multi': 'string';

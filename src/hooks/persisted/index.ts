@@ -15,6 +15,7 @@ export {
   useTranslationSettings,
 } from './useTranslationSettings';
 export {
+  useAvailablePlugins,
   useFailedRepositoryCount,
   useFilteredAvailablePlugins,
   useFilteredInstalledPlugins,

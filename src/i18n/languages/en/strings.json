@@ -287,7 +287,10 @@
     "settings": {
       "title": "Plugin Settings",
       "description": "Fill in the plugin settings. Restart app to apply the settings."
-    }
+    },
+    "loadingPlugins": "Loading available plugins…",
+    "availableEmpty": "No installable plugins found. Check your repositories or try again.",
+    "availableHiddenByLanguage": "The language filter is hiding %{count} available plugins. Tap to review languages."
   },
   "browseSettings": "Browse Settings",
   "browseSettingsScreen": {
