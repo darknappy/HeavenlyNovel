@@ -118,6 +118,15 @@ export const registerKosyncDocument = (novelId: number, hash: string): void => {
 export const getKosyncDocumentHash = (novelId: number): string | undefined =>
   readBookHashes()[String(novelId)];
 
+export const removeKosyncDocument = (novelId: number): void => {
+  const hashes = readBookHashes();
+  if (!(String(novelId) in hashes)) {
+    return;
+  }
+  delete hashes[String(novelId)];
+  setMMKVObject(BOOK_HASHES_KEY, hashes);
+};
+
 export const getKosyncDeviceId = (): string => {
   const existing = getMMKVObject<string>(DEVICE_ID_KEY);
   if (existing) {

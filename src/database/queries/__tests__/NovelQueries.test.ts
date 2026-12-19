@@ -16,6 +16,9 @@ import {
 import {
   categorySchema,
   chapterSchema,
+  chapterTranslationSchema,
+  glossarySchema,
+  audiobookSchema,
   novelCategorySchema,
   novelSchema,
 } from '@database/schema';
@@ -446,17 +449,73 @@ describe('NovelQueries', () => {
   });
 
   describe('removeNovelsFromLibrary', () => {
-    it('should remove multiple novels from library', async () => {
+    it('purges the novels and their chapters completely', async () => {
       const testDb = getTestDb();
       const novelId1 = await insertTestNovel(testDb, { inLibrary: true });
       const novelId2 = await insertTestNovel(testDb, { inLibrary: true });
+      await insertTestChapter(testDb, novelId1);
 
       await removeNovelsFromLibrary([novelId1, novelId2]);
 
-      const novel1 = await getNovelById(novelId1);
-      const novel2 = await getNovelById(novelId2);
-      expect(Boolean(novel1?.inLibrary)).toBe(false);
-      expect(Boolean(novel2?.inLibrary)).toBe(false);
+      expect(await getNovelById(novelId1)).toBeUndefined();
+      expect(await getNovelById(novelId2)).toBeUndefined();
+      const remainingChapters = await testDb.drizzleDb
+        .select()
+        .from(chapterSchema)
+        .where(eq(chapterSchema.novelId, novelId1))
+        .all();
+      expect(remainingChapters).toHaveLength(0);
+    });
+
+    it('purges translations, glossary entries and incorporated audiobooks', async () => {
+      const testDb = getTestDb();
+      const novelId = await insertTestNovel(testDb, { inLibrary: true });
+      const chapterId = await insertTestChapter(testDb, novelId);
+      await testDb.drizzleDb.insert(chapterTranslationSchema).values({
+        chapterId,
+        targetLanguage: 'es',
+        provider: 'google',
+        content: '<p>Texto</p>',
+      });
+      await testDb.drizzleDb.insert(glossarySchema).values({
+        novelId,
+        source: 'A',
+        target: 'B',
+      });
+      const audiobookId = (
+        (await testDb.drizzleDb
+          .insert(audiobookSchema)
+          .values({
+            novelId,
+            chapterId,
+            title: 'Audiolibro',
+            filePath: 'file:///data/audiobooks/test.mp3',
+          })
+          .returning()
+          .get()) as { id: number }
+      ).id;
+      expect(audiobookId).toBeGreaterThan(0);
+
+      await removeNovelsFromLibrary([novelId]);
+
+      const translations = await testDb.drizzleDb
+        .select()
+        .from(chapterTranslationSchema)
+        .where(eq(chapterTranslationSchema.chapterId, chapterId))
+        .all();
+      const glossary = await testDb.drizzleDb
+        .select()
+        .from(glossarySchema)
+        .where(eq(glossarySchema.novelId, novelId))
+        .all();
+      const audiobooks = await testDb.drizzleDb
+        .select()
+        .from(audiobookSchema)
+        .where(eq(audiobookSchema.novelId, novelId))
+        .all();
+      expect(translations).toHaveLength(0);
+      expect(glossary).toHaveLength(0);
+      expect(audiobooks).toHaveLength(0);
     });
 
     it('should handle empty array', async () => {

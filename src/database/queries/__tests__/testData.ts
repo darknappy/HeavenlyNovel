@@ -23,6 +23,8 @@ export function clearAllTables(testDb: TestDb) {
   const { sqlite } = testDb;
   sqlite.executeSync('DELETE FROM NovelCategory');
   sqlite.executeSync('DELETE FROM ChapterTranslation');
+  sqlite.executeSync('DELETE FROM Glossary');
+  sqlite.executeSync('DELETE FROM Audiobook');
   sqlite.executeSync('DELETE FROM Chapter');
   sqlite.executeSync('DELETE FROM Novel');
   sqlite.executeSync('DELETE FROM Repository');

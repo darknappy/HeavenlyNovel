@@ -57,6 +57,32 @@ jest.mock('@utils/showToast', () => ({
   showToast: jest.fn(),
 }));
 
+// In-memory MMKV so query modules that (transitively) import the storage
+// helpers can load in the node test environment.
+jest.mock('@utils/mmkv/mmkv', () => {
+  const data = new Map<string, string>();
+  return {
+    MMKVStorage: {
+      getString: (key: string) => data.get(key),
+      set: (key: string, value: string) => {
+        data.set(key, value);
+      },
+      remove: (key: string) => {
+        data.delete(key);
+      },
+      getAllKeys: () => [...data.keys()],
+      contains: (key: string) => data.has(key),
+    },
+    getMMKVObject: (key: string) => {
+      const value = data.get(key);
+      return value ? JSON.parse(value) : undefined;
+    },
+    setMMKVObject: (key: string, value: unknown) => {
+      data.set(key, JSON.stringify(value));
+    },
+  };
+});
+
 jest.mock('@utils/error', () => ({
   getErrorMessage: jest.fn(
     (error: any) => error?.message || String(error) || 'Unknown error',

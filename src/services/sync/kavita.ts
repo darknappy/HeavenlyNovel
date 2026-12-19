@@ -129,6 +129,15 @@ export const getKavitaBookLink = (
   novelId: number,
 ): KavitaBookLink | undefined => readBookLinks()[String(novelId)];
 
+export const removeKavitaBookLink = (novelId: number): void => {
+  const links = readBookLinks();
+  if (!(String(novelId) in links)) {
+    return;
+  }
+  delete links[String(novelId)];
+  setMMKVObject(BOOK_LINKS_KEY, links);
+};
+
 const kavitaUrl = (link: KavitaBookLink, path: string): string =>
   `${link.apiBase}${path}${
     path.includes('?') ? '&' : '?'
