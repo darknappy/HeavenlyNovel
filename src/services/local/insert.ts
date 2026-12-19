@@ -10,6 +10,7 @@ import { NOVEL_STORAGE } from '@utils/Storages';
 import { dbManager } from '@database/db';
 import { novelSchema, chapterSchema } from '@database/schema';
 import NativeFile from '@modules/native-file';
+import { splitTextIntoParagraphs } from './textChapters';
 
 const decodePath = (path: string) => {
   try {
@@ -72,18 +73,22 @@ export const insertLocalNovel = async (
   throw new Error(getString('advancedSettingsScreen.novelInsertFailed'));
 };
 
-const textToHtml = (text: string): string =>
-  text
-    .split(/\n{2,}/)
-    .map(paragraph => `<p>${escapeHtml(paragraph.trim())}</p>`)
-    .join('\n');
-
 const escapeHtml = (value: string): string =>
   value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+
+/**
+ * Extracted text uses single newlines for wrapped visual lines and blank
+ * lines between paragraphs. Joining the wrapped lines back into flowing
+ * paragraphs keeps the original separations instead of one welded block.
+ */
+export const textToHtml = (text: string): string =>
+  splitTextIntoParagraphs(text)
+    .map(paragraph => `<p>${escapeHtml(paragraph)}</p>`)
+    .join('\n');
 
 /**
  * Creates a chapter whose content already lives in memory (PDF text, or any

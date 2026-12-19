@@ -9,6 +9,8 @@ import {
   insertLocalNovel,
 } from '@services/local/insert';
 import { showToast } from '@utils/showToast';
+import { splitTextChapters } from '@services/local/textChapters';
+import { registerKosyncDocument } from '@services/sync/kosync';
 import NativeFile from '@modules/native-file';
 
 import { extractPdfBook } from './extract';
@@ -55,6 +57,20 @@ export const decodeBase64ToBytes = (base64: string): Uint8Array => {
   return output;
 };
 
+export const bytesToBase64 = (bytes: Uint8Array): string => {
+  let result = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    let binary = '';
+    for (const byte of chunk) {
+      binary += String.fromCharCode(byte);
+    }
+    result += btoa(binary);
+  }
+  return result;
+};
+
 export const importPdf = async (
   { uri, filename }: EpubImportFile,
   setMeta: TaskProgressUpdater,
@@ -64,6 +80,7 @@ export const importPdf = async (
   const cachePath = `${
     NativeFile.ExternalCachesDirectoryPath
   }/import-${Date.now()}.pdf`;
+  let coverPath: string | undefined;
   try {
     await NativeFile.copyFile(uri, cachePath);
     // Read through the native module instead of expo-file-system: a bare
@@ -85,15 +102,25 @@ export const importPdf = async (
       // extractor (platform Inflater) copes with documents it rejects.
       try {
         const nativeBook = await NativeFile.extractPdfText(cachePath);
-        const chapters = nativeBook.chapters.filter(
+        // Re-split the native plain text with the shared chapter detection
+        // instead of trusting its fixed-size "Parte N" chunks.
+        const nativeText = nativeBook.chapters
+          .map(chapter => chapter.text)
+          .join('\n\n');
+        const chapters = splitTextChapters(nativeText, {
+          partName: count => getString('pdfImport.partName', { count }),
+          frontMatterName: getString('pdfImport.frontMatter'),
+        });
+        const fallbackChapters = nativeBook.chapters.filter(
           chapter => chapter.text.trim().length > 0,
         );
-        if (chapters.length) {
+        if (chapters.length || fallbackChapters.length) {
           book = {
             title: nativeBook.title || book?.title || '',
             author: nativeBook.author || book?.author || '',
             pages: nativeBook.pages || book?.pages || 0,
-            chapters,
+            chapters: chapters.length ? chapters : fallbackChapters,
+            cover: book?.cover,
           };
         }
       } catch {
@@ -115,7 +142,23 @@ export const importPdf = async (
       throw new Error(getString('pdfImport.noReadableText'));
     }
 
-    const novelId = await insertLocalNovel(title, uri, undefined, book.author);
+    if (book.cover && NativeFile.writeFileBase64) {
+      coverPath = `${
+        NativeFile.ExternalCachesDirectoryPath
+      }/import-cover-${Date.now()}.${book.cover.extension}`;
+      await NativeFile.writeFileBase64(
+        coverPath,
+        bytesToBase64(book.cover.bytes),
+      );
+    }
+
+    const novelId = await insertLocalNovel(title, uri, coverPath, book.author);
+    const pendingHash = await NativeFile.md5FirstMegabyte?.(cachePath).catch(
+      () => undefined,
+    );
+    if (pendingHash) {
+      registerKosyncDocument(novelId, pendingHash);
+    }
 
     const reportProgress = createImportProgressReporter(setMeta);
     for (let i = 0; i < book.chapters.length; i++) {
@@ -132,6 +175,7 @@ export const importPdf = async (
       }),
       isRunning: false,
     }));
+    return novelId;
   } catch (error) {
     showToast(
       getString('pdfImport.importFailed'),
@@ -142,6 +186,9 @@ export const importPdf = async (
   } finally {
     if (await NativeFile.exists(cachePath)) {
       await NativeFile.unlink(cachePath).catch(() => {});
+    }
+    if (coverPath && (await NativeFile.exists(coverPath))) {
+      await NativeFile.unlink(coverPath).catch(() => {});
     }
   }
 };

@@ -10,6 +10,17 @@ export type OpdsDownloadLink = {
   type?: string;
 };
 
+export type OpdsRating = {
+  value: number;
+  count?: number;
+  max?: number;
+};
+
+export type OpdsSeries = {
+  name: string;
+  position?: string;
+};
+
 export type OpdsEntry = {
   id: string;
   title: string;
@@ -23,6 +34,12 @@ export type OpdsEntry = {
   links: OpdsLink[];
   updated?: string;
   published?: string;
+  /** Atom categories/tags exposed by the catalog (labels, preferred). */
+  categories: string[];
+  series?: OpdsSeries;
+  language?: string;
+  publisher?: string;
+  rating?: OpdsRating;
 };
 
 export type OpdsFeed = {
@@ -38,6 +55,8 @@ export type OpdsSettings = {
   serverUrl: string;
   username?: string;
   password?: string;
+  /** Sync reading progress (and pull ratings) with Kavita when available. */
+  syncProgress?: boolean;
 };
 
 export type OpdsDownloadedFile = {

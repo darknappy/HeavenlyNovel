@@ -65,6 +65,19 @@ export const classifyOpdsDownload = (link: {
   return null;
 };
 
+const cleanSeriesName = (value: string): string =>
+  value
+    .replace(/\s*[#\u2116]\s*[\d.,]+\s*$/, '')
+    .replace(/\s*\(([\d.,]+)\)\s*$/, '')
+    .trim();
+
+const extractSeriesPosition = (value: string): string | undefined => {
+  const match =
+    /\s[#\u2116]\s*([\d.,]+)\s*$/.exec(value) ??
+    /\s\(([\d.,]+)\)\s*$/.exec(value);
+  return match?.[1];
+};
+
 const isDownloadLink = (link: OpdsLink): boolean => {
   const rel = link.rel.toLowerCase();
   const isAcquisition =
@@ -210,6 +223,68 @@ export const parseOpdsFeed = (xmlText: string, baseUrl?: string): OpdsFeed => {
       const id =
         textOfChild(entryElement, 'id') ?? entryLinks[0]?.href ?? title;
 
+      const categories = [
+        ...new Set(
+          childrenOf(entryElement)
+            .filter(child => localName(child) === 'category')
+            .map(child => {
+              const element = $(child as never);
+              return (
+                element.attr('label')?.trim() ||
+                element.attr('term')?.trim() ||
+                element.text().trim()
+              );
+            })
+            .filter(Boolean),
+        ),
+      ];
+
+      const seriesLink = entryLinks.find(link =>
+        link.rel.toLowerCase().includes('series'),
+      );
+      const seriesName =
+        textOfChild(entryElement, 'series') ??
+        textOfChild(entryElement, 'seriestitle') ??
+        seriesLink?.title;
+      const seriesPosition =
+        textOfChild(entryElement, 'seriesindex') ??
+        textOfChild(entryElement, 'seriesposition') ??
+        textOfChild(entryElement, 'index');
+      const series: OpdsEntry['series'] = seriesName?.trim()
+        ? {
+            name: cleanSeriesName(seriesName),
+            position:
+              typeof seriesPosition === 'string' && seriesPosition.trim()
+                ? seriesPosition.trim()
+                : extractSeriesPosition(seriesName),
+          }
+        : undefined;
+
+      const ratingElement = childrenOf(entryElement).find(child =>
+        ['rating', 'averagerating', 'score'].includes(localName(child)),
+      );
+      let rating: OpdsEntry['rating'];
+      if (ratingElement) {
+        const element = $(ratingElement as never);
+        const rawValue =
+          element.attr('value') ??
+          element.attr('rating') ??
+          element.text().trim();
+        const value = Number.parseFloat(rawValue.replace(',', '.'));
+        const count = Number.parseInt(
+          element.attr('count') ?? element.attr('votes') ?? '',
+          10,
+        );
+        const max = Number.parseFloat(element.attr('max') ?? '');
+        if (Number.isFinite(value) && value > 0) {
+          rating = {
+            value,
+            count: Number.isFinite(count) ? count : undefined,
+            max: Number.isFinite(max) && max > 0 ? max : undefined,
+          };
+        }
+      }
+
       return {
         id,
         title,
@@ -225,6 +300,13 @@ export const parseOpdsFeed = (xmlText: string, baseUrl?: string): OpdsFeed => {
         links: entryLinks,
         updated: textOfChild(entryElement, 'updated'),
         published: textOfChild(entryElement, 'published'),
+        categories,
+        series,
+        language:
+          textOfChild(entryElement, 'language') ??
+          textOfChild(entryElement, 'hreflang'),
+        publisher: textOfChild(entryElement, 'publisher'),
+        rating,
       } satisfies OpdsEntry;
     });
 

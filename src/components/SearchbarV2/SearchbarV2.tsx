@@ -136,15 +136,20 @@ const Searchbar: React.FC<SearcbarProps> = ({
             }
             contentStyle={{
               backgroundColor: theme.surface2,
+              paddingVertical: 4,
             }}
           >
             {menuButtons?.map((button, index) => (
               <Menu.Item
                 key={index}
                 title={button.title}
-                style={{ backgroundColor: theme.surface2 }}
+                style={{
+                  backgroundColor: theme.surface2,
+                  minHeight: 40,
+                }}
                 titleStyle={{
                   color: theme.onSurface,
+                  fontSize: 14,
                 }}
                 onPress={() => {
                   showExtraMenu(false);

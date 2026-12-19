@@ -137,6 +137,44 @@ describe('parseOpdsFeed', () => {
     ]);
   });
 
+  it('parses categories, series, language, publisher and schema rating', () => {
+    const xml = `<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:schema="https://schema.org/">
+  <title>Meta</title>
+  <entry>
+    <id>book-meta</id>
+    <title>El viaje</title>
+    <category term="fantasy" label="Fantasía" />
+    <category term="magic" />
+    <series>La saga #3</series>
+    <dc:language>Español</dc:language>
+    <publisher>Editorial Sur</publisher>
+    <schema:rating value="4.5" count="128" />
+    <link rel="acquisition" href="/books/1/download" type="application/epub+zip" />
+  </entry>
+  <entry>
+    <id>book-series-link</id>
+    <title>Segundo</title>
+    <link rel="http://opds-spec.org/series" title="Crónicas #2" href="/series/9" type="application/atom+xml" />
+    <schema:rating>3,5</schema:rating>
+  </entry>
+</feed>`;
+    const feed = parseOpdsFeed(
+      xml,
+      'https://kavita.example.com:5000/api/Opds/KEY/',
+    );
+
+    const [first, second] = feed.entries;
+    expect(first.categories).toEqual(['Fantasía', 'magic']);
+    expect(first.series).toEqual({ name: 'La saga', position: '3' });
+    expect(first.language).toBe('Español');
+    expect(first.publisher).toBe('Editorial Sur');
+    expect(first.rating).toEqual({ value: 4.5, count: 128 });
+
+    expect(second.series).toEqual({ name: 'Crónicas', position: '2' });
+    expect(second.rating).toEqual({ value: 3.5 });
+  });
+
   it('keeps hrefs raw when no base URL is given', () => {
     const feed = parseOpdsFeed(rootFeedXml);
     expect(feed.entries[1]?.navigationUrl).toBe('libraries/2');

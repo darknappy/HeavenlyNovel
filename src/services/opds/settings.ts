@@ -22,6 +22,7 @@ export const normalizeOpdsSettings = (settings: OpdsSettings): OpdsSettings => {
     serverUrl,
     username: settings.username?.trim() || undefined,
     password: settings.password || undefined,
+    syncProgress: settings.syncProgress ?? true,
   };
 };
 
@@ -35,6 +36,7 @@ export const getOpdsSettings = (): OpdsSettings | undefined => {
       serverUrl: saved.serverUrl.trim(),
       username: saved.username?.trim() || undefined,
       password: saved.password || undefined,
+      syncProgress: saved.syncProgress ?? true,
     };
   } catch {
     return undefined;

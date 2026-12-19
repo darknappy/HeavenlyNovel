@@ -200,6 +200,16 @@ td {
   left: 0;
   width: 100%;
   z-index: 9999999;
+  transition: transform 250ms ease, opacity 250ms ease;
+}
+
+/* The status bar (battery / percentage / time) follows the reader chrome:
+   tapping the page hides it together with the appbar and footer instead of
+   leaving it permanently embedded over the text. */
+#reader-footer-wrapper.reader-ui-hidden {
+  opacity: 0;
+  transform: translateY(110%);
+  pointer-events: none;
 }
 
 #reader-footer {

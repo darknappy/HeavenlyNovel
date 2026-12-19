@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -29,6 +30,8 @@ export const novel = sqliteTable(
     lastUpdatedAt: text('lastUpdatedAt'),
     fetchInterval: integer('fetchInterval').default(0),
     nextUpdate: text('nextUpdate'),
+    /** User/Kavita rating (0-5); 0 means unrated. */
+    rating: real('rating').default(0),
   },
   table => [
     uniqueIndex('novel_path_plugin_unique').on(table.path, table.pluginId),

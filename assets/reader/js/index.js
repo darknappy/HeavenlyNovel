@@ -306,10 +306,12 @@ const Footer = () => {
     {
       id: 'reader-footer-wrapper',
       class: () =>
-        reader.generalSettings.val.showBatteryAndTime ||
-        reader.generalSettings.val.showScrollPercentage
-          ? ''
-          : 'd-none',
+        `${
+          reader.generalSettings.val.showBatteryAndTime ||
+          reader.generalSettings.val.showScrollPercentage
+            ? ''
+            : 'd-none'
+        } ${reader.hidden.val ? 'reader-ui-hidden' : ''}`,
     },
     div(
       { id: 'reader-footer' },

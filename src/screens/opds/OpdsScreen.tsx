@@ -12,7 +12,7 @@ import { TextInput } from 'react-native-paper';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 import { useNavigation } from '@react-navigation/native';
 
-import { NovelCoverImage, SafeAreaView } from '@components';
+import { NovelCoverImage, SafeAreaView, SwitchItem } from '@components';
 import { useTheme } from '@hooks/persisted';
 import { useLibraryActions } from '@components/Context/LibraryContext';
 import { getString, localization } from '@i18n/translations';
@@ -38,13 +38,60 @@ import {
 import { importEpub } from '@services/epub/import';
 import { importPdf } from '@services/pdf/import';
 import { classifyOpdsDownload } from '@services/opds/parse';
+import {
+  extractKavitaBookLink,
+  parseKavitaServerUrl,
+  saveKavitaBookLink,
+} from '@services/sync/kavita';
+import { pullKavitaRatingForNovel } from '@services/sync/bookSync';
+import {
+  KOSYNC_DEFAULT_SERVER,
+  getKosyncSettings,
+  kosyncUserKeyForPassword,
+  registerKosyncUser,
+  saveKosyncSettings,
+} from '@services/sync/kosync';
 
 const LARGE_DOWNLOAD_BYTES = 5 * 1024 * 1024;
+
+/** Web UI root for a Kavita OPDS URL, or undefined for other catalogs. */
+const kavitaWebUrlFor = (serverUrl: string): string | undefined => {
+  const ref = parseKavitaServerUrl(serverUrl);
+  return ref ? `${ref.apiBase.replace(/\/api$/, '')}/` : undefined;
+};
 
 const formatSize = (bytes: number): string =>
   `${(bytes / 1048576).toLocaleString(localization, {
     maximumFractionDigits: 1,
   })} MB`;
+
+/** One-line metadata summary (series · language · ★ rating · year). */
+const metaLineParts = (item: OpdsEntry): string[] => {
+  const parts: string[] = [];
+  if (item.series) {
+    parts.push(
+      item.series.position
+        ? `${item.series.name} #${item.series.position}`
+        : item.series.name,
+    );
+  }
+  if (item.language) {
+    parts.push(item.language);
+  }
+  if (item.rating) {
+    const value = item.rating.value.toLocaleString(localization, {
+      maximumFractionDigits: 1,
+    });
+    parts.push(
+      item.rating.count ? `★ ${value} (${item.rating.count})` : `★ ${value}`,
+    );
+  }
+  const year = item.published?.match(/^\d{4}/)?.[0];
+  if (year) {
+    parts.push(year);
+  }
+  return parts;
+};
 
 type PendingDownload = {
   entry: OpdsEntry;
@@ -69,6 +116,19 @@ const OpdsScreen = () => {
   const [password, setPassword] = useState(
     () => getOpdsSettings()?.password ?? '',
   );
+  const [syncProgress, setSyncProgress] = useState(
+    () => getOpdsSettings()?.syncProgress ?? true,
+  );
+  const [kosyncServerUrl, setKosyncServerUrl] = useState(
+    () => getKosyncSettings()?.serverUrl ?? KOSYNC_DEFAULT_SERVER,
+  );
+  const [kosyncUsername, setKosyncUsername] = useState(
+    () => getKosyncSettings()?.username ?? '',
+  );
+  const [kosyncPassword, setKosyncPassword] = useState('');
+  const [kosyncEnabled, setKosyncEnabled] = useState(
+    () => getKosyncSettings()?.enabled ?? false,
+  );
   const [feed, setFeed] = useState<OpdsFeed | null>(null);
   const [feedUrl, setFeedUrl] = useState('');
   const [history, setHistory] = useState<string[]>([]);
@@ -81,6 +141,19 @@ const OpdsScreen = () => {
   const [discovered, setDiscovered] = useState<DiscoveredServer[]>([]);
   const settingsRef = useRef<OpdsSettings | undefined>(getOpdsSettings());
   const lastAttemptedUrlRef = useRef('');
+
+  const kavitaWebUrl = kavitaWebUrlFor(
+    serverUrl || settingsRef.current?.serverUrl || '',
+  );
+  const openKavitaWeb = useCallback(() => {
+    if (kavitaWebUrl) {
+      navigation.navigate('WebviewScreen', {
+        name: 'Kavita',
+        url: kavitaWebUrl,
+        pluginId: 'local',
+      });
+    }
+  }, [kavitaWebUrl, navigation]);
 
   const loadFeed = useCallback(async (url: string, pushHistory = true) => {
     lastAttemptedUrlRef.current = url;
@@ -132,17 +205,54 @@ const OpdsScreen = () => {
         serverUrl,
         username: username || undefined,
         password: password || undefined,
+        syncProgress,
       });
     } catch {
       showToast(getString('opds.invalidUrl'));
       return;
     }
+    saveKosyncSettings({
+      serverUrl: kosyncServerUrl || KOSYNC_DEFAULT_SERVER,
+      username: kosyncUsername || undefined,
+      userKey: kosyncPassword
+        ? kosyncUserKeyForPassword(kosyncPassword)
+        : getKosyncSettings()?.userKey,
+      enabled: kosyncEnabled,
+    });
     settingsRef.current = saved;
     setServerUrl(saved.serverUrl);
     setView('catalog');
     setHistory([]);
     await loadFeed(saved.serverUrl, false);
-  }, [loadFeed, password, serverUrl, username]);
+  }, [
+    loadFeed,
+    password,
+    serverUrl,
+    username,
+    syncProgress,
+    kosyncServerUrl,
+    kosyncUsername,
+    kosyncPassword,
+    kosyncEnabled,
+  ]);
+
+  const handleRegisterKosync = useCallback(async () => {
+    if (!kosyncUsername.trim() || !kosyncPassword) {
+      showToast(getString('opds.kosyncNeedAccount'));
+      return;
+    }
+    const ok = await registerKosyncUser(
+      kosyncServerUrl || KOSYNC_DEFAULT_SERVER,
+      kosyncUsername.trim(),
+      kosyncPassword,
+    ).catch(() => false);
+    showToast(
+      getString(ok ? 'opds.kosyncRegistered' : 'opds.kosyncRegisterFailed'),
+    );
+    if (ok) {
+      setKosyncEnabled(true);
+    }
+  }, [kosyncPassword, kosyncServerUrl, kosyncUsername]);
 
   const handleBack = useCallback(() => {
     if (view === 'catalog' && history.length > 1) {
@@ -160,10 +270,23 @@ const OpdsScreen = () => {
       try {
         const file = await downloadEntry(entry, download, settingsRef.current);
         const noop = () => undefined;
-        if (classifyOpdsDownload(download) === 'pdf') {
-          await importPdf({ uri: file.uri, filename: file.filename }, noop);
-        } else {
-          await importEpub({ uri: file.uri, filename: file.filename }, noop);
+        const novelId =
+          classifyOpdsDownload(download) === 'pdf'
+            ? await importPdf({ uri: file.uri, filename: file.filename }, noop)
+            : await importEpub(
+                { uri: file.uri, filename: file.filename },
+                noop,
+              );
+        if (novelId) {
+          const link = extractKavitaBookLink(
+            entry,
+            download,
+            settingsRef.current?.serverUrl ?? '',
+          );
+          if (link) {
+            saveKavitaBookLink(novelId, link);
+            void pullKavitaRatingForNovel(novelId);
+          }
         }
         showToast(getString('opds.imported'));
         void refetchLibrary();
@@ -257,6 +380,34 @@ const OpdsScreen = () => {
               {item.summary}
             </Text>
           ) : null}
+          {metaLineParts(item).length ? (
+            <Text
+              style={[styles.entryMeta, { color: theme.onSurfaceVariant }]}
+              numberOfLines={1}
+            >
+              {metaLineParts(item).join(' · ')}
+            </Text>
+          ) : null}
+          {item.categories.length ? (
+            <View style={styles.chipRow}>
+              {item.categories.slice(0, 3).map(category => (
+                <View
+                  key={category}
+                  style={[
+                    styles.chip,
+                    { backgroundColor: theme.surfaceVariant },
+                  ]}
+                >
+                  <Text
+                    style={[styles.chipText, { color: theme.onSurfaceVariant }]}
+                    numberOfLines={1}
+                  >
+                    {category}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
           {isPending ? (
             <View style={styles.pendingBox}>
               <Text
@@ -270,6 +421,17 @@ const OpdsScreen = () => {
                     })
                   : getString('opds.sizeUnknown')}
               </Text>
+              {metaLineParts(item).length ? (
+                <Text
+                  style={[styles.entryMeta, { color: theme.onSurfaceVariant }]}
+                  numberOfLines={2}
+                >
+                  {metaLineParts(item).join(' · ')}
+                  {item.categories.length
+                    ? ` · ${item.categories.slice(0, 3).join(', ')}`
+                    : ''}
+                </Text>
+              ) : null}
               <View style={styles.pendingActions}>
                 <Pressable
                   disabled={downloadingId === item.id}
@@ -374,18 +536,34 @@ const OpdsScreen = () => {
             : getString('opds.title')}
         </Text>
         {view === 'catalog' ? (
-          <Pressable
-            onPress={() => setView('settings')}
-            style={styles.headerButton}
-            accessibilityRole="button"
-            accessibilityLabel={getString('opds.useDifferentServer')}
-          >
-            <MaterialCommunityIcons
-              name="cog-outline"
-              size={24}
-              color={theme.onSurface}
-            />
-          </Pressable>
+          <>
+            {kavitaWebUrl ? (
+              <Pressable
+                onPress={openKavitaWeb}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel={getString('opds.openKavitaWeb')}
+              >
+                <MaterialCommunityIcons
+                  name="web"
+                  size={24}
+                  color={theme.onSurface}
+                />
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => setView('settings')}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel={getString('opds.useDifferentServer')}
+            >
+              <MaterialCommunityIcons
+                name="cog-outline"
+                size={24}
+                color={theme.onSurface}
+              />
+            </Pressable>
+          </>
         ) : (
           <View style={styles.headerButton} />
         )}
@@ -457,6 +635,27 @@ const OpdsScreen = () => {
               </Text>
             </Pressable>
           ))}
+          {kavitaWebUrl ? (
+            <Pressable
+              onPress={openKavitaWeb}
+              accessibilityRole="button"
+              style={[
+                styles.discoverButton,
+                { borderColor: theme.outlineVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="web"
+                size={18}
+                color={theme.primary}
+              />
+              <Text
+                style={[styles.discoverButtonText, { color: theme.primary }]}
+              >
+                {getString('opds.openKavitaWeb')}
+              </Text>
+            </Pressable>
+          ) : null}
           <TextInput
             mode="outlined"
             label={getString('opds.username')}
@@ -478,6 +677,73 @@ const OpdsScreen = () => {
             style={styles.input}
             theme={{ colors: { background: theme.surface } }}
           />
+          <Text
+            style={[styles.sectionTitle, { color: theme.onSurfaceVariant }]}
+          >
+            {getString('opds.syncSection')}
+          </Text>
+          <SwitchItem
+            label={getString('opds.syncWithKavita')}
+            value={syncProgress}
+            onPress={() => setSyncProgress(value => !value)}
+            theme={theme}
+            style={styles.input}
+          />
+          <Text style={[styles.help, { color: theme.onSurfaceVariant }]}>
+            {getString('opds.kosyncHint')}
+          </Text>
+          <TextInput
+            mode="outlined"
+            label={getString('opds.kosyncServerUrl')}
+            placeholder={KOSYNC_DEFAULT_SERVER}
+            value={kosyncServerUrl}
+            onChangeText={setKosyncServerUrl}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={styles.input}
+            theme={{ colors: { background: theme.surface } }}
+          />
+          <TextInput
+            mode="outlined"
+            label={getString('opds.kosyncUsername')}
+            value={kosyncUsername}
+            onChangeText={setKosyncUsername}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+            theme={{ colors: { background: theme.surface } }}
+          />
+          <TextInput
+            mode="outlined"
+            label={getString('opds.kosyncPassword')}
+            value={kosyncPassword}
+            onChangeText={setKosyncPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={styles.input}
+            theme={{ colors: { background: theme.surface } }}
+          />
+          <SwitchItem
+            label={getString('opds.kosyncEnabled')}
+            value={kosyncEnabled}
+            onPress={() => setKosyncEnabled(value => !value)}
+            theme={theme}
+            style={styles.input}
+          />
+          <Pressable
+            onPress={() => void handleRegisterKosync()}
+            accessibilityRole="button"
+            style={[
+              styles.discoverButton,
+              { borderColor: theme.outlineVariant },
+            ]}
+          >
+            <Text style={[styles.discoverButtonText, { color: theme.primary }]}>
+              {getString('opds.kosyncRegister')}
+            </Text>
+          </Pressable>
           <Pressable
             disabled={loading}
             onPress={() => void handleSaveAndConnect()}
@@ -629,6 +895,14 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginBottom: 14,
   },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+    marginTop: 8,
+    textTransform: 'uppercase',
+  },
   input: {
     marginBottom: 12,
   },
@@ -722,6 +996,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
     lineHeight: 17,
+  },
+  entryMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+  },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  chipText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   entryChevron: {
     width: 44,

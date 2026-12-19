@@ -29,6 +29,8 @@ jest.mock('@modules/native-file', () => ({
     ExternalDirectoryPath: '/mock/external',
     ExternalCachesDirectoryPath: '/mock/caches',
     writeFile: jest.fn(),
+    writeFileBase64: jest.fn(),
+    md5FirstMegabyte: jest.fn(() => Promise.resolve('')),
     readFile: jest.fn(() => ''),
     fileSize: jest.fn(() => Promise.resolve(0)),
     copyFile: jest.fn(),

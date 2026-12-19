@@ -18,6 +18,8 @@ export interface NovelInfo {
   fetchInterval?: number | null;
   /** Start of the local day the novel should next be checked for chapters. */
   nextUpdate?: string | null;
+  /** User rating (0-5) synced from Kavita when available; 0 = unrated. */
+  rating?: number | null;
 }
 
 export interface DBNovelInfo extends NovelInfo {

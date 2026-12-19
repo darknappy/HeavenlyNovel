@@ -233,6 +233,21 @@ const NovelInfoHeader = ({
                   <NovelInfo theme={theme}>{novel.artist}</NovelInfo>
                 </Row>
               ) : null}
+              {novel.id !== 'NO_ID' && (novel.rating ?? 0) > 0 ? (
+                <Row style={styles.infoRow}>
+                  <MaterialCommunityIcons
+                    name="star"
+                    size={14}
+                    color={theme.onSurfaceVariant}
+                    style={styles.marginRight}
+                  />
+                  <NovelInfo theme={theme}>
+                    {(novel.rating ?? 0).toLocaleString(undefined, {
+                      maximumFractionDigits: 1,
+                    })}
+                  </NovelInfo>
+                </Row>
+              ) : null}
               <Row style={styles.infoRow}>
                 <MaterialCommunityIcons
                   name={getStatusIcon(novelStatus)}

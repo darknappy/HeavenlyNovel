@@ -9,9 +9,22 @@ import { buildReaderChromeScript } from './utils/buildReaderChromeScript';
 import ReaderBottomSheetV2 from './components/ReaderBottomSheet/ReaderBottomSheet';
 import ChapterDrawer from './components/ChapterDrawer';
 import ChapterLoadingScreen from './ChapterLoadingScreen/ChapterLoadingScreen';
-import { ErrorScreenV2 } from '@components';
+import { ConfirmationDialog, ErrorScreenV2 } from '@components';
 import { ChapterScreenProps } from '@navigators/types';
 import { getString } from '@i18n/translations';
+import {
+  getNovelChapters,
+  updateChapterProgress,
+} from '@database/queries/ChapterQueries';
+import type { ChapterInfo } from '@database/types';
+import {
+  computeOverallRatio,
+  getRemoteBookProgress,
+  locateChapterAtRatio,
+  pullKavitaRatingForNovel,
+  sortChaptersForReading,
+  type RemoteProgressSource,
+} from '@services/sync/bookSync';
 import { runWhenIdle } from '@utils/runWhenIdle';
 import KeepScreenAwake from './components/KeepScreenAwake';
 import {
@@ -126,6 +139,7 @@ export const ChapterContent = ({
     hiddenRef,
     hideHeader,
     refetch,
+    getChapter,
   } = useChapterContext();
   const hidden = useReaderChromeHidden();
   const readerSheetRef = useRef<BottomSheetRef>(null);
@@ -150,6 +164,63 @@ export const ChapterContent = ({
    */
   const [readerSheetMounted, setReaderSheetMounted] = useState(false);
   const pendingSheetPresentRef = useRef(false);
+
+  // Kavita/KOReader kosync: once the chapter is on screen, check whether
+  // another device is further ahead and offer to jump to that position.
+  const [remoteJump, setRemoteJump] = useState<{
+    ratio: number;
+    source: RemoteProgressSource;
+    target: ChapterInfo;
+    intraPercent: number;
+  } | null>(null);
+  const remoteCheckDoneRef = useRef(false);
+  useEffect(() => {
+    if (loading || remoteCheckDoneRef.current) {
+      return;
+    }
+    remoteCheckDoneRef.current = true;
+    void (async () => {
+      try {
+        const remote = await getRemoteBookProgress(novel.id);
+        void pullKavitaRatingForNovel(novel.id);
+        if (!remote) {
+          return;
+        }
+        const chapters = sortChaptersForReading(
+          await getNovelChapters(novel.id),
+        );
+        const localRatio = computeOverallRatio(
+          chapters,
+          chapter.id,
+          chapter.progress ?? 0,
+        );
+        if (localRatio === undefined || remote.ratio <= localRatio + 0.01) {
+          return;
+        }
+        const located = locateChapterAtRatio(chapters, remote.ratio);
+        if (located) {
+          setRemoteJump({
+            ratio: remote.ratio,
+            source: remote.source,
+            target: located.chapter,
+            intraPercent: located.intraPercent,
+          });
+        }
+      } catch {
+        // Sync checks must never disturb reading.
+      }
+    })();
+  }, [chapter.id, chapter.progress, loading, novel.id]);
+
+  const confirmRemoteJump = useCallback(() => {
+    if (!remoteJump) {
+      return;
+    }
+    const { target, intraPercent } = remoteJump;
+    setRemoteJump(null);
+    void updateChapterProgress(target.id, intraPercent);
+    void getChapter({ ...target, progress: intraPercent });
+  }, [getChapter, remoteJump]);
 
   const setSearchText = useCallback((text: string) => {
     searchTextRef.current = text;
@@ -339,6 +410,24 @@ export const ChapterContent = ({
           ) : null}
         </>
       ) : null}
+      <ConfirmationDialog
+        visible={remoteJump !== null}
+        title={getString('sync.remoteProgressTitle')}
+        message={
+          remoteJump
+            ? getString('sync.remoteProgressMessage', {
+                percent: Math.round(remoteJump.ratio * 100),
+                device:
+                  remoteJump.source === 'kavita'
+                    ? 'Kavita'
+                    : getString('sync.kosyncDevice'),
+              })
+            : ''
+        }
+        confirmLabel={getString('sync.resumeFromRemote')}
+        onConfirm={confirmRemoteJump}
+        onDismiss={() => setRemoteJump(null)}
+      />
     </View>
   );
 };
