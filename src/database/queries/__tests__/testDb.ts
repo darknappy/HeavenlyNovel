@@ -78,7 +78,8 @@ const MIGRATION_STATEMENTS = [
 	lastReadAt text,
 	lastUpdatedAt text,
 	fetchInterval integer DEFAULT 0,
-	nextUpdate text
+	nextUpdate text,
+	rating real DEFAULT 0
 )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS novel_path_plugin_unique ON Novel (path, pluginId)`,
   `CREATE INDEX IF NOT EXISTS NovelIndex ON Novel (pluginId, path, id, inLibrary)`,
@@ -98,6 +99,25 @@ const MIGRATION_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS ReadingSession (
 	day text PRIMARY KEY NOT NULL,
 	milliseconds integer DEFAULT 0 NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS Glossary (
+	id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	novelId integer NOT NULL,
+	source text NOT NULL,
+	target text NOT NULL,
+	type text DEFAULT 'name',
+	notes text,
+	createdAt text
+)`,
+  `CREATE TABLE IF NOT EXISTS Audiobook (
+	id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	novelId integer,
+	chapterId integer,
+	title text NOT NULL,
+	filePath text NOT NULL,
+	duration integer,
+	position integer DEFAULT 0,
+	importedAt text
 )`,
 ];
 

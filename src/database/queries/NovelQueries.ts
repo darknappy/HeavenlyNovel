@@ -37,11 +37,17 @@ import {
   novelCategorySchema,
   categorySchema,
   chapterSchema,
+  chapterTranslationSchema,
+  glossarySchema,
+  audiobookSchema,
 } from '@database/schema';
 import type { TransactionParameter } from '@database/manager/manager.d';
 import { getLibraryDefaultCategoryId } from '@hooks/persisted/useSettings';
 import NativeFile from '@modules/native-file';
 import { BUILT_IN_CATEGORY_IDS } from '@database/constants';
+import { clearChapterTranslationCache } from '@services/translation/cache';
+import { removeKavitaBookLink } from '@services/sync/kavita';
+import { removeKosyncDocument } from '@services/sync/kosync';
 import {
   createNovelTriggerQueryDelete,
   createNovelTriggerQueryInsert,
@@ -300,23 +306,123 @@ export const switchNovelToLibraryQuery = async (
 };
 
 /**
- * Removes multiple novels from the library and clears their categories.
+ * Permanently deletes everything tied to the given novels: database rows
+ * (novel, chapters — which also carry reading progress/history — chapter
+ * translations, glossary entries, category links and incorporated
+ * audiobooks), the downloaded chapter files and local book files on disk,
+ * the incorporated audiobook files, the MMKV translation entries of their
+ * chapters, and their Kavita/kosync sync links.
+ *
+ * The shared on-device TTS audio cache (CacheDir/tts-cache) is keyed by
+ * text/voice rather than by novel and is shared with other books, so it is
+ * intentionally left in place.
+ */
+export const purgeNovels = async (novelIds: number[]): Promise<void> => {
+  if (!novelIds.length) {
+    return;
+  }
+
+  const novels = await dbManager
+    .select({ id: novelSchema.id, pluginId: novelSchema.pluginId })
+    .from(novelSchema)
+    .where(inArray(novelSchema.id, novelIds))
+    .all();
+  if (!novels.length) {
+    return;
+  }
+  const existingIds = novels.map(novel => novel.id);
+
+  const chapters = await dbManager
+    .select({ id: chapterSchema.id })
+    .from(chapterSchema)
+    .where(inArray(chapterSchema.novelId, existingIds))
+    .all();
+  const chapterIds = chapters.map(chapter => chapter.id);
+
+  const audiobookCondition = chapterIds.length
+    ? or(
+        inArray(audiobookSchema.novelId, existingIds),
+        inArray(audiobookSchema.chapterId, chapterIds),
+      )
+    : inArray(audiobookSchema.novelId, existingIds);
+  const audiobooks = await dbManager
+    .select({
+      id: audiobookSchema.id,
+      filePath: audiobookSchema.filePath,
+    })
+    .from(audiobookSchema)
+    .where(audiobookCondition)
+    .all();
+
+  await dbManager.write(async tx => {
+    if (chapterIds.length) {
+      await tx
+        .delete(chapterTranslationSchema)
+        .where(inArray(chapterTranslationSchema.chapterId, chapterIds))
+        .run();
+    }
+    await tx
+      .delete(glossarySchema)
+      .where(inArray(glossarySchema.novelId, existingIds))
+      .run();
+    if (audiobooks.length) {
+      await tx
+        .delete(audiobookSchema)
+        .where(
+          inArray(
+            audiobookSchema.id,
+            audiobooks.map(audiobook => audiobook.id),
+          ),
+        )
+        .run();
+    }
+    await tx
+      .delete(novelCategorySchema)
+      .where(inArray(novelCategorySchema.novelId, existingIds))
+      .run();
+    await tx
+      .delete(chapterSchema)
+      .where(inArray(chapterSchema.novelId, existingIds))
+      .run();
+    await tx
+      .delete(novelSchema)
+      .where(inArray(novelSchema.id, existingIds))
+      .run();
+  });
+
+  // Files and caches are best-effort: a failed unlink must not resurrect
+  // the database rows or block removing the remaining novels.
+  try {
+    clearChapterTranslationCache(chapterIds);
+  } catch {
+    // MMKV may be unavailable in some environments; the rows are gone.
+  }
+  for (const novel of novels) {
+    try {
+      removeKavitaBookLink(novel.id);
+      removeKosyncDocument(novel.id);
+    } catch {
+      // Sync links are an optimization, never a blocker.
+    }
+  }
+  await Promise.allSettled([
+    ...novels.map(novel =>
+      NativeFile.unlink(`${NOVEL_STORAGE}/${novel.pluginId}/${novel.id}`),
+    ),
+    ...audiobooks.map(audiobook =>
+      NativeFile.unlink(audiobook.filePath.replace(/^file:\/\//, '')),
+    ),
+  ]);
+};
+
+/**
+ * Removes multiple novels from the library, purging all of their data
+ * (see purgeNovels). Re-adding a purged novel starts from scratch.
  */
 export const removeNovelsFromLibrary = async (novelIds: number[]) => {
   if (!novelIds.length) return;
 
-  await dbManager.write(async tx => {
-    await tx
-      .update(novelSchema)
-      .set({ inLibrary: false })
-      .where(inArray(novelSchema.id, novelIds))
-      .run();
-
-    await tx
-      .delete(novelCategorySchema)
-      .where(inArray(novelCategorySchema.novelId, novelIds))
-      .run();
-  });
+  await purgeNovels(novelIds);
   showToast(getString('browseScreen.removeFromLibrary'));
 };
 
@@ -329,9 +435,8 @@ export const getCachedNovels = async (): Promise<NovelInfo[]> => {
 };
 
 export const deleteCachedNovels = async () => {
-  await dbManager.write(async tx => {
-    await tx.delete(novelSchema).where(eq(novelSchema.inLibrary, false)).run();
-  });
+  const cachedNovels = await getCachedNovels();
+  await purgeNovels(cachedNovels.map(novel => novel.id));
   showToast(getString('advancedSettingsScreen.cachedNovelsDeletedToast'));
 };
 
