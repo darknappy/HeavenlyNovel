@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SelectableChip } from '@components/index';
 import { getString } from '@i18n/translations';
 import { useChapterReaderSettings, useTheme } from '@hooks/persisted';
+import { useNovelActions, useNovelValue } from '@screens/novel/NovelContext';
 
 import { Font, readerFonts } from '@utils/constants/readerConstants';
 import { FlatList } from 'react-native-gesture-handler';
@@ -14,7 +15,11 @@ interface FontChipProps {
 
 const ReaderFontPicker = () => {
   const theme = useTheme();
-  const { fontFamily, setChapterReaderSettings } = useChapterReaderSettings();
+  const { fontFamily: globalFontFamily, setChapterReaderSettings } =
+    useChapterReaderSettings();
+  const novelSettings = useNovelValue('novelSettings');
+  const { setNovelSettings } = useNovelActions();
+  const fontFamily = novelSettings.readerFontFamily ?? globalFontFamily;
 
   const isSelected = useCallback(
     (item: Font) => item.fontFamily === fontFamily,
@@ -29,14 +34,24 @@ const ReaderFontPicker = () => {
           label={item.name}
           selected={isSelected(item)}
           theme={theme}
-          onPress={() =>
-            setChapterReaderSettings({ fontFamily: item.fontFamily })
-          }
+          onPress={() => {
+            setChapterReaderSettings({ fontFamily: item.fontFamily });
+            setNovelSettings({
+              ...novelSettings,
+              readerFontFamily: item.fontFamily,
+            });
+          }}
           customFontFamily={item.fontFamily}
         />
       );
     },
-    [isSelected, setChapterReaderSettings, theme],
+    [
+      isSelected,
+      setChapterReaderSettings,
+      setNovelSettings,
+      novelSettings,
+      theme,
+    ],
   );
 
   return (

@@ -102,8 +102,13 @@ const NovelCoverImage = ({
   testID,
   transition = { duration: 150, skipOnCacheHit: 'all' },
 }: NovelCoverImageProps) => {
-  const { reduceAppAnimations = false } = useAppSettings();
-  const normalizedUri = uri?.trim();
+  const { reduceAppAnimations = false, dataSaverMode = false } =
+    useAppSettings();
+  const rawUri = uri?.trim();
+  // Data saver: never fetch remote covers; local (already downloaded)
+  // covers are free to show.
+  const normalizedUri =
+    dataSaverMode && rawUri?.startsWith('http') ? undefined : rawUri;
   const [failedUri, setFailedUri] = useState<string>();
   const showPlaceholder =
     isMissingNovelCover(normalizedUri) || failedUri === normalizedUri;

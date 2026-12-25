@@ -158,6 +158,12 @@ td {
   visibility: hidden;
 }
 
+/* Data saver mode: chapter illustrations are skipped entirely (layout is
+   preserved so text flow does not jump when toggling the mode). */
+html.data-saver img {
+  visibility: hidden !important;
+}
+
 .next-button,
 .info-text {
   margin-left: var(--readerSettings-padding);

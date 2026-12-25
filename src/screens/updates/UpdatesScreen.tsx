@@ -32,8 +32,12 @@ import { useFocusEffect } from '@react-navigation/native';
 
 const UpdatesScreen = ({ navigation }: UpdateScreenProps) => {
   const theme = useTheme();
-  const { dateFormat = 'default', relativeTimestamps = true } =
-    useAppSettings();
+  const {
+    dateFormat = 'default',
+    relativeTimestamps = true,
+    showUpdatesCatchUp,
+    showRecentSearches: showRecentSearchesSetting,
+  } = useAppSettings();
   const {
     updatesOverview,
     getUpdates,
@@ -41,7 +45,8 @@ const UpdatesScreen = ({ navigation }: UpdateScreenProps) => {
     showLastUpdateTime,
     error,
   } = useUpdateContext();
-  const { searchText, setSearchText, clearSearchbar } = useSearch();
+  const { searchText, setSearchText, clearSearchbar, recentSearches } =
+    useSearch();
   const onChangeText = (text: string) => {
     setSearchText(text);
   };
@@ -90,6 +95,14 @@ const UpdatesScreen = ({ navigation }: UpdateScreenProps) => {
     return groups;
   }, [dateFormat, details, relativeTimestamps, searchText, updatesOverview]);
 
+  const catchUpTotals = useMemo(() => {
+    let chapters = 0;
+    for (const update of updatesOverview) {
+      chapters += update.updatesPerDay ?? 0;
+    }
+    return { chapters, novels: updatesOverview.length };
+  }, [updatesOverview]);
+
   const onDeleteChapter = useCallback(
     async (chapter: Update) => {
       try {
@@ -125,6 +138,8 @@ const UpdatesScreen = ({ navigation }: UpdateScreenProps) => {
   return (
     <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
+        recentSearches={recentSearches}
+        showRecentSearches={showRecentSearchesSetting !== false}
         searchText={searchText}
         clearSearchbar={clearSearchbar}
         placeholder={getString('updatesScreen.searchbar')}
@@ -157,9 +172,39 @@ const UpdatesScreen = ({ navigation }: UpdateScreenProps) => {
           onDeleteChapter={onDeleteChapter}
           onRefresh={() => backgroundTasks.enqueue({ name: 'UPDATE_LIBRARY' })}
           header={
-            showLastUpdateTime && lastUpdateTime ? (
-              <LastUpdateTime lastUpdateTime={lastUpdateTime} theme={theme} />
-            ) : null
+            <>
+              {showUpdatesCatchUp !== false && catchUpTotals.chapters > 0 ? (
+                <View
+                  style={[
+                    styles.catchUpCard,
+                    {
+                      backgroundColor:
+                        theme.surfaceContainerLow ?? theme.surfaceVariant,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.catchUpTitle, { color: theme.onSurface }]}
+                  >
+                    {getString('updatesScreen.catchUpTitle')}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.catchUpMessage,
+                      { color: theme.onSurfaceVariant },
+                    ]}
+                  >
+                    {getString('updatesScreen.catchUpMessage', {
+                      chapters: catchUpTotals.chapters,
+                      novels: catchUpTotals.novels,
+                    })}
+                  </Text>
+                </View>
+              ) : null}
+              {showLastUpdateTime && lastUpdateTime ? (
+                <LastUpdateTime lastUpdateTime={lastUpdateTime} theme={theme} />
+              ) : null}
+            </>
           }
           empty={
             <EmptyView
@@ -195,6 +240,22 @@ const LastUpdateTime: React.FC<{
 );
 
 const styles = StyleSheet.create({
+  catchUpCard: {
+    borderRadius: 16,
+    marginHorizontal: 12,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  catchUpMessage: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  catchUpTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
   lastUpdatePill: {
     alignSelf: 'flex-start',
     borderRadius: 999,

@@ -78,6 +78,23 @@ describe('splitTextChapters', () => {
     expect(chapters[0].text).toContain('contenido real');
   });
 
+  it('treats form feeds as paragraph breaks before headings', () => {
+    const text = [
+      'Capítulo 1',
+      paragraph('Primera parte del texto con contenido de sobra.'),
+      '\f',
+      'Capítulo 2',
+      paragraph('Segunda parte del texto con contenido de sobra.'),
+    ].join('\n');
+
+    const chapters = splitTextChapters(text);
+
+    expect(chapters.map(chapter => chapter.name)).toEqual([
+      'Capítulo 1',
+      'Capítulo 2',
+    ]);
+  });
+
   it('names long front matter separately', () => {
     const text = [
       paragraph('Página de título y notas preliminares del editor.'),

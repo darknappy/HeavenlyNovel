@@ -7,7 +7,10 @@ import { createImportProgressReporter } from '@services/epub/importProgress';
 import {
   insertLocalHtmlChapter,
   insertLocalNovel,
+  insertLocalRichChapter,
+  textToHtml,
 } from '@services/local/insert';
+import { NOVEL_STORAGE } from '@utils/Storages';
 import { showToast } from '@utils/showToast';
 import { splitTextChapters } from '@services/local/textChapters';
 import { registerKosyncDocument } from '@services/sync/kosync';
@@ -161,9 +164,67 @@ export const importPdf = async (
     }
 
     const reportProgress = createImportProgressReporter(setMeta);
+
+    // Inline illustrations for outline-delimited chapters: write each
+    // needed page image once and reference it from the chapter HTML.
+    const pageImageUrls = new Map<number, string[]>();
+    if (book.pageImages && book.pageTexts && NativeFile.writeFileBase64) {
+      const neededPages = new Set<number>();
+      for (const chapter of book.chapters) {
+        if (chapter.pageStart !== undefined && chapter.pageEnd !== undefined) {
+          for (let page = chapter.pageStart; page < chapter.pageEnd; page++) {
+            neededPages.add(page);
+          }
+        }
+      }
+      if (neededPages.size) {
+        const imagesDir = `${NOVEL_STORAGE}/local/${novelId}/images`;
+        await NativeFile.mkdir(imagesDir).catch(() => undefined);
+        for (const page of neededPages) {
+          const urls: string[] = [];
+          const images = book.pageImages[page] ?? [];
+          for (let index = 0; index < images.length; index++) {
+            const image = images[index];
+            const filePath = `${imagesDir}/page-${page}-${index}.${image.extension}`;
+            try {
+              await NativeFile.writeFileBase64(
+                filePath,
+                bytesToBase64(image.bytes),
+              );
+              urls.push(`file://${filePath}`);
+            } catch {
+              // A missing illustration must not block the text.
+            }
+          }
+          if (urls.length) {
+            pageImageUrls.set(page, urls);
+          }
+        }
+      }
+    }
+
     for (let i = 0; i < book.chapters.length; i++) {
       const chapter = book.chapters[i];
-      await insertLocalHtmlChapter(novelId, i, chapter.name, chapter.text);
+      if (
+        chapter.pageStart !== undefined &&
+        chapter.pageEnd !== undefined &&
+        book.pageTexts
+      ) {
+        const html = book.pageTexts
+          .slice(chapter.pageStart, chapter.pageEnd)
+          .map((pageText, offset) => {
+            const page = chapter.pageStart! + offset;
+            const images = (pageImageUrls.get(page) ?? [])
+              .map(url => `<p><img src="${url}" /></p>`)
+              .join('\n');
+            return [images, textToHtml(pageText)].filter(Boolean).join('\n');
+          })
+          .filter(Boolean)
+          .join('\n');
+        await insertLocalRichChapter(novelId, i, chapter.name, html);
+      } else {
+        await insertLocalHtmlChapter(novelId, i, chapter.name, chapter.text);
+      }
       reportProgress(i + 1, book.chapters.length, chapter.name);
     }
 

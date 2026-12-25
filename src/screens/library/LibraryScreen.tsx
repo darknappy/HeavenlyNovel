@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Pressable,
   StyleProp,
   StyleSheet,
   Text,
@@ -23,16 +24,20 @@ import {
 import {
   SearchbarV2,
   Button,
-  ConfirmationDialog,
+  Dialog,
   EmptyView,
   ErrorScreenV2,
   SafeAreaView,
   TopTabBar,
 } from '@components/index';
+import { Checkbox } from '@components/Checkbox/Checkbox';
 import { LibraryView } from './components/LibraryListView';
 import BookshelfHeader, {
   type ContinueReadingItem,
 } from './components/BookshelfHeader';
+import DuplicateNovelsDialog from './components/DuplicateNovelsDialog';
+import { findDuplicateGroups } from '@services/library/duplicates';
+import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 import LibraryBottomSheet from './components/LibraryBottomSheet/LibraryBottomSheet';
 import { Banner } from './components/Banner';
 import { Actionbar } from '@components/Actionbar/Actionbar';
@@ -85,7 +90,8 @@ type TabViewLabelProps = {
 };
 
 const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
-  const { searchText, setSearchText, clearSearchbar } = useSearch();
+  const { searchText, setSearchText, clearSearchbar, recentSearches } =
+    useSearch();
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { left: leftInset, right: rightInset } = useSafeAreaInsets();
@@ -98,6 +104,9 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     settings: {
       showNumberOfNovels,
       showContinueReadingButton = false,
+      showContinueReadingHero = true,
+      showQuickActions = true,
+      showDuplicateBanner = true,
       downloadedOnlyMode,
       incognitoMode,
       lastUsedCategoryId,
@@ -106,8 +115,11 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   } = useLibraryContext();
 
   const { importNovel } = useImport();
-  const { reduceAppAnimations = false, useLibraryFAB = false } =
-    useAppSettings();
+  const {
+    reduceAppAnimations = false,
+    useLibraryFAB = false,
+    showRecentSearches: showRecentSearchesSetting,
+  } = useAppSettings();
 
   const { isLoading: isHistoryLoading, history, error } = useHistory();
   const historyByNovelId = useMemo(() => {
@@ -148,6 +160,24 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     return items;
   }, [history, library]);
 
+  const duplicateGroups = useMemo(
+    () => findDuplicateGroups(library),
+    [library],
+  );
+  const [showDuplicates, setShowDuplicates] = useState(false);
+  const handleKeepMostAdvanced = useCallback(
+    async (group: (typeof duplicateGroups)[number], keeperId: number) => {
+      await removeNovelsFromLibrary(
+        group.novels
+          .filter(novel => novel.id !== keeperId)
+          .map(novel => novel.id),
+      );
+      setShowDuplicates(false);
+      refetchLibrary();
+    },
+    [refetchLibrary],
+  );
+
   const layout = useWindowDimensions();
 
   const bottomSheetRef = useRef<BottomSheetRef | null>(null);
@@ -155,24 +185,9 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   const [selectedCategoryId, setSelectedCategoryId] =
     useState(lastUsedCategoryId);
 
-  // The continue-reading hero sits above the tabs (outside the scrolling
-  // lists), so it would stay on screen forever. Collapse it once the user
-  // scrolls down a bit and bring it back near the top; the quick actions
-  // below it stay reachable either way.
-  const [heroCollapsed, setHeroCollapsed] = useState(false);
-  const heroCollapsedRef = useRef(false);
-  const handleListScroll = useCallback((offsetY: number) => {
-    const next = heroCollapsedRef.current ? offsetY > 48 : offsetY > 160;
-    if (next !== heroCollapsedRef.current) {
-      heroCollapsedRef.current = next;
-      setHeroCollapsed(next);
-    }
-  }, []);
   const index = getLibraryCategoryIndex(categories, selectedCategoryId);
   const setIndex = useCallback(
     (nextIndex: number) => {
-      heroCollapsedRef.current = false;
-      setHeroCollapsed(false);
       const categoryId = categories[nextIndex]?.id;
       if (categoryId !== undefined) {
         setSelectedCategoryId(categoryId);
@@ -260,6 +275,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     DocumentPicker.getDocumentAsync({
       type: [
         'application/epub+zip',
+        'text/html',
         'application/pdf',
         'text/plain',
         'application/rtf',
@@ -363,7 +379,6 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
             navigation={navigation}
             historyByNovelId={historyByNovelId}
             showContinueReadingButton={showContinueReadingButton}
-            onScroll={handleListScroll}
           />
         </>
       );
@@ -372,7 +387,6 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       library,
       historyByNovelId,
       showContinueReadingButton,
-      handleListScroll,
       navigation,
       pickAndImport,
       searchText,
@@ -513,15 +527,31 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     setFalse: closeRemovalConfirmation,
   } = useBoolean();
 
+  const [purgeData, setPurgeData] = useState(true);
+  const [purgeTranslations, setPurgeTranslations] = useState(true);
+  const [purgeAudiobooks, setPurgeAudiobooks] = useState(true);
+
   const deleteSelected = useCallback(async () => {
     try {
-      await removeNovelsFromLibrary(selectedNovelIds);
+      await removeNovelsFromLibrary(selectedNovelIds, {
+        data: purgeData,
+        translations: purgeTranslations,
+        audiobooks: purgeAudiobooks,
+      });
+      closeRemovalConfirmation();
       setSelectedNovelIds([]);
       refetchLibrary();
     } catch (error) {
       showToast(getErrorMessage(error));
     }
-  }, [selectedNovelIds, refetchLibrary]);
+  }, [
+    closeRemovalConfirmation,
+    purgeAudiobooks,
+    purgeData,
+    purgeTranslations,
+    refetchLibrary,
+    selectedNovelIds,
+  ]);
 
   const actionbarActions = useMemo(
     () => [
@@ -551,6 +581,8 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   return (
     <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
+        recentSearches={recentSearches}
+        showRecentSearches={showRecentSearchesSetting !== false}
         searchText={searchText}
         clearSearchbar={clearSearchbar}
         placeholder={searchbarPlaceholder}
@@ -578,10 +610,15 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
         />
       ) : null}
 
-      {!searchText && !isLoading && !libraryError && categories.length ? (
+      {(showContinueReadingHero || showQuickActions) &&
+      !searchText &&
+      !isLoading &&
+      !libraryError &&
+      categories.length ? (
         <BookshelfHeader
           continueItems={continueItems}
-          collapsed={heroCollapsed}
+          showContinueReading={showContinueReadingHero}
+          showQuickActions={showQuickActions}
           categories={categories}
           hasNovels={library.length > 0}
           theme={theme}
@@ -604,6 +641,36 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
           onRandom={openRandom}
           onOpenOpds={() => navigation.navigate('OPDS')}
         />
+      ) : null}
+
+      {showDuplicateBanner && duplicateGroups.length && !searchText ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowDuplicates(true)}
+          style={[
+            styles.duplicatesBanner,
+            { backgroundColor: theme.surfaceVariant },
+          ]}
+        >
+          <MaterialCommunityIcons
+            name="content-copy"
+            size={16}
+            color={theme.primary}
+          />
+          <Text
+            style={[styles.duplicatesText, { color: theme.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {`${getString('libraryScreen.duplicates.found')} (${
+              duplicateGroups.length
+            })`}
+          </Text>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={18}
+            color={theme.onSurfaceVariant}
+          />
+        </Pressable>
       ) : null}
 
       <SelectionContext.Provider value={selectionContextValue}>
@@ -666,16 +733,56 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
           onPress={handleFABPress}
         />
       ) : null}
-      <ConfirmationDialog
+      <Dialog.Root
         visible={confirmRemoval && hasSelection}
-        title={getString('libraryScreen.removeSelectedTitle')}
-        message={getString('libraryScreen.removeSelectedMessage', {
-          count: selectedNovelIds.length,
-        })}
-        confirmLabel={getString('common.remove')}
-        onConfirm={deleteSelected}
         onDismiss={closeRemovalConfirmation}
-      />
+      >
+        <Dialog.Header>
+          <Dialog.Title>
+            {getString('libraryScreen.removeSelectedTitle')}
+          </Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Content>
+          <Text style={{ color: theme.onSurfaceVariant, marginBottom: 8 }}>
+            {getString('libraryScreen.removeSelectedMessage', {
+              count: selectedNovelIds.length,
+            })}
+          </Text>
+          <Text style={{ color: theme.onSurfaceVariant, marginBottom: 8 }}>
+            {getString('libraryScreen.removePurgeHint')}
+          </Text>
+          <Checkbox
+            label={getString('libraryScreen.removePurgeData')}
+            status={purgeData}
+            onPress={() => setPurgeData(value => !value)}
+            theme={theme}
+          />
+          <Checkbox
+            label={getString('libraryScreen.removePurgeTranslations')}
+            status={purgeTranslations}
+            onPress={() => setPurgeTranslations(value => !value)}
+            theme={theme}
+          />
+          <Checkbox
+            label={getString('libraryScreen.removePurgeAudiobooks')}
+            status={purgeAudiobooks}
+            onPress={() => setPurgeAudiobooks(value => !value)}
+            theme={theme}
+          />
+          <View style={styles.dialogActions}>
+            <Button
+              mode="text"
+              title={getString('common.cancel')}
+              onPress={closeRemovalConfirmation}
+            />
+            <Button
+              mode="contained"
+              title={getString('common.remove')}
+              onPress={() => void deleteSelected()}
+            />
+          </View>
+        </Dialog.Content>
+      </Dialog.Root>
       <SetCategoryModal
         novelIds={selectedNovelIds}
         closeModal={closeSetCategoryModal}
@@ -686,6 +793,12 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       <LibraryBottomSheet
         bottomSheetRef={bottomSheetRef}
         style={bottomSheetStyle}
+      />
+      <DuplicateNovelsDialog
+        groups={duplicateGroups}
+        visible={showDuplicates}
+        onDismiss={() => setShowDuplicates(false)}
+        onKeepMostAdvanced={handleKeepMostAdvanced}
       />
       <Portal>
         <Actionbar
@@ -702,6 +815,12 @@ export default React.memo(LibraryScreen);
 
 function createStyles(theme: ThemeColors) {
   return StyleSheet.create({
+    dialogActions: {
+      flexDirection: 'row',
+      gap: 8,
+      justifyContent: 'flex-end',
+      marginTop: 16,
+    },
     badgeCtn: {
       borderRadius: 50,
       marginStart: 4,
@@ -711,6 +830,21 @@ function createStyles(theme: ThemeColors) {
     },
     badgetText: {
       fontSize: 12,
+    },
+    duplicatesBanner: {
+      alignItems: 'center',
+      borderRadius: 999,
+      flexDirection: 'row',
+      gap: 8,
+      marginHorizontal: 16,
+      marginTop: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+    },
+    duplicatesText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
     },
     fab: {
       bottom: 0,

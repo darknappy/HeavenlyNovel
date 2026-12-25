@@ -1,6 +1,7 @@
 import { getPlugin } from '@plugins/pluginManager';
 import { isUrlAbsolute } from '@plugins/helpers/isAbsoluteUrl';
 import { ChapterItem } from '@plugins/types';
+import { recordDataUsage, estimateTextBytes } from '@services/dataUsage';
 
 function formatChapters<T extends ChapterItem[] | undefined>(chapters: T): T {
   if (!chapters) {
@@ -23,6 +24,9 @@ export const fetchNovel = async (pluginId: string, novelPath: string) => {
     throw new Error(`Unknown plugin: ${pluginId}`);
   }
   const res = await plugin.parseNovel(novelPath);
+  if (res) {
+    recordDataUsage('updates', estimateTextBytes(JSON.stringify(res)));
+  }
   if (res?.chapters) {
     res.chapters = formatChapters(res.chapters);
   }
@@ -34,6 +38,7 @@ export const fetchChapter = async (pluginId: string, chapterPath: string) => {
   let chapterText = `Unknown plugin: ${pluginId}`;
   if (plugin) {
     chapterText = await plugin.parseChapter(chapterPath);
+    recordDataUsage('downloads', estimateTextBytes(chapterText));
   }
   return chapterText;
 };

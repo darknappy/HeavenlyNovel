@@ -518,6 +518,66 @@ describe('NovelQueries', () => {
       expect(audiobooks).toHaveLength(0);
     });
 
+    it('keeps chapters and translations when purging nothing', async () => {
+      const testDb = getTestDb();
+      const novelId = await insertTestNovel(testDb, { inLibrary: true });
+      const chapterId = await insertTestChapter(testDb, novelId);
+      await testDb.drizzleDb.insert(chapterTranslationSchema).values({
+        chapterId,
+        targetLanguage: 'es',
+        provider: 'google',
+        content: '<p>Texto</p>',
+      });
+
+      await removeNovelsFromLibrary([novelId], {
+        data: false,
+        translations: false,
+        audiobooks: false,
+      });
+
+      const novel = await getNovelById(novelId);
+      expect(novel).toBeDefined();
+      expect(Boolean(novel?.inLibrary)).toBe(false);
+      const chapters = await testDb.drizzleDb
+        .select()
+        .from(chapterSchema)
+        .where(eq(chapterSchema.novelId, novelId))
+        .all();
+      const translations = await testDb.drizzleDb
+        .select()
+        .from(chapterTranslationSchema)
+        .where(eq(chapterTranslationSchema.chapterId, chapterId))
+        .all();
+      expect(chapters).toHaveLength(1);
+      expect(translations).toHaveLength(1);
+    });
+
+    it('can purge only translations while keeping the novel', async () => {
+      const testDb = getTestDb();
+      const novelId = await insertTestNovel(testDb, { inLibrary: true });
+      const chapterId = await insertTestChapter(testDb, novelId);
+      await testDb.drizzleDb.insert(chapterTranslationSchema).values({
+        chapterId,
+        targetLanguage: 'es',
+        provider: 'google',
+        content: '<p>Texto</p>',
+      });
+
+      await removeNovelsFromLibrary([novelId], {
+        data: false,
+        translations: true,
+        audiobooks: false,
+      });
+
+      expect(await getNovelById(novelId)).toBeDefined();
+      const translations = await testDb.drizzleDb
+        .select()
+        .from(chapterTranslationSchema)
+        .where(eq(chapterTranslationSchema.chapterId, chapterId))
+        .all();
+      expect(translations).toHaveLength(0);
+    });
+
     it('should handle empty array', async () => {
       await expect(removeNovelsFromLibrary([])).resolves.not.toThrow();
     });

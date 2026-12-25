@@ -24,8 +24,10 @@ import { INSTALLED_PLUGINS_KEY, getPlugin } from '@plugins/pluginManager';
 import type { Plugin, PluginItem } from '@plugins/types';
 import { MMKVStorage, getMMKVObject, setMMKVObject } from '@utils/mmkv/mmkv';
 import {
+  APP_SETTINGS,
   CHAPTER_GENERAL_SETTINGS,
   CHAPTER_READER_SETTINGS,
+  type AppSettings,
   ChapterGeneralSettings,
   ChapterReaderSettings,
   initialChapterGeneralSettings,
@@ -35,6 +37,7 @@ import { getBatteryLevel } from 'react-native-device-info';
 import { showToast } from '@utils/showToast';
 import { PLUGIN_STORAGE } from '@utils/Storages';
 import { useChapterContext } from '../ChapterContext';
+import { useNovelValue } from '@screens/novel/NovelContext';
 import { ReaderSearchResult } from '../types';
 import { useTtsSession } from '../hooks/useTtsSession';
 import { DEFAULT_KOKORO_VOICE } from '@services/tts/kokoro';
@@ -369,6 +372,39 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     readerSettingsRef.current = readerSettings;
   }, [readerSettings]);
 
+  const novelSettings = useNovelValue('novelSettings');
+  const novelSettingsRef = useRef(novelSettings);
+
+  useEffect(() => {
+    novelSettingsRef.current = novelSettings;
+  }, [novelSettings]);
+
+  const withNovelTtsOverrides = useCallback(
+    (tts: ChapterReaderSettings['tts']): ChapterReaderSettings['tts'] =>
+      tts
+        ? {
+            ...tts,
+            rate: novelSettingsRef.current.ttsRate ?? tts.rate,
+            pitch: novelSettingsRef.current.ttsPitch ?? tts.pitch,
+          }
+        : tts,
+    [],
+  );
+
+  const novelFontFamily = novelSettings.readerFontFamily;
+  useEffect(() => {
+    if (!novelFontFamily) {
+      return;
+    }
+    webViewRef.current?.injectJavaScript(
+      `(()=>{const s=document.getElementById('ln-font-per-novel')||document.createElement('style');s.id='ln-font-per-novel';s.textContent=${JSON.stringify(
+        `@font-face{font-family:${novelFontFamily};src:url("file:///android_asset/fonts/${novelFontFamily}.ttf")}`,
+      )};document.head.appendChild(s);document.documentElement.style.setProperty('--readerSettings-fontFamily',${JSON.stringify(
+        novelFontFamily,
+      )});})(); true;`,
+    );
+  }, [novelFontFamily, webViewRef]);
+
   useEffect(() => {
     isTTSReadingRef.current = ttsState === 'playing';
     if (ttsState === 'idle' || ttsState === 'error') {
@@ -450,7 +486,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
             chapterName: loaded.chapter.name,
             coverUri: novel?.cover || undefined,
           },
-          toNativeTtsSettings(settings.tts),
+          toNativeTtsSettings(withNovelTtsOverrides(settings.tts)),
           {
             autoplay: !timerExpiredAtBoundary,
             expectContinuation: settings.tts?.autoPageAdvance === true,
@@ -549,13 +585,24 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
               newReaderSettings.tts,
             )
           ) {
-            updateTtsSettings(toNativeTtsSettings(newReaderSettings.tts));
+            updateTtsSettings(
+              toNativeTtsSettings(withNovelTtsOverrides(newReaderSettings.tts)),
+            );
           }
           // Update WebView settings
           webViewRef.current?.injectJavaScript(
             `
             reader.readerSettings.val = ${JSON.stringify(newReaderSettings)}
             `,
+          );
+          break;
+        }
+        case APP_SETTINGS: {
+          const appSettings = getMMKVObject<AppSettings>(APP_SETTINGS);
+          webViewRef.current?.injectJavaScript(
+            `document.documentElement.classList.toggle('data-saver', ${
+              appSettings?.dataSaverMode === true
+            })`,
           );
           break;
         }
@@ -773,6 +820,9 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     } = shell;
     const isNextChapterScreenVisible = payload.nextChapterScreenVisible;
     const pluginDir = `file://${PLUGIN_STORAGE}/${shellPlugin?.id}`;
+    const effectiveFontFamily =
+      novelSettingsRef.current.readerFontFamily ||
+      initialReaderSettings.fontFamily;
     return {
       baseUrl: shell.key.baseUrl,
       headers: shellPlugin?.imageRequestInit?.headers,
@@ -785,6 +835,9 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
       }" class="${[
         chapterGeneralSettings.pageReaderDisableAnimation ? 'no-animation' : '',
         initialReaderSettings.textAlign === 'justify' ? 'justify-text' : '',
+        getMMKVObject<AppSettings>(APP_SETTINGS)?.dataSaverMode
+          ? 'data-saver'
+          : '',
       ]
         .filter(Boolean)
         .join(' ')}">
@@ -813,9 +866,7 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                 --readerSettings-lineHeight: ${
                   initialReaderSettings.lineHeight
                 };
-                --readerSettings-fontFamily: ${
-                  initialReaderSettings.fontFamily
-                };
+                --readerSettings-fontFamily: ${effectiveFontFamily};
                 --theme-primary: ${shellTheme.primary};
                 --theme-onPrimary: ${shellTheme.onPrimary};
                 --theme-secondary: ${shellTheme.secondary};
@@ -836,10 +887,8 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                 </style>
                 <style id="ln-font">
                 @font-face {
-                  font-family: ${initialReaderSettings.fontFamily};
-                  src: url("file:///android_asset/fonts/${
-                    initialReaderSettings.fontFamily
-                  }.ttf");
+                  font-family: ${effectiveFontFamily};
+                  src: url("file:///android_asset/fonts/${effectiveFontFamily}.ttf");
                 }
 				</style>
               <link rel="stylesheet" href="${pluginDir}/custom.css">
@@ -1049,7 +1098,9 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
                   chapterName: chapter.name,
                   coverUri: novel?.cover || undefined,
                 },
-                toNativeTtsSettings(readerSettingsRef.current.tts),
+                toNativeTtsSettings(
+                  withNovelTtsOverrides(readerSettingsRef.current.tts),
+                ),
                 readerSettingsRef.current.tts?.autoPageAdvance === true,
               );
               break;

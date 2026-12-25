@@ -22,6 +22,7 @@ import Icon from '@react-native-vector-icons/material-design-icons';
 import { MaterialDesignIconName } from '@type/icon';
 import { BottomTabBar } from '@components';
 import type { ThemeColors } from '@theme/types';
+import { MAIN_TABS, orderMainTabs, type MainTabName } from './mainTabs';
 
 type BottomNavigatorNavigationProps = NativeStackScreenProps<
   RootStackParamList,
@@ -102,6 +103,7 @@ const BottomNavigator = ({
     showHistoryTab = true,
     showUpdatesTab = true,
     reduceAppAnimations = false,
+    tabOrder,
   } = useAppSettings();
 
   const filteredInstalledPlugins = useFilteredInstalledPlugins();
@@ -145,6 +147,35 @@ const BottomNavigator = ({
     [theme, renderIcon],
   );
 
+  const tabScreens = useMemo(() => {
+    const components: Record<MainTabName, React.ComponentType<any>> = {
+      Library,
+      Updates,
+      History,
+      Browse,
+      ReadingInsights: ReadingInsightsTab,
+    };
+    const visibleTabs = MAIN_TABS.filter(tab => {
+      if (tab.name === 'Updates') {
+        return showUpdatesTab;
+      }
+      if (tab.name === 'History') {
+        return showHistoryTab;
+      }
+      return true;
+    });
+    return orderMainTabs(visibleTabs, tabOrder).map(tab => ({
+      name: tab.name,
+      title: getString(tab.titleKey as never),
+      component: components[tab.name],
+      freezeOnBlur: tab.name === 'Browse' ? false : undefined,
+      tabBarBadge:
+        tab.name === 'Browse' && pluginsWithUpdate
+          ? pluginsWithUpdate.toString()
+          : undefined,
+    }));
+  }, [pluginsWithUpdate, showHistoryTab, showUpdatesTab, tabOrder]);
+
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <MainTopBar navigation={navigation} theme={theme} />
@@ -163,49 +194,18 @@ const BottomNavigator = ({
         })}
         tabBar={renderTabBar}
       >
-        <Tab.Screen
-          name="Library"
-          component={Library}
-          options={{
-            title: getString('library'),
-          }}
-        />
-        {showUpdatesTab ? (
+        {tabScreens.map(tab => (
           <Tab.Screen
-            name="Updates"
-            component={Updates}
+            key={tab.name}
+            name={tab.name}
+            component={tab.component}
             options={{
-              title: getString('updatesShort'),
+              title: tab.title,
+              freezeOnBlur: tab.freezeOnBlur,
+              tabBarBadge: tab.tabBarBadge,
             }}
           />
-        ) : null}
-        {showHistoryTab ? (
-          <Tab.Screen
-            name="History"
-            component={History}
-            options={{
-              title: getString('history'),
-            }}
-          />
-        ) : null}
-        <Tab.Screen
-          name="Browse"
-          component={Browse}
-          options={{
-            title: getString('browse'),
-            freezeOnBlur: false,
-            tabBarBadge: pluginsWithUpdate
-              ? pluginsWithUpdate.toString()
-              : undefined,
-          }}
-        />
-        <Tab.Screen
-          name="ReadingInsights"
-          component={ReadingInsightsTab}
-          options={{
-            title: getString('readingInsights.tabTitle'),
-          }}
-        />
+        ))}
       </Tab.Navigator>
     </View>
   );

@@ -2,6 +2,8 @@ import {
   htmlToTextBlocks,
   parseDocxXml,
   parseFb2Xml,
+  parseFilenameMetadata,
+  parseHtmlDocument,
   parseOdtXml,
   parseRtf,
 } from '../parseDocument';
@@ -17,13 +19,27 @@ describe('parseDocxXml', () => {
     const coreXml = `<?xml version="1.0"?>
 <cp:coreProperties><dc:title>Mi novela</dc:title><dc:creator>Ana</dc:creator></cp:coreProperties>`;
 
-    const book = parseDocxXml(documentXml, coreXml);
+    const book = parseDocxXml(documentXml, coreXml, {
+      rId5: 'media/image1.png',
+    });
 
     expect(book.title).toBe('Mi novela');
     expect(book.author).toBe('Ana');
     expect(book.text).toContain('## Capítulo 1');
     expect(book.text).toContain('Había & una vez…');
     expect(book.text).toContain('Segundo párrafo con texto partido.');
+  });
+
+  it('emits an image marker for drawing blips', () => {
+    const documentXml = `<w:document><w:body><w:p><w:r><w:t>Antes</w:t></w:r></w:p><w:p><w:r><w:drawing><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId5"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></w:drawing></w:r></w:p><w:p><w:r><w:t>Después</w:t></w:r></w:p></w:body></w:document>`;
+
+    const book = parseDocxXml(documentXml, undefined, {
+      rId5: 'media/image1.png',
+    });
+
+    expect(book.text).toContain('[[IMAGE:media/image1.png]]');
+    expect(book.text).toContain('Antes');
+    expect(book.text).toContain('Después');
   });
 });
 
@@ -44,6 +60,16 @@ describe('parseOdtXml', () => {
     expect(book.text).toContain('## El despertar');
     expect(book.text).toContain('Primera línea del libro.');
     expect(book.text).toContain('Segunda parte.');
+  });
+
+  it('emits an image marker for picture paragraphs', () => {
+    const contentXml = `<office:document-content xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:body><office:text><text:p>Antes</text:p><text:p><draw:frame><draw:image xlink:href="Pictures/img1.png"/></draw:frame></text:p><text:p>Después</text:p></office:text></office:body></office:document-content>`;
+
+    const book = parseOdtXml(contentXml);
+
+    expect(book.text).toContain('[[IMAGE:Pictures/img1.png]]');
+    expect(book.text).toContain('Antes');
+    expect(book.text).toContain('Después');
   });
 });
 
@@ -81,6 +107,36 @@ describe('parseRtf', () => {
     expect(book.text).toContain('¿signo.');
     expect(book.text).toContain('Segunda línea.');
     expect(book.text).not.toContain('Arial');
+  });
+});
+
+describe('parseFilenameMetadata', () => {
+  it('extracts series, title and author Calibre-style', () => {
+    expect(
+      parseFilenameMetadata(
+        '(Saga del Valle #3) El valle perdido - M. K. Rowan.epub',
+      ),
+    ).toEqual({
+      title: 'El valle perdido',
+      author: 'M. K. Rowan',
+      series: 'Saga del Valle #3',
+    });
+    expect(parseFilenameMetadata('Plain Title.txt')).toEqual({
+      title: 'Plain Title',
+      author: undefined,
+      series: undefined,
+    });
+  });
+});
+
+describe('parseHtmlDocument', () => {
+  it('reads the title tag and body blocks', () => {
+    const book = parseHtmlDocument(
+      '<html><head><title>Mi página</title></head><body><h1>Capítulo 1</h1><p>Texto de la página con contenido suficiente.</p></body></html>',
+    );
+    expect(book.title).toBe('Mi página');
+    expect(book.text).toContain('## Capítulo 1');
+    expect(book.text).toContain('Texto de la página');
   });
 });
 

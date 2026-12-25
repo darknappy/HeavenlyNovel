@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from 'react-native-paper';
 import { useAppSettings, useTheme } from '@hooks/persisted';
 import { Button, LoadingScreenV2 } from '@components/index';
 import IconButtonV2 from '@components/IconButtonV2/IconButtonV2';
@@ -20,6 +20,12 @@ import {
   useChapterListStore,
 } from '@components/NativeChapterList';
 import { CHAPTER_BATCH_SIZE } from '@hooks/persisted/useNovel/types';
+import {
+  deletePositionBookmark,
+  getPositionBookmarks,
+  type PositionBookmark,
+} from '@services/readerBookmarks';
+import { showToast } from '@utils/showToast';
 
 type ButtonProperties = {
   text: string;
@@ -53,6 +59,18 @@ const ChapterDrawer = ({ onClose }: ChapterDrawerProps) => {
 
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [jumpText, setJumpText] = useState('');
+  const [bookmarks, setBookmarks] = useState<PositionBookmark[]>([]);
+  const bookmarksKeyRef = useRef('');
+
+  useEffect(() => {
+    const entries = getPositionBookmarks(chapter.novelId);
+    const key = entries.map(entry => entry.id).join(',');
+    if (key !== bookmarksKeyRef.current) {
+      bookmarksKeyRef.current = key;
+      setBookmarks(entries);
+    }
+  }, [chapter.novelId, chapter.progress]);
   const {
     defaultChapterSort,
     reduceAppAnimations = false,
@@ -224,11 +242,65 @@ const ChapterDrawer = ({ onClose }: ChapterDrawerProps) => {
     [reduceAppAnimations],
   );
 
+  const jumpToChapterNumber = useCallback(() => {
+    const target = Number.parseInt(jumpText.trim(), 10);
+    if (!Number.isInteger(target) || target < 1) {
+      return;
+    }
+    let index = chapters.findIndex(
+      chapterItem => chapterItem.chapterNumber === target,
+    );
+    if (index < 0) {
+      index = target - 1;
+    }
+    if (index < 0 || index >= chapters.length) {
+      showToast(getString('readerScreen.drawer.chapterNotFound'));
+      return;
+    }
+    setJumpText('');
+    scroll(index);
+  }, [chapters, jumpText, scroll]);
+
+  const openBookmark = useCallback(
+    (bookmark: PositionBookmark) => {
+      const item =
+        chapters.find(el => el.id === bookmark.chapterId) ?? undefined;
+      if (item) {
+        openChapter({ ...item, progress: bookmark.percent });
+        onClose?.();
+        return;
+      }
+      void getChapterById(bookmark.chapterId).then(row => {
+        if (row) {
+          openChapter({
+            ...(row as ChapterInfo),
+            progress: bookmark.percent,
+          });
+          onClose?.();
+        }
+      });
+    },
+    [chapters, openChapter, onClose],
+  );
+
+  const removeBookmark = useCallback(
+    (bookmark: PositionBookmark) => {
+      deletePositionBookmark(chapter.novelId, bookmark.id);
+      bookmarksKeyRef.current = bookmarksKeyRef.current
+        .split(',')
+        .filter(id => id !== bookmark.id)
+        .join(',');
+      setBookmarks(entries =>
+        entries.filter(entry => entry.id !== bookmark.id),
+      );
+    },
+    [chapter.novelId],
+  );
+
   useEffect(() => {
     if (currentScrollIndex === undefined) {
       return;
-    }
-    // An `undefined` previous index means the list was still loading and is
+    } // An `undefined` previous index means the list was still loading and is
     // only mounting now, with `initialPosition` already pointing at the right
     // row; animating to it would add a second, visible jump.
     if (
@@ -254,6 +326,68 @@ const ChapterDrawer = ({ onClose }: ChapterDrawerProps) => {
           />
         ) : null}
       </View>
+      <View style={styles.jumpRow}>
+        <TextInput
+          label={getString('readerScreen.drawer.goToChapter')}
+          value={jumpText}
+          onChangeText={setJumpText}
+          keyboardType="number-pad"
+          mode="outlined"
+          dense
+          style={styles.jumpInput}
+          onSubmitEditing={jumpToChapterNumber}
+          returnKeyType="go"
+        />
+        <Button
+          mode="contained"
+          title={getString('readerScreen.drawer.go')}
+          onPress={jumpToChapterNumber}
+        />
+      </View>
+      {bookmarks.length ? (
+        <View style={styles.bookmarksCtn}>
+          <Text style={[styles.bookmarksTitle, { color: theme.primary }]}>
+            {getString('readerScreen.bookmarks')}
+          </Text>
+          <ScrollView style={styles.bookmarksScroll}>
+            {bookmarks.map(bookmark => (
+              <View key={bookmark.id} style={styles.bookmarkRow}>
+                <Pressable
+                  style={styles.bookmarkMain}
+                  accessibilityRole="button"
+                  onPress={() => openBookmark(bookmark)}
+                >
+                  <Text
+                    style={[styles.bookmarkNote, { color: theme.onSurface }]}
+                    numberOfLines={2}
+                  >
+                    {bookmark.note || bookmark.chapterName || ''}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.bookmarkMeta,
+                      { color: theme.onSurfaceVariant },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {`${bookmark.chapterName ?? ''} · ${Math.round(
+                      bookmark.percent,
+                    )}%`}
+                  </Text>
+                </Pressable>
+                <IconButtonV2
+                  accessibilityLabel={getString('common.delete')}
+                  name="trash-can-outline"
+                  size={18}
+                  padding={8}
+                  onPress={() => removeBookmark(bookmark)}
+                  theme={theme}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       {currentScrollIndex === undefined ? (
         <LoadingScreenV2 theme={theme} />
       ) : (
@@ -294,8 +428,54 @@ const ChapterDrawer = ({ onClose }: ChapterDrawerProps) => {
 
 const createStylesheet = (theme: ThemeColors, insets: EdgeInsets) => {
   return StyleSheet.create({
+    bookmarkMain: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 4,
+    },
+    bookmarkMeta: {
+      fontSize: 11,
+      marginTop: 1,
+    },
+    bookmarkNote: {
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    bookmarkRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 4,
+    },
+    bookmarksCtn: {
+      borderBottomColor: theme.outlineVariant,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+    bookmarksScroll: {
+      maxHeight: 168,
+    },
+    bookmarksTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.6,
+      marginBottom: 6,
+      textTransform: 'uppercase',
+    },
     button: {
       marginVertical: 4,
+    },
+    jumpInput: {
+      flex: 1,
+    },
+    jumpRow: {
+      alignItems: 'center',
+      borderBottomColor: theme.outlineVariant,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
     },
     drawer: {
       backgroundColor: theme.surface,

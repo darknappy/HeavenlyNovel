@@ -24,8 +24,12 @@ const routes: BrowseRoute[] = [
 
 const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
   const theme = useTheme();
-  const { reduceAppAnimations = false } = useAppSettings();
-  const { searchText, setSearchText, clearSearchbar } = useSearch();
+  const {
+    reduceAppAnimations = false,
+    showRecentSearches: showRecentSearchesSetting,
+  } = useAppSettings();
+  const { searchText, setSearchText, clearSearchbar, recentSearches } =
+    useSearch();
   const layout = useWindowDimensions();
 
   const searchbarActions = useMemo(
@@ -139,6 +143,8 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
   return (
     <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
+        recentSearches={recentSearches}
+        showRecentSearches={showRecentSearchesSetting !== false}
         searchText={searchText}
         placeholder={getString('browseScreen.searchbar')}
         leftIcon="magnify"

@@ -13,7 +13,10 @@ export type LibraryFilterKey =
   | 'unread'
   | 'started'
   | 'completed'
-  | 'customUpdateFrequency';
+  | 'customUpdateFrequency'
+  | 'inProgress'
+  | 'stale'
+  | 'paused';
 
 /** A filter that is not set is off. */
 export type LibraryFilterState = 'include' | 'exclude';
@@ -42,6 +45,18 @@ export const libraryFilterList: { label: string; key: LibraryFilterKey }[] = [
   {
     label: getString('libraryScreen.bottomSheet.filters.customUpdateFrequency'),
     key: 'customUpdateFrequency',
+  },
+  {
+    label: getString('libraryScreen.bottomSheet.filters.inProgress'),
+    key: 'inProgress',
+  },
+  {
+    label: getString('libraryScreen.bottomSheet.filters.stale'),
+    key: 'stale',
+  },
+  {
+    label: getString('libraryScreen.bottomSheet.filters.paused'),
+    key: 'paused',
   },
 ];
 

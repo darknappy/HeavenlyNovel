@@ -41,6 +41,7 @@ const xmlTagText = (xml: string, tag: string): string | undefined => {
 export const parseDocxXml = (
   documentXml: string,
   coreXml?: string,
+  imageTargets?: Record<string, string>,
 ): ParsedTextBook => {
   const blocks: string[] = [];
   const paragraphPattern = /<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g;
@@ -58,10 +59,14 @@ export const parseDocxXml = (
       parts.push(decodeXmlEntities(run[1]));
     }
     const text = collapseSpaces(parts.join(''));
-    if (!text) {
-      continue;
+    const blip = /<a:blip[^>]*r:embed="([^"]+)"/.exec(inner);
+    const imageTarget = blip ? imageTargets?.[blip[1]] : undefined;
+    if (text) {
+      blocks.push(/^Heading[1-6]$|^Title$/i.test(style) ? `## ${text}` : text);
     }
-    blocks.push(/^Heading[1-6]$|^Title$/i.test(style) ? `## ${text}` : text);
+    if (imageTarget) {
+      blocks.push(`[[IMAGE:${imageTarget}]]`);
+    }
   }
 
   return {
@@ -89,10 +94,13 @@ export const parseOdtXml = (
       .replace(/<text:s[^>]*\/>/g, ' ')
       .replace(/<[^>]+>/g, '');
     const text = collapseSpaces(decodeXmlEntities(inner));
-    if (!text) {
-      continue;
+    const imageMatch = /<draw:image[^>]*xlink:href="([^"]+)"/.exec(block[2]);
+    if (text) {
+      blocks.push(tag === 'text:h' ? `## ${text}` : text);
     }
-    blocks.push(tag === 'text:h' ? `## ${text}` : text);
+    if (imageMatch) {
+      blocks.push(`[[IMAGE:${imageMatch[1]}]]`);
+    }
   }
 
   return {
@@ -430,3 +438,56 @@ export const htmlToTextBlocks = (html: string): string => {
 };
 
 export const stripHtmlToText = htmlToTextBlocks;
+
+/**
+ * Calibre-style filename metadata: "(Series #3) Title - Author.ext"
+ * extracts series, title and author when the document carries none.
+ */
+export const parseFilenameMetadata = (
+  filename: string,
+): { title?: string; author?: string; series?: string } => {
+  const base = filename
+    .replace(/\.[^.]+$/, '')
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!base) {
+    return {};
+  }
+
+  let rest = base;
+  let series: string | undefined;
+  const seriesMatch =
+    /\(([^()]*(?:#|no\.?|nº|núm\.?|book|libro|vol\.?)[^()]*)\)/i.exec(rest);
+  if (seriesMatch) {
+    series = seriesMatch[1].trim();
+    rest = `${rest.slice(0, seriesMatch.index)} ${rest.slice(
+      seriesMatch.index + seriesMatch[0].length,
+    )}`
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  let title = rest;
+  let author: string | undefined;
+  const parts = rest.split(/\s+-\s+/);
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1].trim();
+    const head = parts.slice(0, -1).join(' - ').trim();
+    if (last && last.split(/\s+/).length <= 4 && head) {
+      author = last;
+      title = head;
+    }
+  }
+
+  return { title: title || undefined, author, series };
+};
+
+/** Single-file HTML documents, following their own title/headings. */
+export const parseHtmlDocument = (html: string): ParsedTextBook => {
+  const titleMatch = /<title[^>]*>([^<]+)<\/title>/i.exec(html);
+  const title = titleMatch
+    ? decodeXmlEntities(titleMatch[1]).replace(/\s+/g, ' ').trim() || undefined
+    : undefined;
+  return { title, text: htmlToTextBlocks(html) };
+};

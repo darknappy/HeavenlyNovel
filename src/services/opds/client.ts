@@ -1,6 +1,7 @@
 import NativeFile from '@modules/native-file';
 import { downloadFile } from '@plugins/helpers/fetch';
 import { fetchWithTimeout } from '@services/translation/utils';
+import { recordDataUsage } from '@services/dataUsage';
 
 import { classifyOpdsDownload, parseOpdsFeed, resolveOpdsUrl } from './parse';
 import { buildOpdsAuthHeader, getOpdsSettings } from './settings';
@@ -167,6 +168,8 @@ export const downloadEntry = async (
     destPath,
     auth ? { headers: { Authorization: auth } } : undefined,
   );
+  const downloadedBytes = await NativeFile.fileSize(destPath).catch(() => 0);
+  recordDataUsage('downloads', downloadedBytes);
   return {
     uri: destPath.startsWith('file://') ? destPath : `file://${destPath}`,
     filename,

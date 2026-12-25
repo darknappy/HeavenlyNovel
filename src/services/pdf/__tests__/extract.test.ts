@@ -1,6 +1,6 @@
 import { deflateSync } from 'zlib';
 
-import { extractPdfBook } from '../extract';
+import { extractPdfBook, removeRepeatedPageFurniture } from '../extract';
 import { inflateZlib } from '../inflate';
 
 const encode = (value: string) => new Uint8Array(Buffer.from(value, 'latin1'));
@@ -57,6 +57,46 @@ describe('inflateZlib', () => {
 
   it('returns undefined for invalid data', () => {
     expect(inflateZlib(new Uint8Array([1, 2, 3, 4]))).toBeUndefined();
+  });
+});
+
+describe('removeRepeatedPageFurniture', () => {
+  it('strips running heads and page numbers repeated across pages', () => {
+    const pages = [1, 2, 3, 4, 5].map(page =>
+      [
+        'Traducido por Ana Pérez',
+        `Texto del capítulo, página de contenido ${page}.`,
+        'Segundo párrafo del capítulo con más texto aquí.',
+        `Página ${page}`,
+      ].join('\n'),
+    );
+
+    const cleaned = removeRepeatedPageFurniture(pages);
+
+    for (const pageText of cleaned) {
+      expect(pageText).not.toContain('Traducido por');
+      expect(pageText).not.toMatch(/Página \d+$/m);
+      expect(pageText).toContain('Texto del capítulo');
+      expect(pageText).toContain('Segundo párrafo');
+    }
+  });
+
+  it('keeps edge lines that are not repeated', () => {
+    const pages = [
+      'Capítulo uno\nTexto primero.',
+      'Capítulo dos\nTexto segundo.',
+      'Capítulo tres\nTexto tercero.',
+    ];
+
+    expect(removeRepeatedPageFurniture(pages)).toEqual(pages);
+  });
+
+  it('strips standalone page numbers even on few pages', () => {
+    const pages = ['Texto uno.\n12', 'Texto dos.\n13'];
+    expect(removeRepeatedPageFurniture(pages)).toEqual([
+      'Texto uno.',
+      'Texto dos.',
+    ]);
   });
 });
 
@@ -325,6 +365,8 @@ describe('extractPdfBook', () => {
 
     expect(book.cover?.extension).toBe('jpg');
     expect(Array.from(book.cover?.bytes ?? [])).toEqual(Array.from(jpeg));
+    expect(book.pageImages?.[0]).toHaveLength(1);
+    expect(book.pageImages?.[0][0].extension).toBe('jpg');
   });
 
   it('re-encodes a raw Flate cover image as PNG', () => {

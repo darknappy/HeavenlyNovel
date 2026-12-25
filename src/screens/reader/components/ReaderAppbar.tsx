@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import color from 'color';
 
@@ -12,7 +12,9 @@ import Animated, {
 import { ThemeColors } from '@theme/types';
 import { bookmarkChapter } from '@database/queries/ChapterQueries';
 import { useChapterContext } from '../ChapterContext';
-import { useNovelLayout } from '@screens/novel/NovelContext';
+import { useNovelLayout, useNovelValue } from '@screens/novel/NovelContext';
+import { useChapterGeneralSettings } from '@hooks/persisted';
+import { estimateRemainingMinutes } from '../utils/remainingTime';
 import ReaderSearchbar from './ReaderSearchbar';
 import { ReaderSearchResult } from '../types';
 import { getString } from '@i18n/translations';
@@ -32,6 +34,7 @@ interface ReaderAppbarProps {
   openInWebView: () => void;
   openInBrowser: () => void;
   shareChapter: () => void;
+  onAddBookmarkNote: () => void;
 }
 
 const fastOutSlowIn = Easing.bezier(0.4, 0.0, 0.2, 1.0);
@@ -51,6 +54,7 @@ const ReaderAppbar = ({
   openInWebView,
   openInBrowser,
   shareChapter,
+  onAddBookmarkNote,
 }: ReaderAppbarProps) => {
   const {
     chapter,
@@ -61,6 +65,12 @@ const ReaderAppbar = ({
     toggleTranslation,
   } = useChapterContext();
   const { statusBarHeight } = useNovelLayout();
+  const { showRemainingTime = true } = useChapterGeneralSettings();
+  const chapters = useNovelValue('chapters');
+  const remainingMinutes = useMemo(
+    () => estimateRemainingMinutes(chapters, chapter.id),
+    [chapters, chapter.id],
+  );
   const [menuVisible, setMenuVisible] = useState(false);
   const isTranslated = translatedChapterIds.has(chapter.id);
 
@@ -139,7 +149,11 @@ const ReaderAppbar = ({
             style={[styles.subtitle, { color: theme.onSurfaceVariant }]}
             numberOfLines={1}
           >
-            {novel.name}
+            {showRemainingTime && remainingMinutes
+              ? `${novel.name} · ${getString('readerScreen.remainingMinutes', {
+                  count: remainingMinutes,
+                })}`
+              : novel.name}
           </Text>
         </View>
         <IconButtonV2
@@ -178,40 +192,46 @@ const ReaderAppbar = ({
           color={bookmarked ? theme.primary : theme.onSurface}
           theme={theme}
         />
-        {!novel.isLocal ? (
-          <Menu
-            visible={menuVisible}
-            onDismiss={() => setMenuVisible(false)}
-            anchor={
-              <IconButtonV2
-                accessibilityLabel={getString('common.moreOptions')}
-                name="dots-vertical"
-                size={24}
-                padding={12}
-                onPress={() => setMenuVisible(true)}
-                color={theme.onSurface}
-                theme={theme}
+        <Menu
+          visible={menuVisible}
+          onDismiss={() => setMenuVisible(false)}
+          anchor={
+            <IconButtonV2
+              accessibilityLabel={getString('common.moreOptions')}
+              name="dots-vertical"
+              size={24}
+              padding={12}
+              onPress={() => setMenuVisible(true)}
+              color={theme.onSurface}
+              theme={theme}
+            />
+          }
+        >
+          <Menu.Item
+            title={getString('readerScreen.addBookmarkNote')}
+            onPress={() => runMenuAction(onAddBookmarkNote)}
+          />
+          {!novel.isLocal ? (
+            <>
+              <Menu.Item
+                title={getString('webview.refresh')}
+                onPress={() => runMenuAction(refetch)}
               />
-            }
-          >
-            <Menu.Item
-              title={getString('webview.refresh')}
-              onPress={() => runMenuAction(refetch)}
-            />
-            <Menu.Item
-              title={getString('webview.openInWebView')}
-              onPress={() => runMenuAction(openInWebView)}
-            />
-            <Menu.Item
-              title={getString('webview.openInBrowser')}
-              onPress={() => runMenuAction(openInBrowser)}
-            />
-            <Menu.Item
-              title={getString('webview.share')}
-              onPress={() => runMenuAction(shareChapter)}
-            />
-          </Menu>
-        ) : null}
+              <Menu.Item
+                title={getString('webview.openInWebView')}
+                onPress={() => runMenuAction(openInWebView)}
+              />
+              <Menu.Item
+                title={getString('webview.openInBrowser')}
+                onPress={() => runMenuAction(openInBrowser)}
+              />
+              <Menu.Item
+                title={getString('webview.share')}
+                onPress={() => runMenuAction(shareChapter)}
+              />
+            </>
+          ) : null}
+        </Menu>
       </View>
       {searchVisible ? (
         <ReaderSearchbar

@@ -2,6 +2,9 @@ import { useRef, useCallback, useState, useEffect, useMemo } from 'react';
 import { useChapterGeneralSettings, useTheme } from '@hooks/persisted';
 
 import ReaderAppbar from './components/ReaderAppbar';
+import BookmarkNoteDialog from './components/BookmarkNoteDialog';
+import { addPositionBookmark } from '@services/readerBookmarks';
+import { showToast } from '@utils/showToast';
 import ReaderFooter from './components/ReaderFooter';
 
 import WebViewReader from './components/WebViewReader';
@@ -163,6 +166,7 @@ export const ChapterContent = ({
    * pickers), which is far too much work to do while the chapter is loading.
    */
   const [readerSheetMounted, setReaderSheetMounted] = useState(false);
+  const [bookmarkNoteVisible, setBookmarkNoteVisible] = useState(false);
   const pendingSheetPresentRef = useRef(false);
 
   // Kavita/KOReader kosync: once the chapter is on screen, check whether
@@ -400,6 +404,7 @@ export const ChapterContent = ({
             openInWebView={openChapterInWebView}
             openInBrowser={openChapterInBrowser}
             shareChapter={shareChapter}
+            onAddBookmarkNote={() => setBookmarkNoteVisible(true)}
           />
           {!searchVisible ? (
             <ReaderFooter
@@ -410,6 +415,20 @@ export const ChapterContent = ({
           ) : null}
         </>
       ) : null}
+      <BookmarkNoteDialog
+        visible={bookmarkNoteVisible}
+        onDismiss={() => setBookmarkNoteVisible(false)}
+        onSave={note => {
+          addPositionBookmark({
+            novelId: novel.id,
+            chapterId: chapter.id,
+            chapterName: chapter.name,
+            percent: chapter.progress ?? 0,
+            note,
+          });
+          showToast(getString('readerScreen.bookmarkNoteSaved'));
+        }}
+      />
       <ConfirmationDialog
         visible={remoteJump !== null}
         title={getString('sync.remoteProgressTitle')}

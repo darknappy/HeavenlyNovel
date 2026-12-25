@@ -17,6 +17,7 @@ import NativeFile from '@modules/native-file';
 import { eq } from 'drizzle-orm';
 import { parseDownloadCheckpoint } from './downloadCheckpoint';
 import { localizeChapterImages } from './localizeChapterImages';
+import { recordDataUsage, estimateTextBytes } from '@services/dataUsage';
 
 // Network latency dominates a chapter download, so a few requests in flight
 // keep the connection busy. The configurable cooldown still spaces out the
@@ -112,6 +113,7 @@ const downloadChapter = async (
     throw new Error(getString('downloadScreen.pluginNotFound'));
   }
   const chapterText = await plugin.parseChapter(chapter.path);
+  recordDataUsage('downloads', estimateTextBytes(chapterText ?? ''));
   if (chapterText && chapterText.length) {
     await downloadFiles(chapterText, plugin, novel.id, chapter.id);
 

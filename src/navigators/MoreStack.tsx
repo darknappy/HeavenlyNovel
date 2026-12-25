@@ -18,6 +18,8 @@ import RespositorySettings from '@screens/settings/SettingsRepositoryScreen/Sett
 import LibrarySettings from '@screens/settings/SettingsLibraryScreen/SettingsLibraryScreen';
 import GenreTaxonomyScreen from '@screens/settings/SettingsTaxonomyScreen/SettingsTaxonomyScreen';
 import TranslationSettings from '@screens/settings/SettingsTranslationScreen/SettingsTranslationScreen';
+import StorageSettings from '@screens/settings/SettingsStorageScreen/SettingsStorageScreen';
+import DataSaverSettings from '@screens/settings/SettingsDataSaverScreen/SettingsDataSaverScreen';
 import { MoreStackParamList, SettingsStackParamList } from './types';
 import { useTheme } from '@hooks/persisted';
 
@@ -47,6 +49,8 @@ const SettingsStack = () => {
       <Stack.Screen name="BackupSettings" component={BackupSettings} />
       <Stack.Screen name="AppearanceSettings" component={AppearanceSettings} />
       <Stack.Screen name="AdvancedSettings" component={AdvancedSettings} />
+      <Stack.Screen name="StorageSettings" component={StorageSettings} />
+      <Stack.Screen name="DataSaverSettings" component={DataSaverSettings} />
       <Stack.Screen
         name="RespositorySettings"
         component={RespositorySettings}

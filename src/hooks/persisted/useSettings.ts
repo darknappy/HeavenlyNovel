@@ -111,6 +111,23 @@ export interface AppSettings {
   chapterDownloadCooldownMs?: number;
 
   /**
+   * Data saver: skip remote cover/chapter images to save mobile data.
+   */
+  dataSaverMode?: boolean;
+  /** Monthly mobile-data budget used by the usage meter, in MB. */
+  dataBudgetMb?: number;
+  /** Show the local recommendations on the novel page. */
+  showNovelRecommendations?: boolean;
+  /** Show the overall-read progress bar on the novel page. */
+  showNovelProgress?: boolean;
+  /** Show the catch-up summary card on the Updates tab. */
+  showUpdatesCatchUp?: boolean;
+  /** Show recent-search chips under search bars. */
+  showRecentSearches?: boolean;
+  /** User-preferred order of the main bottom tabs (route names). */
+  tabOrder?: string[];
+
+  /**
    * Novel settings
    */
 
@@ -130,6 +147,14 @@ export interface BrowseSettings {
   showMyAnimeList: boolean;
   showAniList: boolean;
   globalSearchConcurrency?: number;
+}
+
+export interface SavedFilterPreset {
+  name: string;
+  filters?: LibraryFilters;
+  sortOrder?: LibrarySortOrder;
+  includedGenres?: string[];
+  excludedGenres?: string[];
 }
 
 export interface LibrarySettings {
@@ -153,7 +178,14 @@ export interface LibrarySettings {
   showDownloadBadges?: boolean;
   showUnreadBadges?: boolean;
   showContinueReadingButton?: boolean;
+  /** Show the Continue Reading strip above the library tabs. */
+  showContinueReadingHero?: boolean;
+  /** Show the library quick-action icons (import, update, random, OPDS). */
+  showQuickActions?: boolean;
+  /** Show the possible-duplicates banner in the library. */
+  showDuplicateBanner?: boolean;
   showNumberOfNovels?: boolean;
+  savedFilterPresets?: SavedFilterPreset[];
   displayMode?: DisplayModes;
   novelsPerRow?: number;
   incognitoMode?: boolean;
@@ -214,6 +246,7 @@ export interface ChapterGeneralSettings {
   useVolumeButtons: boolean;
   volumeButtonsOffset: number | null;
   showBatteryAndTime: boolean;
+  showRemainingTime: boolean;
   autoScroll: boolean;
   autoScrollInterval: number;
   autoScrollOffset: number | null;
@@ -374,6 +407,7 @@ export const initialChapterGeneralSettings: ChapterGeneralSettings = {
   useVolumeButtons: false,
   volumeButtonsOffset: null,
   showBatteryAndTime: false,
+  showRemainingTime: true,
   autoScroll: false,
   autoScrollInterval: 10,
   autoScrollOffset: null,
@@ -458,6 +492,9 @@ const defaultLibrarySettings: LibrarySettings = {
   showDownloadBadges: true,
   showUnreadBadges: true,
   showContinueReadingButton: false,
+  showContinueReadingHero: true,
+  showQuickActions: true,
+  showDuplicateBanner: true,
   novelsPerRow: 3,
   sortOrder: LibrarySortOrder.DateAdded_DESC,
 };

@@ -94,12 +94,12 @@ export const textToHtml = (text: string): string =>
  * Creates a chapter whose content already lives in memory (PDF text, or any
  * importer that does not have an HTML file to copy).
  */
-export const insertLocalHtmlChapter = async (
+const insertLocalChapterContent = async (
   novelId: number,
   position: number,
   name: string,
-  text: string,
-  releaseTime = dayjs().toISOString(),
+  html: string,
+  releaseTime: string,
 ) => {
   const { insertId } = await dbManager.write(async tx => {
     return tx
@@ -121,5 +121,35 @@ export const insertLocalHtmlChapter = async (
 
   const chapterDir = `${NOVEL_STORAGE}/local/${novelId}/${insertId}`;
   await NativeFile.mkdir(chapterDir);
-  await NativeFile.writeFile(`${chapterDir}/index.html`, textToHtml(text));
+  await NativeFile.writeFile(`${chapterDir}/index.html`, html);
+};
+
+export const insertLocalHtmlChapter = async (
+  novelId: number,
+  position: number,
+  name: string,
+  text: string,
+  releaseTime = dayjs().toISOString(),
+) => {
+  await insertLocalChapterContent(
+    novelId,
+    position,
+    name,
+    textToHtml(text),
+    releaseTime,
+  );
+};
+
+/**
+ * Creates a chapter from generated HTML (paragraphs plus inline images).
+ * Only for HTML built by our own importers from extracted content.
+ */
+export const insertLocalRichChapter = async (
+  novelId: number,
+  position: number,
+  name: string,
+  html: string,
+  releaseTime = dayjs().toISOString(),
+) => {
+  await insertLocalChapterContent(novelId, position, name, html, releaseTime);
 };

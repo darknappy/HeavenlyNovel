@@ -24,8 +24,11 @@ import { formatDate } from '@utils/dateFormat';
 
 const HistoryScreen = ({ navigation }: HistoryScreenProps) => {
   const theme = useTheme();
-  const { dateFormat = 'default', relativeTimestamps = true } =
-    useAppSettings();
+  const {
+    dateFormat = 'default',
+    relativeTimestamps = true,
+    showRecentSearches: showRecentSearchesSetting,
+  } = useAppSettings();
   const {
     isLoading,
     history,
@@ -35,7 +38,8 @@ const HistoryScreen = ({ navigation }: HistoryScreenProps) => {
     error,
   } = useHistory();
 
-  const { searchText, setSearchText, clearSearchbar } = useSearch();
+  const { searchText, setSearchText, clearSearchbar, recentSearches } =
+    useSearch();
   const [historyToRemove, setHistoryToRemove] = useState<History>();
 
   const onChangeText = (text: string) => {
@@ -120,6 +124,8 @@ const HistoryScreen = ({ navigation }: HistoryScreenProps) => {
   return (
     <SafeAreaView excludeTop excludeBottom>
       <SearchbarV2
+        recentSearches={recentSearches}
+        showRecentSearches={showRecentSearchesSetting !== false}
         searchText={searchText}
         placeholder={getString('historyScreen.searchbar')}
         leftIcon="magnify"

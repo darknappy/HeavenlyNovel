@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@react-native-vector-icons/material-design-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
+import dayjs from 'dayjs';
 
 import { ConfirmationDialog, IconButtonV2 } from '@components';
 import Switch from '@components/Switch/Switch';
@@ -13,11 +14,13 @@ import { useTheme } from '@hooks/persisted';
 import { showToast } from '@utils/showToast';
 import { getString } from '@i18n/translations';
 import { Portal } from 'react-native-paper';
+import type { RepositoryHealth } from '@plugins/pluginManager';
 import AddRepositoryModal from './AddRepositoryModal';
 import DeleteRepositoryModal from './DeleteRepositoryModal';
 
 interface RepositoryCardProps {
   repository: Repository;
+  health?: RepositoryHealth;
   refetchRepositories: () => void;
   toggleRepository: (repository: Repository) => void | Promise<void>;
   upsertRepository: (repositoryUrl: string, repository?: Repository) => void;
@@ -25,6 +28,7 @@ interface RepositoryCardProps {
 
 const RepositoryCard: FC<RepositoryCardProps> = ({
   repository,
+  health,
   refetchRepositories,
   toggleRepository,
   upsertRepository,
@@ -59,6 +63,33 @@ const RepositoryCard: FC<RepositoryCardProps> = ({
       toggleRepository(repository);
     }
   };
+
+  const healthHealthy =
+    health?.lastOkAt !== undefined &&
+    (health.lastFailAt === undefined || health.lastOkAt > health.lastFailAt);
+  const healthText = health
+    ? [
+        health.lastOkAt
+          ? `${getString('repositories.healthOk')} · ${dayjs(
+              health.lastOkAt,
+            ).fromNow()}`
+          : health.lastFailAt
+          ? `${getString('repositories.healthFailing')} · ${dayjs(
+              health.lastFailAt,
+            ).fromNow()}`
+          : null,
+        health.lastLatencyMs !== undefined
+          ? `${health.lastLatencyMs} ms`
+          : null,
+        health.consecutiveFailures > 1
+          ? `${health.consecutiveFailures} ${getString(
+              'repositories.healthFailures',
+            )}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   return (
     <View
@@ -100,6 +131,24 @@ const RepositoryCard: FC<RepositoryCardProps> = ({
           onValueChange={onToggleRepository}
         />
       </View>
+      {healthText ? (
+        <View style={styles.healthRow}>
+          <View
+            style={[
+              styles.healthDot,
+              {
+                backgroundColor: healthHealthy ? theme.primary : theme.error,
+              },
+            ]}
+          />
+          <Text
+            style={[styles.healthText, { color: theme.onSurfaceVariant }]}
+            numberOfLines={1}
+          >
+            {healthText}
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.buttonsCtn}>
         <IconButtonV2
           name="open-in-new"
@@ -159,6 +208,21 @@ const RepositoryCard: FC<RepositoryCardProps> = ({
 export default RepositoryCard;
 
 const styles = StyleSheet.create({
+  healthDot: {
+    borderRadius: 4,
+    height: 8,
+    width: 8,
+  },
+  healthRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    paddingBottom: 2,
+    paddingHorizontal: 4,
+  },
+  healthText: {
+    fontSize: 12,
+  },
   buttonsCtn: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -20,6 +20,7 @@ const AccessibilityTab = ({ scrollRef }: AccessibilityTabProps) => {
     fullScreenMode = true,
     showScrollPercentage = true,
     showBatteryAndTime = false,
+    showRemainingTime = true,
     keepScreenOn = true,
     bionicReading = false,
     setChapterGeneralSettings,
@@ -69,6 +70,16 @@ const AccessibilityTab = ({ scrollRef }: AccessibilityTabProps) => {
           onPress={() =>
             setChapterGeneralSettings({
               showBatteryAndTime: !showBatteryAndTime,
+            })
+          }
+          theme={theme}
+        />
+        <SettingSwitch
+          label={getString('readerScreen.bottomSheet.showRemainingTime')}
+          value={showRemainingTime}
+          onPress={() =>
+            setChapterGeneralSettings({
+              showRemainingTime: !showRemainingTime,
             })
           }
           theme={theme}

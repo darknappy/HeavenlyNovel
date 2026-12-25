@@ -73,6 +73,9 @@ const SettingsLibraryScreen = ({ navigation }: LibrarySettingsScreenProps) => {
     showNumberOfNovels = false,
     showUnreadBadges = true,
     showContinueReadingButton = false,
+    showContinueReadingHero = true,
+    showQuickActions = true,
+    showDuplicateBanner = true,
     sortOrder = LibrarySortOrder.DateAdded_DESC,
     defaultCategoryId,
     promptForCategoryOnAdd = false,
@@ -296,6 +299,36 @@ const SettingsLibraryScreen = ({ navigation }: LibrarySettingsScreenProps) => {
             onPress={() =>
               setLibrarySettings({
                 showContinueReadingButton: !showContinueReadingButton,
+              })
+            }
+            theme={theme}
+          />
+          <SettingSwitch
+            label={getString('generalSettingsScreen.showContinueReadingHero')}
+            value={showContinueReadingHero}
+            onPress={() =>
+              setLibrarySettings({
+                showContinueReadingHero: !showContinueReadingHero,
+              })
+            }
+            theme={theme}
+          />
+          <SettingSwitch
+            label={getString('generalSettingsScreen.showQuickActions')}
+            value={showQuickActions}
+            onPress={() =>
+              setLibrarySettings({
+                showQuickActions: !showQuickActions,
+              })
+            }
+            theme={theme}
+          />
+          <SettingSwitch
+            label={getString('generalSettingsScreen.showDuplicateBanner')}
+            value={showDuplicateBanner}
+            onPress={() =>
+              setLibrarySettings({
+                showDuplicateBanner: !showDuplicateBanner,
               })
             }
             theme={theme}

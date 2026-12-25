@@ -93,7 +93,6 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
     redownloadAllChapters,
     downloadAvailableChapters,
     downloadChapters,
-    importAudiobook,
     regenerateTranslations,
     selectionActions,
     shareNovel,
@@ -161,7 +160,6 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
               refreshNovel={onRefresh}
               editCategories={showSetCategoriesModal}
               showGlossaryModal={() => showGlossaryModal(true)}
-              importAudiobook={importAudiobook}
               translateNovel={translateNovel}
               regenerateTranslations={() => setRegenerateConfirm(true)}
               theme={theme}

@@ -54,6 +54,23 @@ const libraryFilterConditions: Record<LibraryFilterKey, () => SQL | undefined> =
     started: () => isNotNull(novelSchema.lastReadAt),
     completed: () => like(novelSchema.status, 'Completed'),
     customUpdateFrequency: () => lt(novelSchema.fetchInterval, castInt(0)),
+    inProgress: () =>
+      and(
+        isNotNull(novelSchema.lastReadAt),
+        gt(novelSchema.chaptersUnread, castInt(0)),
+      ),
+    stale: () =>
+      and(
+        isNotNull(novelSchema.lastReadAt),
+        sql`${novelSchema.lastReadAt} < datetime('now', '-30 days')`,
+      ),
+    paused: () =>
+      or(
+        like(novelSchema.status, 'Paused'),
+        like(novelSchema.status, 'Hiatus'),
+        like(novelSchema.status, 'On Hold'),
+        like(novelSchema.status, 'On hold'),
+      ),
   };
 
 /** Every set filter must hold; an excluded one matches what it would not. */

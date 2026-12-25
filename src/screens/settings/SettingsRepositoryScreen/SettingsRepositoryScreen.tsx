@@ -23,6 +23,7 @@ import { showToast } from '@utils/showToast';
 import { useLiveQuery } from '@database/manager/liveQuery';
 import { repositorySchema } from '@database/schema';
 import { dbManager } from '@database/db';
+import { getRepositoryHealth } from '@plugins/pluginManager';
 
 const SettingsBrowseScreen = ({
   route: { params },
@@ -35,6 +36,8 @@ const SettingsBrowseScreen = ({
   const repositories = useLiveQuery(dbManager.select().from(repositorySchema), [
     { table: 'Repository' },
   ]);
+
+  const healthByUrl = getRepositoryHealth();
 
   const {
     value: addRepositoryModalVisible,
@@ -89,12 +92,13 @@ const SettingsBrowseScreen = ({
     ({ item }: ListRenderItemInfo<Repository>) => (
       <RepositoryCard
         repository={item}
+        health={healthByUrl[item.url]}
         refetchRepositories={refreshPlugins}
         toggleRepository={toggleRepository}
         upsertRepository={upsertRepository}
       />
     ),
-    [refreshPlugins, toggleRepository, upsertRepository],
+    [healthByUrl, refreshPlugins, toggleRepository, upsertRepository],
   );
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -27,6 +27,31 @@ import { showToast } from '@utils/showToast';
 
 import { PluginSettingField } from './components/PluginSettingField';
 import { usePluginSettings } from './hooks/usePluginSettings';
+import NativeFile from '@modules/native-file';
+import { PLUGIN_STORAGE } from '@utils/Storages';
+import { formatDataBytes } from '@services/dataUsage';
+
+const explainPermission = (permission: string): string => {
+  const key = permission.toLowerCase();
+  if (key.includes('cookie')) {
+    return getString('browseScreen.permissionCookies');
+  }
+  if (key.includes('webview') || key.includes('browser')) {
+    return getString('browseScreen.permissionWebview');
+  }
+  if (key.includes('storage') || key.includes('local')) {
+    return getString('browseScreen.permissionStorage');
+  }
+  if (
+    key.includes('network') ||
+    key.includes('fetch') ||
+    key.includes('http') ||
+    key.includes('internet')
+  ) {
+    return getString('browseScreen.permissionNetwork');
+  }
+  return permission;
+};
 
 const PluginDetailsScreen = ({
   navigation,
@@ -36,9 +61,27 @@ const PluginDetailsScreen = ({
   const installedPlugins = useInstalledPlugins();
   const { uninstallPlugin } = usePluginActions();
   const [showUninstallDialog, setShowUninstallDialog] = useState(false);
+  const [packageSize, setPackageSize] = useState<string>();
   const plugin = installedPlugins.find(
     item => item.id === route.params.pluginId,
   );
+
+  useEffect(() => {
+    let active = true;
+    if (!plugin) {
+      return;
+    }
+    NativeFile.fileSize(`${PLUGIN_STORAGE}/${plugin.id}/index.js`)
+      .then(bytes => {
+        if (active && bytes > 0) {
+          setPackageSize(formatDataBytes(bytes));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [plugin]);
   const {
     changeAndSaveValue,
     changeValue,
@@ -124,12 +167,24 @@ const PluginDetailsScreen = ({
             value={getLocaleLanguageName(plugin.lang)}
             theme={theme}
           />
+          {packageSize ? (
+            <>
+              <View
+                style={[styles.divider, { backgroundColor: theme.outline }]}
+              />
+              <Metadata
+                label={getString('browseScreen.pluginSize')}
+                value={packageSize}
+                theme={theme}
+              />
+            </>
+          ) : null}
         </View>
 
         {plugin.permissions?.length ? (
           <View style={styles.permissions}>
             <Text style={[styles.permissionsTitle, { color: theme.onSurface }]}>
-              Permisos
+              {getString('browseScreen.permissions')}
             </Text>
             {plugin.permissions.map(permission => (
               <Text
@@ -139,7 +194,7 @@ const PluginDetailsScreen = ({
                   { color: theme.onSurfaceVariant },
                 ]}
               >
-                • {permission}
+                {`\u2022 ${explainPermission(permission)}`}
               </Text>
             ))}
           </View>

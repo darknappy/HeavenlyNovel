@@ -19,6 +19,12 @@ export interface NovelSettingsWithoutSort {
   showChapterTitles: boolean;
   sort?: ChapterOrderKey;
   excludedScanlators?: string[];
+  /** Per-novel reader font override; falls back to the global font. */
+  readerFontFamily?: string;
+  /** Per-novel TTS rate override; falls back to the global rate. */
+  ttsRate?: number;
+  /** Per-novel TTS pitch override; falls back to the global pitch. */
+  ttsPitch?: number;
 }
 export interface NovelSettings extends NovelSettingsWithoutSort {
   sort: ChapterOrderKey;

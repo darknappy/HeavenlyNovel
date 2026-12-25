@@ -10,6 +10,7 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import ExportNovelAsEpubButton from './ExportNovelAsEpubButton';
+import NovelJournalDialog from './NovelJournalDialog';
 import { NovelInfo } from '@database/types';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { MaterialDesignIconName } from '@type/icon';
@@ -109,7 +110,6 @@ const NovelAppbar = ({
   editCategories,
   showJumpToChapterModal,
   showGlossaryModal,
-  importAudiobook,
   translateNovel,
   regenerateTranslations,
   headerOpacity,
@@ -130,7 +130,6 @@ const NovelAppbar = ({
   editCategories: () => void;
   showJumpToChapterModal: (arg: boolean) => void;
   showGlossaryModal?: () => void;
-  importAudiobook?: () => void;
   translateNovel?: () => void;
   regenerateTranslations?: () => void;
   headerOpacity: SharedValue<number>;
@@ -149,6 +148,7 @@ const NovelAppbar = ({
 
   const [downloadMenu, showDownloadMenu] = useState(false);
   const [extraMenu, showExtraMenu] = useState(false);
+  const [journalVisible, setJournalVisible] = useState(false);
 
   const appbarTheme = useMemo(() => ({ colors: theme }), [theme]);
 
@@ -233,13 +233,6 @@ const NovelAppbar = ({
       });
     }
 
-    if (importAudiobook) {
-      items.push({
-        label: getString('novelTranslation.importAudiobook'),
-        onPress: importAudiobook,
-      });
-    }
-
     if (translateNovel) {
       items.push({
         label: getString('novelTranslation.translateWhole'),
@@ -255,6 +248,10 @@ const NovelAppbar = ({
     }
 
     items.push(
+      {
+        label: getString('novelScreen.journal'),
+        onPress: () => setJournalVisible(true),
+      },
       {
         label: getString('webview.share'),
         onPress: shareNovel,
@@ -272,7 +269,6 @@ const NovelAppbar = ({
     return items;
   }, [
     editCategories,
-    importAudiobook,
     isLocal,
     novel?.inLibrary,
     refreshNovel,
@@ -351,6 +347,12 @@ const NovelAppbar = ({
           </View>
         )}
       </Appbar.Header>
+      <NovelJournalDialog
+        key={journalVisible ? 'journal-open' : 'journal-closed'}
+        novelId={typeof novel?.id === 'number' ? novel.id : undefined}
+        visible={journalVisible}
+        onDismiss={() => setJournalVisible(false)}
+      />
     </Animated.View>
   );
 };

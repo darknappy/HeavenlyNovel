@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View, Appearance, Alert } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  Appearance,
+  Alert,
+} from 'react-native';
 
 import { ThemePicker } from '@components/ThemePicker/ThemePicker';
 import type { SegmentedControlOption } from '@components/SegmentedControl';
@@ -15,7 +22,13 @@ import {
   useMMKVNumber,
   useMMKVString,
 } from 'react-native-mmkv';
-import { Appbar, List, SafeAreaView, SegmentedControl } from '@components';
+import {
+  Appbar,
+  IconButtonV2,
+  List,
+  SafeAreaView,
+  SegmentedControl,
+} from '@components';
 import { AppearanceSettingsScreenProps } from '@navigators/types';
 import { getString } from '@i18n/translations';
 import { normalizeThemeSeed, supportsCustomThemeColor } from '@theme/custom';
@@ -29,6 +42,7 @@ import {
 import { ThemeColors } from '@theme/types';
 import Color from 'color';
 import { formatDate, getDateFormatLabel } from '@utils/dateFormat';
+import { MAIN_TABS, orderMainTabs } from '@navigators/mainTabs';
 
 type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -50,9 +64,13 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
     showHistoryTab,
     showUpdatesTab,
     hideBackdrop,
+    showNovelRecommendations,
+    showNovelProgress,
+    showUpdatesCatchUp,
     useFabForContinueReading,
     dateFormat = 'default',
     relativeTimestamps = true,
+    tabOrder,
     setAppSettings,
   } = useAppSettings();
   const {
@@ -208,6 +226,22 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
     selectTheme(selectedTheme);
   };
 
+  const orderedTabs = useMemo(
+    () => orderMainTabs(MAIN_TABS, tabOrder),
+    [tabOrder],
+  );
+
+  const moveTab = (name: string, direction: -1 | 1) => {
+    const names = orderedTabs.map(tab => tab.name);
+    const index = names.indexOf(name as (typeof names)[number]);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= names.length) {
+      return;
+    }
+    [names[index], names[target]] = [names[target], names[index]];
+    setAppSettings({ tabOrder: names });
+  };
+
   return (
     <SafeAreaView excludeTop>
       <Appbar
@@ -310,6 +344,26 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
             theme={theme}
           />
           <SettingSwitch
+            label={getString('appearanceScreen.showNovelRecommendations')}
+            value={showNovelRecommendations !== false}
+            onPress={() =>
+              setAppSettings({
+                showNovelRecommendations: showNovelRecommendations === false,
+              })
+            }
+            theme={theme}
+          />
+          <SettingSwitch
+            label={getString('appearanceScreen.showNovelProgress')}
+            value={showNovelProgress !== false}
+            onPress={() =>
+              setAppSettings({
+                showNovelProgress: showNovelProgress === false,
+              })
+            }
+            theme={theme}
+          />
+          <SettingSwitch
             label={getString('advancedSettingsScreen.useFAB')}
             description={getString('appearanceScreen.useFABDescription')}
             value={useFabForContinueReading}
@@ -335,6 +389,52 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
             onPress={() => setAppSettings({ showHistoryTab: !showHistoryTab })}
             theme={theme}
           />
+          <SettingSwitch
+            label={getString('appearanceScreen.showUpdatesCatchUp')}
+            value={showUpdatesCatchUp !== false}
+            onPress={() =>
+              setAppSettings({
+                showUpdatesCatchUp: showUpdatesCatchUp === false,
+              })
+            }
+            theme={theme}
+          />
+          <List.SubHeader theme={theme}>
+            {getString('appearanceScreen.tabOrder')}
+          </List.SubHeader>
+          {orderedTabs
+            .filter(tab => {
+              if (tab.name === 'Updates') {
+                return showUpdatesTab;
+              }
+              if (tab.name === 'History') {
+                return showHistoryTab;
+              }
+              return true;
+            })
+            .map((tab, index, visibleTabs) => (
+              <View key={tab.name} style={styles.tabOrderRow}>
+                <Text
+                  style={[styles.tabOrderLabel, { color: theme.onSurface }]}
+                >
+                  {getString(tab.titleKey as never)}
+                </Text>
+                <IconButtonV2
+                  name="chevron-up"
+                  size={20}
+                  disabled={index === 0}
+                  onPress={() => moveTab(tab.name, -1)}
+                  theme={theme}
+                />
+                <IconButtonV2
+                  name="chevron-down"
+                  size={20}
+                  disabled={index === visibleTabs.length - 1}
+                  onPress={() => moveTab(tab.name, 1)}
+                  theme={theme}
+                />
+              </View>
+            ))}
         </List.Section>
       </ScrollView>
 
@@ -362,6 +462,16 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
 export default AppearanceSettings;
 
 const styles = StyleSheet.create({
+  tabOrderLabel: {
+    flex: 1,
+    fontSize: 15,
+  },
+  tabOrderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 2,
+  },
   flex1: {
     flex: 1,
   },

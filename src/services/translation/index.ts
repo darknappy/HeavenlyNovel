@@ -11,6 +11,7 @@ import {
 } from '@database/queries/ChapterTranslationQueries';
 import { getChapter } from '@database/queries/ChapterQueries';
 import { getGlossary } from '@database/queries/GlossaryQueries';
+import { recordDataUsage, estimateTextBytes } from '@services/dataUsage';
 
 export { clearTranslationCache, getTranslationCacheSize } from './cache';
 export {
@@ -68,6 +69,7 @@ export const translateChapterHtml = async (
     return cached;
   }
 
+  recordDataUsage('translations', estimateTextBytes(html));
   const translated = await translateHtml(html, enrichedSettings);
   MMKVStorage.set(cacheKey, translated);
   await saveChapterTranslation({

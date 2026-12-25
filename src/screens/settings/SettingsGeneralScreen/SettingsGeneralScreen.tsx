@@ -23,6 +23,7 @@ const GeneralSettings = ({ navigation }: GeneralSettingsProps) => {
     disableHapticFeedback,
     disableLoadingAnimations,
     reduceAppAnimations = false,
+    showRecentSearches,
     inactivityTimeoutMs,
     setAppSettings,
     timeTrackingEnabled,
@@ -109,6 +110,16 @@ const GeneralSettings = ({ navigation }: GeneralSettingsProps) => {
             onPress={() =>
               setAppSettings({
                 disableLoadingAnimations: !disableLoadingAnimations,
+              })
+            }
+            theme={theme}
+          />
+          <SettingSwitch
+            label={getString('generalSettingsScreen.showRecentSearches')}
+            value={showRecentSearches !== false}
+            onPress={() =>
+              setAppSettings({
+                showRecentSearches: showRecentSearches === false,
               })
             }
             theme={theme}

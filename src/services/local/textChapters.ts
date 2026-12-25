@@ -201,7 +201,7 @@ export const splitTextChapters = (
   options: SplitTextChaptersOptions = {},
 ): LocalTextChapter[] => {
   const partName = options.partName ?? (count => `Part ${count}`);
-  const text = rawText.replace(/\r\n?/g, '\n').trim();
+  const text = rawText.replace(/\f/g, '\n\n').replace(/\r\n?/g, '\n').trim();
   if (text.length < MIN_TEXT_LENGTH) {
     return [];
   }

@@ -96,7 +96,11 @@
     "ePaperKeep": "Mantener optimizaciones",
     "ePaperRestore": "Desactivar y restaurar",
     "hideBackdropDescription": "Ocultar la portada detrás de los detalles de la novela.",
-    "useFABDescription": "Mostrar un botón flotante para empezar o reanudar la lectura."
+    "useFABDescription": "Mostrar un botón flotante para empezar o reanudar la lectura.",
+    "tabOrder": "Orden de pestañas",
+    "showNovelRecommendations": "Mostrar «También te puede gustar»",
+    "showNovelProgress": "Mostrar progreso general de la novela",
+    "showUpdatesCatchUp": "Mostrar tarjeta «Ponte al día» en Novedades"
   },
   "backupScreen": {
     "automaticBackupFrequency": "Frecuencia de copia automática",
@@ -221,7 +225,9 @@
     "uploadingDownloadedFiles": "Subiendo archivos descargados",
     "automaticBackupContents": "Contenido de la copia automática",
     "automaticBackupContentsDescription": "Elige qué incluir en las copias programadas.",
-    "unsupportedBackupFormat": "Esta copia fue hecha por una versión más nueva o no compatible de Heavenly Novel y no se puede restaurar."
+    "unsupportedBackupFormat": "Esta copia fue hecha por una versión más nueva o no compatible de Heavenly Novel y no se puede restaurar.",
+    "restorePreviewTitle": "¿Restaurar esta copia?",
+    "restorePreviewBody": "Esta copia incluye: %{sections}"
   },
   "browse": "Navegar",
   "browseScreen": {
@@ -290,7 +296,13 @@
     "repositoriesUnreachableCached": "No se pudo contactar con los repositorios de complementos. Mostrando complementos en caché.",
     "loadingPlugins": "Cargando complementos disponibles…",
     "availableEmpty": "No hay complementos disponibles para instalar. Revisa tus repositorios o vuelve a intentarlo.",
-    "availableHiddenByLanguage": "El filtro de idiomas oculta %{count} complementos disponibles. Toca para revisar los idiomas."
+    "availableHiddenByLanguage": "El filtro de idiomas oculta %{count} complementos disponibles. Toca para revisar los idiomas.",
+    "pluginSize": "Tamaño del paquete",
+    "permissions": "Permisos",
+    "permissionNetwork": "Accede a la red (páginas de la fuente)",
+    "permissionCookies": "Usa cookies (sesiones/retos)",
+    "permissionStorage": "Guarda datos localmente en este dispositivo",
+    "permissionWebview": "Puede abrir WebViews (scripts del sitio)"
   },
   "browseSettings": "Ajustes de Navegación",
   "browseSettingsScreen": {
@@ -321,7 +333,16 @@
     "disableTitle": "¿Desactivar repositorio?",
     "disableWarning": "LNReader dejará de buscar actualizaciones en %{name}. Sus plugins se ocultarán a menos que otro repositorio activo los proporcione. Los plugins instalados permanecerán instalados.",
     "emptyMsg": "No tienes repositorios. Añade tu primer repositorio de plugins para empezar.",
-    "toggle": "Alternar repositorio %{name}"
+    "toggle": "Alternar repositorio %{name}",
+    "healthOk": "Funcionando",
+    "healthFailing": "Falla",
+    "healthFailures": "fallos seguidos",
+    "pluginSize": "Tamaño del paquete",
+    "permissions": "Permisos",
+    "permissionNetwork": "Accede a la red (páginas de la fuente)",
+    "permissionCookies": "Usa cookies (sesiones/retos)",
+    "permissionStorage": "Guarda datos localmente en este dispositivo",
+    "permissionWebview": "Puede abrir WebViews (scripts del sitio)"
   },
   "common": {
     "about": "Acerca de",
@@ -381,7 +402,8 @@
     "textToReplace": "Texto a buscar",
     "replaceWith": "Remplazar con",
     "replaceText": "Remplazar texto",
-    "excludedItem": "%{name}, excluido"
+    "excludedItem": "%{name}, excluido",
+    "refresh": "Actualizar"
   },
   "webview": {
     "refresh": "Recargar",
@@ -497,7 +519,11 @@
     "inactivityTimeoutDesc": "Pausar automáticamente el registro tras un periodo de inactividad",
     "reduceAppAnimations": "Desactivar animaciones de la interfaz",
     "reduceAppAnimationsDesc": "Detener las transiciones de pantalla y el movimiento en botones, paneles y otros controles",
-    "smartUpdateSkipNotDue": "Predecir la próxima hora de publicación"
+    "smartUpdateSkipNotDue": "Predecir la próxima hora de publicación",
+    "showContinueReadingHero": "Mostrar Seguir leyendo en la biblioteca",
+    "showQuickActions": "Mostrar acciones rápidas de la biblioteca",
+    "showRecentSearches": "Mostrar búsquedas recientes",
+    "showDuplicateBanner": "Mostrar aviso de posibles duplicados"
   },
   "globalSearch": {
     "allSources": "Todas las fuentes",
@@ -541,7 +567,10 @@
         "started": "Iniciado",
         "unread": "No leído",
         "customUpdateFrequency": "Frecuencia de actualización personalizada",
-        "genres": "Géneros"
+        "genres": "Géneros",
+        "inProgress": "En curso",
+        "stale": "Sin leer en 30 días",
+        "paused": "En pausa"
       },
       "sortOrders": {
         "alphabetically": "Alfabéticamente",
@@ -551,7 +580,11 @@
         "lastUpdated": "Última actualización",
         "totalChapters": "Capítulos totales",
         "unread": "No leído"
-      }
+      },
+      "savedFilters": "Filtros guardados",
+      "saveFilterPreset": "Guardar actual como filtro",
+      "filterPresetName": "Nombre del filtro",
+      "noSavedFilters": "Aún no hay filtros guardados"
     },
     "empty": "Tu biblioteca está vacía. Añade series a tu biblioteca desde el navegador.",
     "emptyCategory": "Esta categoría está vacía.",
@@ -568,12 +601,25 @@
         "one": "Queda %{count} capítulo",
         "other": "Quedan %{count} capítulos"
       },
-      "importShort": "Importar"
+      "importShort": "Importar",
+      "expandContinue": "Mostrar detalles de seguir leyendo",
+      "collapseContinue": "Ocultar detalles de seguir leyendo"
     },
     "searchbar": "Buscar en la biblioteca",
     "removeSelectedTitle": "¿Quitar de la biblioteca?",
     "removeSelectedMessage": "Entradas seleccionadas: %{count}",
-    "selectedCount": "%{count} seleccionadas"
+    "selectedCount": "%{count} seleccionadas",
+    "duplicates": {
+      "title": "Posibles duplicados",
+      "description": "Estas novelas parecen la misma obra en fuentes distintas. Conservar la copia más avanzada elimina permanentemente las demás (archivos, capítulos y traducciones).",
+      "keepMostAdvanced": "Conservar la más avanzada y borrar el resto",
+      "keeper": "(se conserva)",
+      "found": "Posibles duplicados"
+    },
+    "removePurgeHint": "Elige qué eliminar permanentemente. Lo que desmarques se conserva (la novela queda en caché y puede recuperarse al re añadirla).",
+    "removePurgeData": "Capítulos y archivos",
+    "removePurgeTranslations": "Traducciones",
+    "removePurgeAudiobooks": "Audiolibros incorporados"
   },
   "more": "Más",
   "moreScreen": {
@@ -712,7 +758,10 @@
       "expectedNull": "Esta novela está completa o no hay fecha de publicación prevista.",
       "notApplicable": "N/D",
       "soon": "Pronto"
-    }
+    },
+    "youMayAlsoLike": "También te puede gustar",
+    "journal": "Diario de lectura",
+    "journalPlaceholder": "Notas privadas sobre esta novela…"
   },
   "readerScreen": {
     "bottomSheet": {
@@ -762,12 +811,16 @@
       "infiniteScroll": "Desplazamiento infinito",
       "infiniteScrollDescription": "Cargar el capítulo siguiente automáticamente al final de un capítulo y seguir desplazándote hacia él",
       "disableReaderAnimations": "Desactivar animaciones del lector",
-      "disableReaderAnimationsDescription": "Pasar páginas y desplazar al instante, sin animación"
+      "disableReaderAnimationsDescription": "Pasar páginas y desplazar al instante, sin animación",
+      "showRemainingTime": "Mostrar tiempo de lectura restante"
     },
     "drawer": {
       "scrollToBottom": "Desplazarse hasta abajo",
       "scrollToCurrentChapter": "Desplazar al capítulo actual",
-      "scrollToTop": "Desplazar a arriba"
+      "scrollToTop": "Desplazar a arriba",
+      "goToChapter": "Ir al capítulo",
+      "chapterNotFound": "Capítulo no encontrado en la lista cargada",
+      "go": "Ir"
     },
     "emptyChapterMessage": "<h2>No se pudo cargar el capítulo</h2><p>No se encontró contenido legible. Comprueba el capítulo en WebView; si se carga ahí, <a href='%{reportUrl}'>reporta el problema del complemento</a>.</p><p><a href='%{refreshUrl}'>Actualizar capítulo</a></p><p>Complemento: %{pluginId}<br>Novela: %{novelName}<br>Capítulo: %{chapterName}</p>",
     "finished": "Finalizado",
@@ -799,7 +852,12 @@
       "invalidDuration": "Introduce una duración entre 1 minuto y 23 horas y 59 minutos.",
       "invalidChapters": "Introduce entre 1 y 999 capítulos.",
       "autoAdvanceRequired": "Varios capítulos solo se leen cuando está activado el avance automático de página."
-    }
+    },
+    "addBookmarkNote": "Marcar este punto",
+    "bookmarkNotePlaceholder": "Escribe una nota para este punto…",
+    "bookmarkNoteSaved": "Marcador guardado",
+    "remainingMinutes": "quedan ~%{count} min",
+    "bookmarks": "Marcadores"
   },
   "readingInsights": {
     "tabTitle": "Resumen",
@@ -1237,7 +1295,9 @@
       "one": "%{count} novela omitida porque no se esperaba publicación hoy",
       "other": "%{count} novelas omitidas porque no se esperaba publicación hoy"
     },
-    "viewUpcoming": "Ver próximas actualizaciones"
+    "viewUpcoming": "Ver próximas actualizaciones",
+    "catchUpTitle": "Ponte al día",
+    "catchUpMessage": "Tienes %{chapters} capítulos nuevos de %{novels} novelas esperándote."
   },
   "onboardingScreen": {
     "welcome": "Bienvenido",
@@ -1246,7 +1306,13 @@
     "dark": "Oscuro",
     "system": "Sistema",
     "complete": "Completado",
-    "ePaperOptimizationsDescription": "Páginas en blanco y negro, lectura por páginas, botones de página, movimiento reducido y sin desplazamiento automático."
+    "ePaperOptimizationsDescription": "Páginas en blanco y negro, lectura por páginas, botones de página, movimiento reducido y sin desplazamiento automático.",
+    "next": "Siguiente",
+    "pickLanguages": "Elige tus idiomas de lectura",
+    "testSource": "Prueba una fuente en tu idioma",
+    "importBook": "Importa un libro que ya tengas",
+    "importBookDescription": "Los archivos EPUB, PDF, TXT, DOCX, ODT, RTF, FB2 o MOBI se importan a tu biblioteca. Siempre puedes hacerlo después desde la biblioteca.",
+    "noSourceForLanguages": "Aún no hay ninguna fuente disponible para los idiomas elegidos. Actualiza los listados o elige más idiomas."
   },
   "notifications": {
     "IMPORT_EPUB": "Importando libro",
@@ -1607,5 +1673,38 @@
     "remoteProgressMessage": "Este libro está al %{percent}% en %{device}. ¿Continuar desde ahí?",
     "resumeFromRemote": "Continuar ahí",
     "kosyncDevice": "KOReader"
+  },
+  "storage": {
+    "title": "Gestor de almacenamiento",
+    "description": "Todo lo guardado en este dispositivo, agrupado por tipo. Limpiar una caché solo elimina datos regenerables.",
+    "total": "Total",
+    "files": "archivos",
+    "downloadedChapters": "Capítulos descargados",
+    "localBooks": "Libros locales (EPUB, PDF, TXT…)",
+    "plugins": "Plugins instalados",
+    "ttsCache": "Caché de voz (TTS)",
+    "translations": "Caché de traducciones",
+    "audiobooks": "Audiolibros incorporados",
+    "clear": "Limpiar",
+    "clearTtsTitle": "¿Limpiar la caché de voz?",
+    "clearTtsMessage": "El audio generado se recreará bajo demanda. Las voces del sistema no se ven afectadas.",
+    "clearTranslationsTitle": "¿Limpiar la caché de traducciones?",
+    "clearTranslationsMessage": "Se eliminarán las traducciones guardadas en memoria. Las traducciones guardadas de capítulos en la base de datos se conservan.",
+    "clearedToast": "Caché limpiada"
+  },
+  "dataSaver": {
+    "title": "Ahorro de datos y uso",
+    "mode": "Modo ahorro de datos",
+    "modeDesc": "Omite las imágenes remotas (portadas e ilustraciones de capítulos) para ahorrar datos móviles.",
+    "budget": "Presupuesto mensual",
+    "usageThisMonth": "Usado este mes",
+    "kindDownloads": "Descargas",
+    "kindTranslations": "Traducciones",
+    "kindUpdates": "Actualizaciones de biblioteca",
+    "kindPlugins": "Listados de fuentes",
+    "kindOther": "Otros",
+    "estimatedNote": "Estimado a partir de los tamaños de texto intercambiados con las fuentes; las descargas multimedia pueden variar.",
+    "resetMonth": "Reiniciar el contador del mes",
+    "resetDone": "Contador reiniciado"
   }
 }

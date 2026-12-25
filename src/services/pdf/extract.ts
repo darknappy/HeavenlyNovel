@@ -23,11 +23,21 @@ import {
  * fall back to WinAnsi/Latin-1 plus `/Differences`.
  */
 
-export type PdfChapter = LocalTextChapter;
+export type PdfChapter = LocalTextChapter & {
+  /** Page range [start, end) this chapter was cut from, when known. */
+  pageStart?: number;
+  pageEnd?: number;
+};
 
 export interface PdfCoverImage {
   bytes: Uint8Array;
   extension: 'jpg' | 'png';
+}
+
+interface DecodedPdfImage extends PdfCoverImage {
+  area: number;
+  width: number;
+  height: number;
 }
 
 export interface PdfBook {
@@ -36,7 +46,80 @@ export interface PdfBook {
   pages: number;
   chapters: PdfChapter[];
   cover?: PdfCoverImage;
+  /** Text per page (after furniture removal), aligned with pageImages. */
+  pageTexts?: string[];
+  /** Decoded images per page, aligned with pageTexts. */
+  pageImages?: PdfCoverImage[][];
 }
+
+/**
+ * Removes repeated running heads/feet from extracted pages: lines that
+ * appear at the top or bottom of most pages (translator name, running
+ * title, page numbers with varying digits) are stripping artefacts that
+ * pollute the imported text.
+ */
+export const removeRepeatedPageFurniture = (pages: string[]): string[] => {
+  const normalize = (line: string): string =>
+    line.trim().toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ');
+
+  const isPageNumberLine = (line: string): boolean =>
+    /^[-–—\s]*(\d{1,4}|página\s*\d+|page\s*\d+|pag\.?\s*\d+)[-–—\s]*$/i.test(
+      line.trim(),
+    );
+
+  const counts = new Map<string, number>();
+  for (const page of pages) {
+    const lines = page.split('\n');
+    const nonEmpty = lines.filter(line => line.trim() !== '');
+    const candidates = new Set<string>();
+    if (nonEmpty.length) {
+      candidates.add(normalize(nonEmpty[0]));
+      candidates.add(normalize(nonEmpty[nonEmpty.length - 1]));
+    }
+    for (const candidate of candidates) {
+      counts.set(candidate, (counts.get(candidate) ?? 0) + 1);
+    }
+  }
+
+  const threshold =
+    pages.length >= 3 ? Math.max(2, Math.ceil(pages.length * 0.6)) : Infinity;
+  const furniture = new Set(
+    [...counts.entries()]
+      .filter(([, count]) => count >= threshold)
+      .map(([candidate]) => candidate),
+  );
+
+  const isFurniture = (line: string): boolean =>
+    isPageNumberLine(line) || furniture.has(normalize(line));
+
+  return pages.map(page => {
+    const lines = page.split('\n');
+    for (let i = 0; i < 2; i++) {
+      const first = lines.findIndex(line => line.trim() !== '');
+      if (first < 0 || !isFurniture(lines[first])) {
+        break;
+      }
+      lines.splice(first, 1);
+    }
+    for (let i = 0; i < 2; i++) {
+      let last = -1;
+      for (let j = lines.length - 1; j >= 0; j--) {
+        if (lines[j].trim() !== '') {
+          last = j;
+          break;
+        }
+      }
+      if (last < 0 || !isFurniture(lines[last])) {
+        break;
+      }
+      lines.splice(last, 1);
+    }
+    return lines
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  });
+};
 
 const LATIN1_CHUNK = 0x8000;
 export const MAX_PDF_BYTES = 96 * 1024 * 1024;
@@ -1580,14 +1663,10 @@ class PdfFile {
    * generated PDF puts its cover). JPEG images are stored as-is; raw/Flate
    * images are re-encoded as PNG.
    */
-  coverImage(): PdfCoverImage | undefined {
-    interface Candidate extends PdfCoverImage {
-      area: number;
-      pageIndex: number;
-      width: number;
-      height: number;
-    }
-    const candidates: Candidate[] = [];
+  private decodeImageXObject(
+    dictionary: PdfDict,
+    refNumber: number,
+  ): DecodedPdfImage | undefined {
     const supportedFilters = new Set([
       'FlateDecode',
       'Fl',
@@ -1598,81 +1677,96 @@ class PdfFile {
       'RunLengthDecode',
       'RL',
     ]);
-
-    this.pages.slice(0, 3).forEach((page, pageIndex) => {
-      const resources =
-        this.dict(page.dictionary.entries.get('Resources')) ?? page.resources;
-      const xobjects = this.dict(resources?.entries.get('XObject'));
-      if (!xobjects) {
-        return;
+    const width = dictionary.entries.get('Width');
+    const height = dictionary.entries.get('Height');
+    const bits = dictionary.entries.get('BitsPerComponent') ?? 8;
+    if (
+      typeof width !== 'number' ||
+      typeof height !== 'number' ||
+      width <= 0 ||
+      height <= 0 ||
+      bits !== 8
+    ) {
+      return undefined;
+    }
+    const area = width * height;
+    const filters = streamFilters(dictionary);
+    if (filters.some(filter => filter === 'DCTDecode' || filter === 'DCT')) {
+      const raw = this.objects.get(refNumber)?.stream;
+      if (raw && raw.length > 4 && raw[0] === 0xff && raw[1] === 0xd8) {
+        return { bytes: raw, extension: 'jpg', area, width, height };
       }
-      for (const value of xobjects.entries.values()) {
-        const refNumber =
-          value &&
-          !Array.isArray(value) &&
-          typeof value === 'object' &&
-          value.type === 'ref'
-            ? value.object
-            : undefined;
-        if (refNumber === undefined) {
-          continue;
+      return undefined;
+    }
+    if (!filters.every(filter => supportedFilters.has(filter))) {
+      return undefined;
+    }
+    const components = this.colorComponents(dictionary);
+    const decoded = components ? this.streamData(refNumber) : undefined;
+    if (!components || !decoded) {
+      return undefined;
+    }
+    const rgb = pdfImageToRgb(decoded, width, height, components);
+    return rgb
+      ? {
+          bytes: encodePng(width, height, rgb),
+          extension: 'png',
+          area,
+          width,
+          height,
         }
-        const dictionary = this.dictionary(refNumber);
-        if (
-          !dictionary ||
-          this.name(dictionary.entries.get('Subtype')) !== 'Image'
-        ) {
-          continue;
-        }
-        const width = dictionary.entries.get('Width');
-        const height = dictionary.entries.get('Height');
-        const bits = dictionary.entries.get('BitsPerComponent') ?? 8;
-        if (
-          typeof width !== 'number' ||
-          typeof height !== 'number' ||
-          width <= 0 ||
-          height <= 0 ||
-          bits !== 8
-        ) {
-          continue;
-        }
-        const area = width * height;
-        const filters = streamFilters(dictionary);
-        if (
-          filters.some(filter => filter === 'DCTDecode' || filter === 'DCT')
-        ) {
-          const raw = this.objects.get(refNumber)?.stream;
-          if (raw && raw.length > 4 && raw[0] === 0xff && raw[1] === 0xd8) {
-            candidates.push({
-              bytes: raw,
-              extension: 'jpg',
-              area,
-              pageIndex,
-              width,
-              height,
-            });
-          }
-          continue;
-        }
-        if (!filters.every(filter => supportedFilters.has(filter))) {
-          continue;
-        }
-        const components = this.colorComponents(dictionary);
-        const decoded = components ? this.streamData(refNumber) : undefined;
-        if (!components || !decoded) {
-          continue;
-        }
-        const rgb = pdfImageToRgb(decoded, width, height, components);
-        if (rgb) {
-          candidates.push({
-            bytes: encodePng(width, height, rgb),
-            extension: 'png',
-            area,
-            pageIndex,
-            width,
-            height,
-          });
-        }
+      : undefined;
+  }
+
+  private pageImageCandidates(page: {
+    dictionary: PdfDict;
+    resources?: PdfDict;
+  }): DecodedPdfImage[] {
+    const resources =
+      this.dict(page.dictionary.entries.get('Resources')) ?? page.resources;
+    const xobjects = this.dict(resources?.entries.get('XObject'));
+    if (!xobjects) {
+      return [];
+    }
+    const seen = new Set<number>();
+    const candidates: DecodedPdfImage[] = [];
+    for (const value of xobjects.entries.values()) {
+      const refNumber =
+        value &&
+        !Array.isArray(value) &&
+        typeof value === 'object' &&
+        value.type === 'ref'
+          ? value.object
+          : undefined;
+      if (refNumber === undefined || seen.has(refNumber)) {
+        continue;
+      }
+      seen.add(refNumber);
+      const dictionary = this.dictionary(refNumber);
+      if (
+        !dictionary ||
+        this.name(dictionary.entries.get('Subtype')) !== 'Image'
+      ) {
+        continue;
+      }
+      const decoded = this.decodeImageXObject(dictionary, refNumber);
+      if (decoded) {
+        candidates.push(decoded);
+      }
+    }
+    return candidates;
+  }
+
+  /**
+   * The first cover-like image of the first pages (the usual place a
+   * generated PDF puts its cover). JPEG images are stored as-is; raw/Flate
+   * images are re-encoded as PNG.
+   */
+  coverImage(): PdfCoverImage | undefined {
+    const candidates: (DecodedPdfImage & { pageIndex: number })[] = [];
+    this.pages.slice(0, 3).forEach((page, pageIndex) => {
+      for (const candidate of this.pageImageCandidates(page)) {
+        candidates.push({ ...candidate, pageIndex });
       }
     });
 
@@ -1692,6 +1786,18 @@ class PdfFile {
     return candidates
       .filter(candidate => candidate.width >= 200)
       .sort((a, b) => a.pageIndex - b.pageIndex || b.area - a.area)[0];
+  }
+
+  /** Illustrations per page (cover-sized or larger), aligned with pages. */
+  pageImages(): PdfCoverImage[][] {
+    return this.pages.map(page =>
+      this.pageImageCandidates(page)
+        .filter(candidate => candidate.width >= 200 || candidate.height >= 200)
+        .map(candidate => ({
+          bytes: candidate.bytes,
+          extension: candidate.extension,
+        })),
+    );
   }
 
   private scanObjects(): void {
@@ -2163,7 +2269,13 @@ export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
   }
 
   const outline = file.outline();
-  const pageTexts = file.pagesText();
+  const pageTexts = removeRepeatedPageFurniture(file.pagesText());
+  book.pageTexts = pageTexts;
+  try {
+    book.pageImages = file.pageImages();
+  } catch {
+    // Images are optional; text import must go on without them.
+  }
   if (outline.length >= 2) {
     // Real bookmarks delimit the chapters; keep their titles.
     const outlineChapters: PdfChapter[] = [];
@@ -2177,6 +2289,8 @@ export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
         outlineChapters.push({
           name: getString('pdfImport.frontMatter'),
           text: front,
+          pageStart: 0,
+          pageEnd: firstEntry.pageIndex,
         });
       }
     }
@@ -2184,7 +2298,12 @@ export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
       const end = outline[entryIndex + 1]?.pageIndex ?? pageTexts.length;
       const body = pageTexts.slice(entry.pageIndex, end).join('\n\n').trim();
       if (body.length >= 50) {
-        outlineChapters.push({ name: entry.title, text: body });
+        outlineChapters.push({
+          name: entry.title,
+          text: body,
+          pageStart: entry.pageIndex,
+          pageEnd: end,
+        });
       }
     });
     if (outlineChapters.length >= 2) {

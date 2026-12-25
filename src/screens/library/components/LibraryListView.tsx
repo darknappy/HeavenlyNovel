@@ -24,7 +24,6 @@ interface Props {
   showContinueReadingButton: boolean;
   navigation: LibraryScreenProps['navigation'];
   pickAndImport: () => void;
-  onScroll?: (offsetY: number) => void;
 }
 
 export const LibraryView: React.FC<Props> = ({
@@ -35,7 +34,6 @@ export const LibraryView: React.FC<Props> = ({
   novels,
   historyByNovelId,
   showContinueReadingButton,
-  onScroll,
 }) => {
   const theme = useTheme();
   const { selectedIdsSet, hasSelection, toggleSelection } =
@@ -149,13 +147,6 @@ export const LibraryView: React.FC<Props> = ({
     [isLocalCategory, onRefresh, theme.onPrimary, theme.primary],
   );
 
-  const handleScroll = useCallback(
-    (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-      onScroll?.(event.nativeEvent.contentOffset.y);
-    },
-    [onScroll],
-  );
-
   return (
     <View style={styles.flex}>
       <NovelList
@@ -164,8 +155,6 @@ export const LibraryView: React.FC<Props> = ({
         renderItem={renderItem as NovelListRenderItem}
         ListEmptyComponent={listEmptyComponent}
         refreshControl={refreshControl}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
       />
     </View>
   );

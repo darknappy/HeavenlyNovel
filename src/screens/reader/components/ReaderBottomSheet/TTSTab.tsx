@@ -18,6 +18,7 @@ import {
 } from '@hooks/persisted';
 import { getString } from '@i18n/translations';
 import { Chip } from 'react-native-paper';
+import { useNovelActions, useNovelValue } from '@screens/novel/NovelContext';
 import ReaderSheetPreferenceItem from './ReaderSheetPreferenceItem';
 import {
   DEFAULT_KOKORO_VOICE,
@@ -337,6 +338,8 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
     useChapterGeneralSettings();
 
   const { tts, setChapterReaderSettings } = useChapterReaderSettings();
+  const novelSettings = useNovelValue('novelSettings');
+  const { setNovelSettings } = useNovelActions();
   const [engines, setEngines] = useState<TtsEngine[]>([]);
   const [voices, setVoices] = useState<TtsVoice[]>([]);
   const [engineModalVisible, setEngineModalVisible] = useState(false);
@@ -771,11 +774,16 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
               <View style={styles.sliderSection}>
                 <Text style={[styles.sliderLabel, { color: theme.onSurface }]}>
                   {getString('tts.speed', {
-                    value: (dragRate ?? tts?.rate ?? 1).toFixed(1),
+                    value: (
+                      dragRate ??
+                      novelSettings.ttsRate ??
+                      tts?.rate ??
+                      1
+                    ).toFixed(1),
                   })}
                 </Text>
                 <Slider
-                  value={tts?.rate || 1}
+                  value={dragRate ?? novelSettings.ttsRate ?? tts?.rate ?? 1}
                   min={0.1}
                   max={5}
                   step={0.1}
@@ -784,6 +792,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                   onSlidingComplete={value => {
                     setDragRate(undefined);
                     setChapterReaderSettings({ tts: { ...tts, rate: value } });
+                    setNovelSettings({ ...novelSettings, ttsRate: value });
                   }}
                 />
               </View>
@@ -794,11 +803,18 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                     style={[styles.sliderLabel, { color: theme.onSurface }]}
                   >
                     {getString('tts.pitch', {
-                      value: (dragPitch ?? tts?.pitch ?? 1).toFixed(1),
+                      value: (
+                        dragPitch ??
+                        novelSettings.ttsPitch ??
+                        tts?.pitch ??
+                        1
+                      ).toFixed(1),
                     })}
                   </Text>
                   <Slider
-                    value={tts?.pitch || 1}
+                    value={
+                      dragPitch ?? novelSettings.ttsPitch ?? tts?.pitch ?? 1
+                    }
                     min={0.1}
                     max={5}
                     step={0.1}
@@ -809,6 +825,7 @@ const TTSTab = ({ scrollRef }: TTSTabProps) => {
                       setChapterReaderSettings({
                         tts: { ...tts, pitch: value },
                       });
+                      setNovelSettings({ ...novelSettings, ttsPitch: value });
                     }}
                   />
                 </View>

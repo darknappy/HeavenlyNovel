@@ -454,6 +454,27 @@ export const assertSupportedBackupArchive = async (archivePath: string) => {
   }
 };
 
+/**
+ * Reads a backup manifest without restoring anything, so the UI can show a
+ * preview (app/format version and included sections) before confirming.
+ */
+export const previewBackupArchive = async (
+  archivePath: string,
+): Promise<ResolvedBackupManifest> => {
+  try {
+    const fileContent = await NativeZipArchive.readEntry(
+      archivePath,
+      BackupEntryName.VERSION,
+    );
+    if (fileContent) {
+      return parseBackupManifest(fileContent);
+    }
+  } catch {
+    // Fall through to the legacy manifest; restore surfaces real errors.
+  }
+  return LEGACY_MANIFEST;
+};
+
 const updateRestoreProgress = (
   setMeta: TaskProgressUpdater | undefined,
   progressText: string,

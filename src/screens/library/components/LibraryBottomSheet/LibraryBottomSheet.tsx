@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -16,6 +17,7 @@ import {
   ViewStyle,
   type ScrollViewInstance,
 } from 'react-native';
+import { TextInput } from 'react-native-paper';
 import { TabDescriptor } from 'react-native-tab-view';
 import SheetTabView from '@components/BottomSheet/SheetTabView';
 
@@ -43,7 +45,9 @@ import BottomSheet, {
   BottomSheetRef,
   useTabScrollables,
 } from '@components/BottomSheet/BottomSheet';
-import { RadioButton, TopTabBar } from '@components';
+import { Button, RadioButton, TopTabBar } from '@components';
+import IconButtonV2 from '@components/IconButtonV2/IconButtonV2';
+import type { SavedFilterPreset } from '@hooks/persisted/useSettings';
 import { LegendList, LegendListRef } from '@legendapp/list/react-native';
 
 interface LibraryBottomSheetProps {
@@ -60,7 +64,10 @@ interface RouteProps {
 type FilterRow =
   | { type: 'filter'; key: LibraryFilterKey; label: string }
   | { type: 'genresHeader' }
-  | { type: 'genre'; genre: LibraryGenre };
+  | { type: 'genre'; genre: LibraryGenre }
+  | { type: 'presetsHeader' }
+  | { type: 'preset'; preset: SavedFilterPreset }
+  | { type: 'savePreset' };
 
 const checkboxStatus = (state?: LibraryFilterState) =>
   state === 'include' ? true : state === 'exclude' ? 'excluded' : false;
@@ -82,11 +89,15 @@ const FirstRoute = ({ scrollRef }: { scrollRef: Ref<LegendListRef> }) => {
     filters,
     includedGenres,
     excludedGenres,
+    savedFilterPresets = [],
+    sortOrder,
     setLibrarySettings,
     downloadedOnlyMode = false,
   } = useLibrarySettings();
 
   const [libraryGenres, setLibraryGenres] = useState<LibraryGenre[]>([]);
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetName, setPresetName] = useState('');
   useEffect(() => {
     let active = true;
     getNovelsWithGenresFromDb()
@@ -114,6 +125,11 @@ const FirstRoute = ({ scrollRef }: { scrollRef: Ref<LegendListRef> }) => {
       }
     }
     return [
+      { type: 'presetsHeader' } as const,
+      ...savedFilterPresets.map(
+        (preset): FilterRow => ({ type: 'preset', preset }),
+      ),
+      { type: 'savePreset' } as const,
       ...libraryFilterList.map(
         ({ key, label }): FilterRow => ({ type: 'filter', key, label }),
       ),
@@ -124,7 +140,7 @@ const FirstRoute = ({ scrollRef }: { scrollRef: Ref<LegendListRef> }) => {
           ]
         : []),
     ];
-  }, [excludedGenres, includedGenres, libraryGenres]);
+  }, [excludedGenres, includedGenres, libraryGenres, savedFilterPresets]);
 
   const cycleGenre = (name: string) => {
     const next = nextLibraryFilterState(
@@ -142,8 +158,94 @@ const FirstRoute = ({ scrollRef }: { scrollRef: Ref<LegendListRef> }) => {
     });
   };
 
+  const applyPreset = (preset: SavedFilterPreset) => {
+    setLibrarySettings({
+      filters: preset.filters ?? {},
+      ...(preset.sortOrder ? { sortOrder: preset.sortOrder } : {}),
+      includedGenres: preset.includedGenres ?? [],
+      excludedGenres: preset.excludedGenres ?? [],
+    });
+  };
+
+  const savePreset = () => {
+    const name = presetName.trim();
+    if (!name) {
+      return;
+    }
+    setLibrarySettings({
+      savedFilterPresets: [
+        ...savedFilterPresets.filter(preset => preset.name !== name),
+        {
+          name,
+          filters,
+          sortOrder,
+          includedGenres,
+          excludedGenres,
+        },
+      ].slice(-12),
+    });
+    setPresetName('');
+    setSavingPreset(false);
+  };
+
+  const deletePreset = (name: string) => {
+    setLibrarySettings({
+      savedFilterPresets: savedFilterPresets.filter(
+        preset => preset.name !== name,
+      ),
+    });
+  };
+
   const renderItem = ({ item }: { item: FilterRow }) => {
     switch (item.type) {
+      case 'presetsHeader':
+        return (
+          <Text
+            style={[styles.sectionHeader, { color: theme.onSurfaceVariant }]}
+          >
+            {getString('libraryScreen.bottomSheet.savedFilters')}
+          </Text>
+        );
+      case 'preset':
+        return (
+          <View style={styles.presetRow}>
+            <Pressable
+              style={styles.presetMain}
+              accessibilityRole="button"
+              onPress={() => applyPreset(item.preset)}
+            >
+              <Text
+                style={[styles.presetName, { color: theme.onSurface }]}
+                numberOfLines={1}
+              >
+                {item.preset.name}
+              </Text>
+            </Pressable>
+            <IconButtonV2
+              accessibilityLabel={getString('common.delete')}
+              name="trash-can-outline"
+              size={18}
+              padding={8}
+              onPress={() => deletePreset(item.preset.name)}
+              theme={theme}
+            />
+          </View>
+        );
+      case 'savePreset':
+        return (
+          <Pressable
+            style={styles.presetRow}
+            accessibilityRole="button"
+            onPress={() => setSavingPreset(value => !value)}
+          >
+            <Text
+              style={[styles.presetName, { color: theme.primary }]}
+              numberOfLines={1}
+            >
+              {`+ ${getString('libraryScreen.bottomSheet.saveFilterPreset')}`}
+            </Text>
+          </Pressable>
+        );
       case 'filter': {
         const lockedByDownloadedOnly =
           item.key === 'downloaded' && downloadedOnlyMode;
@@ -190,6 +292,25 @@ const FirstRoute = ({ scrollRef }: { scrollRef: Ref<LegendListRef> }) => {
 
   return (
     <View style={styles.flex}>
+      {savingPreset ? (
+        <View style={styles.savePresetRow}>
+          <TextInput
+            label={getString('libraryScreen.bottomSheet.filterPresetName')}
+            value={presetName}
+            onChangeText={setPresetName}
+            mode="outlined"
+            dense
+            style={styles.savePresetInput}
+            onSubmitEditing={savePreset}
+            returnKeyType="done"
+          />
+          <Button
+            mode="contained"
+            title={getString('common.save')}
+            onPress={savePreset}
+          />
+        </View>
+      ) : null}
       <LegendList
         ref={scrollRef}
         recycleItems
@@ -427,6 +548,31 @@ export default LibraryBottomSheet;
 const styles = StyleSheet.create({
   bottomSheetCtn: {
     flex: 1,
+  },
+  presetMain: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 10,
+  },
+  presetName: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  presetRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 4,
+    paddingHorizontal: 16,
+  },
+  savePresetInput: {
+    flex: 1,
+  },
+  savePresetRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   sectionHeader: {
     padding: 16,

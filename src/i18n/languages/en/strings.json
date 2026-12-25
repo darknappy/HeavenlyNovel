@@ -96,7 +96,11 @@
       "catppuccin": "Catppuccin",
       "yinyang": "Yin & Yang",
       "ePaperDisplay": "E-paper display"
-    }
+    },
+    "tabOrder": "Tab order",
+    "showNovelRecommendations": "Show 'You may also like' recommendations",
+    "showNovelProgress": "Show overall novel progress",
+    "showUpdatesCatchUp": "Show catch-up card on Updates"
   },
   "backupScreen": {
     "automaticBackupFrequency": "Automatic backup frequency",
@@ -221,7 +225,9 @@
     "selfHostDesc": "Backup to your server",
     "uploadingData": "Uploading Data",
     "uploadingSelectedFiles": "Uploading selected files",
-    "uploadingDownloadedFiles": "Uploading Downloaded Files"
+    "uploadingDownloadedFiles": "Uploading Downloaded Files",
+    "restorePreviewTitle": "Restore this backup?",
+    "restorePreviewBody": "This backup includes: %{sections}"
   },
   "browse": "Browse",
   "browseScreen": {
@@ -290,7 +296,13 @@
     },
     "loadingPlugins": "Loading available plugins…",
     "availableEmpty": "No installable plugins found. Check your repositories or try again.",
-    "availableHiddenByLanguage": "The language filter is hiding %{count} available plugins. Tap to review languages."
+    "availableHiddenByLanguage": "The language filter is hiding %{count} available plugins. Tap to review languages.",
+    "pluginSize": "Package size",
+    "permissions": "Permissions",
+    "permissionNetwork": "Accesses the network (source pages)",
+    "permissionCookies": "Uses cookies (sessions/challenges)",
+    "permissionStorage": "Stores data locally on this device",
+    "permissionWebview": "May open WebViews (site scripts)"
   },
   "browseSettings": "Browse Settings",
   "browseSettingsScreen": {
@@ -321,7 +333,16 @@
     "disableTitle": "Disable repository?",
     "disableWarning": "Heavenly Novel will stop checking %{name}. Its plugins will be hidden unless another enabled repository provides them. Installed plugins will remain installed.",
     "emptyMsg": "You have no repositories. Add your first plugin repository to get started.",
-    "toggle": "Toggle %{name} repository"
+    "toggle": "Toggle %{name} repository",
+    "healthOk": "Working",
+    "healthFailing": "Failing",
+    "healthFailures": "consecutive failures",
+    "pluginSize": "Package size",
+    "permissions": "Permissions",
+    "permissionNetwork": "Accesses the network (source pages)",
+    "permissionCookies": "Uses cookies (sessions/challenges)",
+    "permissionStorage": "Stores data locally on this device",
+    "permissionWebview": "May open WebViews (site scripts)"
   },
   "common": {
     "about": "About",
@@ -381,7 +402,8 @@
     "custom_code": "Custom Code",
     "textToReplace": "Text to replace",
     "replaceWith": "Replace with",
-    "replaceText": "Replace text"
+    "replaceText": "Replace text",
+    "refresh": "Refresh"
   },
   "webview": {
     "refresh": "Refresh",
@@ -497,7 +519,11 @@
     "enableTimeTrackingDesc": "Tracks time spent reading and displays it in the statistics screen",
     "inactivityTimeout": "Inactivity Timeout",
     "inactivityTimeoutNever": "Never",
-    "inactivityTimeoutDesc": "Automatically pause time tracking after a period of inactivity"
+    "inactivityTimeoutDesc": "Automatically pause time tracking after a period of inactivity",
+    "showContinueReadingHero": "Show Continue Reading in library",
+    "showQuickActions": "Show library quick actions",
+    "showRecentSearches": "Show recent searches",
+    "showDuplicateBanner": "Show possible duplicates banner"
   },
   "globalSearch": {
     "allSources": "all sources",
@@ -543,7 +569,10 @@
         "downloaded": "Downloaded",
         "genres": "Genres",
         "started": "Started",
-        "unread": "Unread"
+        "unread": "Unread",
+        "inProgress": "In progress",
+        "stale": "Not read in 30 days",
+        "paused": "Paused"
       },
       "sortOrders": {
         "alphabetically": "Alphabetically",
@@ -553,7 +582,11 @@
         "lastUpdated": "Last updated",
         "totalChapters": "Total chapters",
         "unread": "Unread"
-      }
+      },
+      "savedFilters": "Saved filters",
+      "saveFilterPreset": "Save current as preset",
+      "filterPresetName": "Preset name",
+      "noSavedFilters": "No saved filters yet"
     },
     "empty": "Your library is empty. Add series to your library from Browse.",
     "emptyCategory": "This category is empty.",
@@ -570,10 +603,23 @@
         "one": "%{count} chapter left",
         "other": "%{count} chapters left"
       },
-      "importShort": "Import"
+      "importShort": "Import",
+      "expandContinue": "Show continue reading details",
+      "collapseContinue": "Hide continue reading details"
     },
     "searchbar": "Search library",
-    "selectedCount": "%{count} selected"
+    "selectedCount": "%{count} selected",
+    "duplicates": {
+      "title": "Possible duplicates",
+      "description": "These novels look like the same work from different sources. Keeping the most advanced copy permanently deletes the others (files, chapters and translations).",
+      "keepMostAdvanced": "Keep most advanced, delete the rest",
+      "keeper": "(kept)",
+      "found": "Possible duplicates"
+    },
+    "removePurgeHint": "Choose what to delete permanently. Unchecked items are kept (the novel stays cached and can be restored by re-adding it).",
+    "removePurgeData": "Chapters and files",
+    "removePurgeTranslations": "Translations",
+    "removePurgeAudiobooks": "Incorporated audiobooks"
   },
   "more": "More",
   "moreScreen": {
@@ -712,7 +758,10 @@
     "unknownStatus": "Unknown status",
     "updatedToast": "Updated %{name}",
     "downloadShort": "Download",
-    "translateShort": "Translate all"
+    "translateShort": "Translate all",
+    "youMayAlsoLike": "You may also like",
+    "journal": "Reading journal",
+    "journalPlaceholder": "Private notes about this novel…"
   },
   "readerScreen": {
     "bottomSheet": {
@@ -762,12 +811,16 @@
       "verticalSeekbarDescription": "Show a slider on the side to jump to any point in the chapter",
       "keepScreenOn": "Keep screen on",
       "volumeButtonsScroll": "Volume button scrolling",
-      "volumeButtonsScrollDescription": "Use the volume buttons to scroll instead of adjusting volume"
+      "volumeButtonsScrollDescription": "Use the volume buttons to scroll instead of adjusting volume",
+      "showRemainingTime": "Show remaining reading time"
     },
     "drawer": {
       "scrollToBottom": "Scroll to bottom",
       "scrollToCurrentChapter": "Scroll to current chapter",
-      "scrollToTop": "Scroll to top"
+      "scrollToTop": "Scroll to top",
+      "goToChapter": "Go to chapter",
+      "chapterNotFound": "Chapter not found in the loaded list",
+      "go": "Go"
     },
     "emptyChapterMessage": "<h2>Chapter couldn't be loaded</h2><p>No readable content was found. Check the chapter in WebView; if it loads there, <a href='%{reportUrl}'>report the plugin issue</a>.</p><p><a href='%{refreshUrl}'>Refresh chapter</a></p><p>Plugin: %{pluginId}<br>Novel: %{novelName}<br>Chapter: %{chapterName}</p>",
     "finished": "Finished",
@@ -799,7 +852,12 @@
       "invalidDuration": "Enter a duration between 1 minute and 23 hours 59 minutes.",
       "invalidChapters": "Enter between 1 and 999 chapters.",
       "autoAdvanceRequired": "Multiple chapters are read only when Auto Page Advance is enabled."
-    }
+    },
+    "addBookmarkNote": "Bookmark this point",
+    "bookmarkNotePlaceholder": "Write a note for this point…",
+    "bookmarkNoteSaved": "Bookmark saved",
+    "remainingMinutes": "~%{count} min left",
+    "bookmarks": "Bookmarks"
   },
   "readingInsights": {
     "tabTitle": "Summary",
@@ -1237,7 +1295,9 @@
     "unableToGetNovel": "Unable to get novel",
     "updatesLower": "updates",
     "updatingLibrary": "Updating library",
-    "viewUpcoming": "View Upcoming Updates"
+    "viewUpcoming": "View Upcoming Updates",
+    "catchUpTitle": "Catch up",
+    "catchUpMessage": "%{chapters} new chapters from %{novels} novels are waiting for you."
   },
   "upcomingScreen": {
     "categoriesDescription": "Titles in excluded categories are not shown, even if they are also in any of the included categories.",
@@ -1258,7 +1318,13 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
-    "complete": "Complete"
+    "complete": "Complete",
+    "next": "Next",
+    "pickLanguages": "Pick your reading languages",
+    "testSource": "Try a source in your language",
+    "importBook": "Import a book you already have",
+    "importBookDescription": "EPUB, PDF, TXT, DOCX, ODT, RTF, FB2 or MOBI files are imported into your library. You can always do it later from the library.",
+    "noSourceForLanguages": "No source is available for the selected languages yet. Refresh the source listings or pick more languages."
   },
   "notifications": {
     "IMPORT_EPUB": "Importing book",
@@ -1607,5 +1673,38 @@
     "remoteProgressMessage": "This book is at %{percent}% on %{device}. Continue from there?",
     "resumeFromRemote": "Continue there",
     "kosyncDevice": "KOReader"
+  },
+  "storage": {
+    "title": "Storage manager",
+    "description": "Everything stored on this device, grouped by type. Clearing a cache only removes regenerable data.",
+    "total": "Total",
+    "files": "files",
+    "downloadedChapters": "Downloaded chapters",
+    "localBooks": "Local books (EPUB, PDF, TXT…)",
+    "plugins": "Installed plugins",
+    "ttsCache": "Text-to-speech cache",
+    "translations": "Translation cache",
+    "audiobooks": "Incorporated audiobooks",
+    "clear": "Clear",
+    "clearTtsTitle": "Clear TTS cache?",
+    "clearTtsMessage": "Generated audio will be recreated on demand. System voices are not affected.",
+    "clearTranslationsTitle": "Clear translation cache?",
+    "clearTranslationsMessage": "In-memory stored translations will be removed. Saved chapter translations in the database are kept.",
+    "clearedToast": "Cache cleared"
+  },
+  "dataSaver": {
+    "title": "Data saver & usage",
+    "mode": "Data saver mode",
+    "modeDesc": "Skip remote images (covers and chapter illustrations) to save mobile data.",
+    "budget": "Monthly budget",
+    "usageThisMonth": "Used this month",
+    "kindDownloads": "Downloads",
+    "kindTranslations": "Translations",
+    "kindUpdates": "Library updates",
+    "kindPlugins": "Source listings",
+    "kindOther": "Other",
+    "estimatedNote": "Estimated from the text sizes exchanged with sources; media downloads may vary.",
+    "resetMonth": "Reset this month counter",
+    "resetDone": "Counter reset"
   }
 }

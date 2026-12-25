@@ -13,8 +13,6 @@ import { getTranslatedChapterIds } from '@database/queries/ChapterTranslationQue
 import { ChapterInfo, NovelInfo } from '@database/types';
 import { useDownload } from '@hooks/persisted';
 import { resolveUrl } from '@services/plugin/fetch';
-import * as DocumentPicker from 'expo-document-picker';
-import { importAudiobook } from '@services/audiobooks';
 import {
   DEFAULT_TRANSLATION_SETTINGS,
   TRANSLATION_SETTINGS_KEY,
@@ -125,33 +123,6 @@ export const useNovelScreenActions = ({
       })
       .catch(error => showToast(getErrorMessage(error)));
   }, [deleteChapters, novel]);
-
-  const importAudiobookForNovel = useCallback(async () => {
-    if (!novel) {
-      return;
-    }
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: 'audio/*',
-        copyToCacheDirectory: false,
-      });
-      if (result.canceled) {
-        return;
-      }
-      const asset = result.assets?.[0];
-      if (!asset) {
-        return;
-      }
-      await importAudiobook({
-        title: asset.name,
-        sourceUri: asset.uri,
-        novelId: novel.id,
-      });
-      showToast(getString('novelTranslation.audiobookImported'));
-    } catch (error) {
-      showToast(getErrorMessage(error));
-    }
-  }, [novel]);
 
   const translateNovel = useCallback(async () => {
     if (!novel) {
@@ -387,7 +358,6 @@ export const useNovelScreenActions = ({
     redownloadAllChapters,
     downloadAvailableChapters,
     downloadChapters,
-    importAudiobook: importAudiobookForNovel,
     regenerateTranslations,
     selectionActions,
     shareNovel,

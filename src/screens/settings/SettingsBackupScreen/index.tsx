@@ -1,5 +1,5 @@
 import { useAppSettings, useTheme } from '@hooks/persisted';
-import { Appbar, List, SafeAreaView } from '@components';
+import { Appbar, ConfirmationDialog, List, SafeAreaView } from '@components';
 import { useBoolean } from '@hooks';
 import { BackupSettingsScreenProps } from '@navigators/types';
 import GoogleDriveModal from './Components/GoogleDriveModal';
@@ -26,6 +26,8 @@ import AutomaticBackupDialog, {
   AUTOMATIC_BACKUP_LABELS,
 } from './Components/AutomaticBackupDialog';
 import { showToast } from '@utils/showToast';
+import { previewBackupArchive } from '@services/backup/utils';
+import type { ResolvedBackupManifest } from '@services/backup/types';
 
 const BackupSettings = ({ navigation }: BackupSettingsScreenProps) => {
   const theme = useTheme();
@@ -129,9 +131,19 @@ const BackupSettings = ({ navigation }: BackupSettingsScreenProps) => {
     }
   };
 
+  const [pendingRestore, setPendingRestore] = useState<{
+    uri: string;
+    manifest: ResolvedBackupManifest;
+  } | null>(null);
+
   const restoreLocalBackup = async () => {
     try {
       const sourceUri = await NativeFile.pickDocument('application/zip');
+      const manifest = await previewBackupArchive(sourceUri).catch(() => null);
+      if (manifest) {
+        setPendingRestore({ uri: sourceUri, manifest });
+        return;
+      }
       backgroundTasks.enqueue({
         name: 'LOCAL_RESTORE',
         data: { sourceUri },
@@ -220,6 +232,44 @@ const BackupSettings = ({ navigation }: BackupSettingsScreenProps) => {
           ) : null}
         </List.Section>
       </ScrollView>
+      <ConfirmationDialog
+        visible={pendingRestore !== null}
+        title={getString('backupScreen.restorePreviewTitle')}
+        message={
+          pendingRestore
+            ? `${
+                pendingRestore.manifest.appVersion
+                  ? `v${pendingRestore.manifest.appVersion} · `
+                  : ''
+              }v${pendingRestore.manifest.formatVersion}\n${getString(
+                'backupScreen.restorePreviewBody',
+                {
+                  sections: (
+                    Object.keys(
+                      pendingRestore.manifest.sections,
+                    ) as (keyof BackupOptions)[]
+                  )
+                    .filter(key => pendingRestore.manifest.sections[key])
+                    .map(key =>
+                      getString(`backupScreen.options.${key}` as never),
+                    )
+                    .join(', '),
+                },
+              )}`
+            : ''
+        }
+        confirmLabel={getString('common.restore')}
+        onConfirm={() => {
+          if (pendingRestore) {
+            backgroundTasks.enqueue({
+              name: 'LOCAL_RESTORE',
+              data: { sourceUri: pendingRestore.uri },
+            });
+          }
+          setPendingRestore(null);
+        }}
+        onDismiss={() => setPendingRestore(null)}
+      />
       <GoogleDriveModal
         visible={googleDriveModalVisible}
         theme={theme}

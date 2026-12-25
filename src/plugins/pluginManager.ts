@@ -8,6 +8,7 @@ import uniqBy from 'lodash-es/uniqBy';
 import { encode, decode } from 'urlencode';
 
 import { getEnabledRepositoriesFromDb } from '@database/queries/RepositoryQueries';
+import { recordDataUsage, estimateTextBytes } from '@services/dataUsage';
 import { getUserAgent } from '@hooks/persisted/useUserAgent';
 import { newer } from '@utils/compareVersion';
 import NativeFile from '@modules/native-file';
@@ -368,16 +369,48 @@ export interface FetchPluginsResult {
   complete: boolean;
 }
 
-const fetchRepository = async (url: string): Promise<PluginItem[]> => {
+const fetchRepository = async (
+  url: string,
+): Promise<{ plugins: PluginItem[]; latencyMs: number }> => {
+  const startedAt = Date.now();
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`${url} responded with ${res.status}`);
   }
-  const data: unknown = await res.json();
+  let data: unknown;
+  if (typeof res.text === 'function') {
+    const text = await res.text();
+    recordDataUsage('plugins', estimateTextBytes(text));
+    data = JSON.parse(text) as unknown;
+  } else {
+    data = await res.json();
+    recordDataUsage('plugins', estimateTextBytes(JSON.stringify(data)));
+  }
   if (!Array.isArray(data)) {
     throw new Error(`${url} did not return a plugin list`);
   }
-  return data as PluginItem[];
+  return { plugins: data as PluginItem[], latencyMs: Date.now() - startedAt };
+};
+
+export const REPOSITORY_HEALTH_KEY = 'PLUGIN_REPOSITORY_HEALTH';
+
+export interface RepositoryHealth {
+  lastOkAt?: number;
+  lastFailAt?: number;
+  lastLatencyMs?: number;
+  consecutiveFailures: number;
+}
+
+/** Last known health per repository URL (from the latest refresh). */
+export const getRepositoryHealth = (): Record<string, RepositoryHealth> => {
+  try {
+    return (
+      getMMKVObject<Record<string, RepositoryHealth>>(REPOSITORY_HEALTH_KEY) ??
+      {}
+    );
+  } catch {
+    return {};
+  }
 };
 
 /**
@@ -401,8 +434,8 @@ const fetchPlugins = async (): Promise<FetchPluginsResult> => {
   results.forEach((result, index) => {
     const { url } = allRepositories[index];
     if (result.status === 'fulfilled') {
-      nextCache[url] = result.value;
-      allPlugins.push(...result.value);
+      nextCache[url] = result.value.plugins;
+      allPlugins.push(...result.value.plugins);
       return;
     }
 
@@ -418,6 +451,32 @@ const fetchPlugins = async (): Promise<FetchPluginsResult> => {
 
   // Only enabled repositories are kept, so disabled ones drop out of the cache.
   setMMKVObject(REPOSITORY_CACHE_KEY, nextCache);
+
+  try {
+    const health = getRepositoryHealth();
+    const now = Date.now();
+    results.forEach((result, index) => {
+      const { url } = allRepositories[index];
+      const previous = health[url];
+      health[url] =
+        result.status === 'fulfilled'
+          ? {
+              lastOkAt: now,
+              lastFailAt: previous?.lastFailAt,
+              lastLatencyMs: result.value.latencyMs,
+              consecutiveFailures: 0,
+            }
+          : {
+              lastOkAt: previous?.lastOkAt,
+              lastFailAt: now,
+              lastLatencyMs: previous?.lastLatencyMs,
+              consecutiveFailures: (previous?.consecutiveFailures ?? 0) + 1,
+            };
+    });
+    setMMKVObject(REPOSITORY_HEALTH_KEY, health);
+  } catch {
+    // Health is diagnostic only.
+  }
 
   return {
     plugins: uniqBy(reverse(allPlugins), 'id'),
