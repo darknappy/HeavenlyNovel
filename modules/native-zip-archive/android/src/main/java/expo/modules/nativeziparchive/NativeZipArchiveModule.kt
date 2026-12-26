@@ -190,7 +190,7 @@ class NativeZipArchiveModule : Module() {
         promise.reject("NOT_SEEKABLE", e.message ?: "Not seekable", e)
       } catch (e: java.io.FileNotFoundException) {
         promise.reject("ENOENT", e.message ?: "Not found", e)
-      } catch (e: Exception) {
+      } catch (e: Throwable) {
         promise.reject(code, e.message ?: "Archive operation failed", e)
       }
     }
@@ -231,7 +231,7 @@ class NativeZipArchiveModule : Module() {
             }
           }
           promise.resolve(null)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
           promise.reject("UNZIP_FAILED", e.message ?: "Unzip failed", e)
         }
       }.start()
@@ -243,7 +243,7 @@ class NativeZipArchiveModule : Module() {
           promise.resolve(readZipEntry(sourcePath, entryName))
         } catch (e: EntryTooLargeException) {
           promise.reject("ENTRY_TOO_LARGE", "Entry is too large", e)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
           promise.reject("READ_ENTRY_FAILED", e.message ?: "Read entry failed", e)
         }
       }.start()

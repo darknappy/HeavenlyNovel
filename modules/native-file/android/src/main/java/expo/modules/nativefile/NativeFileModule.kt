@@ -172,8 +172,20 @@ class NativeFileModule : Module() {
         BufferedInputStream(inputStream, BUFFER_SIZE).use { input ->
             BufferedOutputStream(outputStream, BUFFER_SIZE).use { output ->
                 val buffer = ByteArray(BUFFER_SIZE)
-                var length: Int
-                while (input.read(buffer).also { length = it } > 0) {
+                var zeroReads = 0
+                while (true) {
+                    val length = input.read(buffer)
+                    if (length < 0) {
+                        break
+                    }
+                    if (length == 0) {
+                        // Some providers return 0 instead of blocking/EOF; never spin.
+                        if (++zeroReads > 1000) {
+                            throw IOException("Input stream made no progress")
+                        }
+                        continue
+                    }
+                    zeroReads = 0
                     coroutineContext.ensureActive()
                     output.write(buffer, 0, length)
                     copiedBytes += length

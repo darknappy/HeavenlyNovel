@@ -231,7 +231,7 @@ internal class SeekableZip(
       window.limit(window.position() + minOf(window.remaining().toLong(), maxOf(0L, end - next)).toInt())
       while (window.position() < length && window.hasRemaining()) {
         val count = channel.read(window, next)
-        if (count < 0) throw EOFException("Unexpected end of zip archive")
+        if (count <= 0) throw EOFException("Unexpected end of zip archive")
         next += count
       }
       window.flip()
