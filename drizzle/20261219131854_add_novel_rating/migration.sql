@@ -1,0 +1,1 @@
+ALTER TABLE `Novel` ADD `rating` real DEFAULT 0;

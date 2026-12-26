@@ -1,0 +1,237 @@
+import type { NativeBackgroundTaskRecord } from '@modules/native-background-tasks';
+import { getString } from '@i18n/translations';
+import type {
+  BackgroundTask,
+  BackgroundTaskMetadata,
+  QueuedBackgroundTask,
+} from './contracts';
+
+export const ACTIVE_BACKGROUND_TASK_STATES = new Set([
+  'queued',
+  'running',
+  'paused',
+]);
+
+const MULTIPLICABLE_TASKS: BackgroundTask['name'][] = [
+  'DOWNLOAD_CHAPTER',
+  'IMPORT_EPUB',
+  'EXPORT_EPUB',
+  'MIGRATE_NOVEL',
+  'TRANSLATE_NOVEL',
+];
+
+const BACKGROUND_TASK_QUEUE_PREFIX = 'lnreader-background-task';
+const MAX_CONCURRENT_DOWNLOADS = 3;
+
+export const allowsDuplicateTask = (task: BackgroundTask) =>
+  MULTIPLICABLE_TASKS.includes(task.name);
+
+export const getDownloadProgressKey = (
+  tasks: (QueuedBackgroundTask | BackgroundTask)[] | undefined,
+  novelId?: number,
+) =>
+  (tasks ?? [])
+    .filter((task): task is QueuedBackgroundTask => 'task' in task)
+    .filter(
+      task =>
+        task.task.name === 'DOWNLOAD_CHAPTER' &&
+        (novelId === undefined ||
+          task.task.data.novelId === novelId ||
+          task.task.data.chapters.some(chapter => chapter.novelId === novelId)),
+    )
+    .map(
+      task =>
+        `${task.id}:${task.state ?? 'queued'}:${
+          task.meta.progress ?? 'pending'
+        }`,
+    )
+    .join('|');
+
+export type NovelTranslationProgress = {
+  id: string;
+  state: NonNullable<QueuedBackgroundTask['state']>;
+  progress?: number;
+  progressText?: string;
+  totalChapters: number;
+};
+
+/**
+ * The translation task for a novel, if one is queued, running or paused.
+ *
+ * Translation tasks are serialised in one lane because providers rate-limit
+ * concurrent requests, but each novel still gets its own task and progress.
+ */
+export const getNovelTranslationProgress = (
+  tasks: (QueuedBackgroundTask | BackgroundTask)[] | undefined,
+  novelId?: number,
+): NovelTranslationProgress | undefined => {
+  if (novelId === undefined) {
+    return undefined;
+  }
+
+  const queued = (tasks ?? []).find(
+    (
+      item,
+    ): item is QueuedBackgroundTask & {
+      task: Extract<BackgroundTask, { name: 'TRANSLATE_NOVEL' }>;
+    } =>
+      'task' in item &&
+      item.task.name === 'TRANSLATE_NOVEL' &&
+      item.task.data.novelId === novelId,
+  );
+  if (!queued) {
+    return undefined;
+  }
+
+  return {
+    id: queued.id,
+    state: queued.state ?? 'queued',
+    progress: queued.meta.progress,
+    progressText: queued.meta.progressText,
+    totalChapters: queued.task.data.chapters.length,
+  };
+};
+
+export const getNovelTranslationProgressKey = (
+  tasks: (QueuedBackgroundTask | BackgroundTask)[] | undefined,
+  novelId?: number,
+) => {
+  const progress = getNovelTranslationProgress(tasks, novelId);
+  return progress ? JSON.stringify(progress) : '';
+};
+
+export type DownloadIndex = {
+  chapterIds: Set<number>;
+  novelIds: Set<number>;
+};
+
+export const getDownloadIndex = (
+  tasks: QueuedBackgroundTask[],
+): DownloadIndex => {
+  const chapterIds = new Set<number>();
+  const novelIds = new Set<number>();
+
+  for (const { task } of tasks) {
+    if (task?.name !== 'DOWNLOAD_CHAPTER') continue;
+    if (task.data.novelId !== undefined) {
+      novelIds.add(task.data.novelId);
+    }
+    for (const chapter of task.data.chapters) {
+      chapterIds.add(chapter.chapterId);
+      if (chapter.novelId !== undefined) {
+        novelIds.add(chapter.novelId);
+      }
+    }
+  }
+
+  return { chapterIds, novelIds };
+};
+
+export const getBackgroundTaskQueueName = (task: BackgroundTask) =>
+  task.name === 'DOWNLOAD_CHAPTER'
+    ? `${BACKGROUND_TASK_QUEUE_PREFIX}:download:${
+        task.data.pluginId || 'legacy'
+      }`
+    : `${BACKGROUND_TASK_QUEUE_PREFIX}:task:${task.name}`;
+
+export const willTaskWaitInQueue = (
+  task: BackgroundTask,
+  activeTasks: QueuedBackgroundTask[],
+) => {
+  const queueName = getBackgroundTaskQueueName(task);
+  if (
+    activeTasks.some(
+      activeTask => getBackgroundTaskQueueName(activeTask.task) === queueName,
+    )
+  ) {
+    return true;
+  }
+
+  if (task.name !== 'DOWNLOAD_CHAPTER') {
+    return false;
+  }
+
+  const activeDownloadLanes = new Set(
+    activeTasks
+      .filter(
+        activeTask =>
+          activeTask.task.name === 'DOWNLOAD_CHAPTER' &&
+          activeTask.state !== 'paused',
+      )
+      .map(activeTask => getBackgroundTaskQueueName(activeTask.task)),
+  );
+  return activeDownloadLanes.size >= MAX_CONCURRENT_DOWNLOADS;
+};
+
+export const getBackgroundTaskTitle = (task: BackgroundTask) => {
+  switch (task.name) {
+    case 'DOWNLOAD_CHAPTER':
+      return `${getString('notifications.DOWNLOAD_CHAPTER')}: ${
+        task.data.novelName
+      }`;
+    case 'IMPORT_EPUB':
+      return task.data.files.length === 1
+        ? `${getString('notifications.IMPORT_EPUB')}: ${
+            task.data.files[0].filename
+          }`
+        : `${getString('notifications.IMPORT_EPUB')} (${
+            task.data.files.length
+          })`;
+    case 'EXPORT_EPUB':
+      return `${getString('notifications.EXPORT_EPUB')}: ${
+        task.data.novelName
+      }`;
+    case 'MIGRATE_NOVEL':
+      return `${getString('notifications.MIGRATE_NOVEL')}: ${
+        task.data.fromNovel.name
+      }`;
+    case 'TRANSLATE_NOVEL':
+      return `${getString('notifications.TRANSLATE_NOVEL')}: ${
+        task.data.novelName
+      }`;
+    case 'UPDATE_LIBRARY':
+      return task.data?.categoryName
+        ? `${getString('notifications.UPDATE_LIBRARY')}: ${
+            task.data.categoryName
+          }`
+        : getString('notifications.UPDATE_LIBRARY');
+    default:
+      return getString(`notifications.${task.name}`);
+  }
+};
+
+export const createBackgroundTaskMetadata = (
+  task: BackgroundTask,
+  isRunning: boolean,
+): BackgroundTaskMetadata => ({
+  name: getBackgroundTaskTitle(task),
+  isRunning,
+  progress: undefined,
+  progressText:
+    task.name === 'DOWNLOAD_CHAPTER'
+      ? task.data.chapters[0]?.chapterName
+      : task.name === 'IMPORT_EPUB'
+      ? task.data.files[0]?.filename
+      : task.name === 'EXPORT_EPUB'
+      ? getString('novelScreen.epub.preparingExport')
+      : task.name === 'TRANSLATE_NOVEL'
+      ? task.data.chapters[0]?.chapterName
+      : undefined,
+});
+
+export const fromNativeTaskRecord = (
+  record: NativeBackgroundTaskRecord,
+): QueuedBackgroundTask => {
+  const task = JSON.parse(record.payload) as BackgroundTask;
+  return {
+    id: record.id,
+    task,
+    state: record.state,
+    meta: {
+      name: record.title,
+      isRunning: record.state === 'running',
+      progress: record.progress,
+      progressText: record.progressText,
+    },
+  };
+};

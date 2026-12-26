@@ -1,0 +1,633 @@
+import { ChapterOrderKey } from '@database/constants';
+import {
+  DisplayModes,
+  LegacyLibraryFilter,
+  LibraryFilters,
+  LibrarySortOrder,
+  resolveLibraryFilters,
+} from '@screens/library/constants/constants';
+import { TtsEngine, TtsVoice } from '@modules/nitro-tts';
+import type { TtsControllerPosition } from '@screens/reader/utils/ttsControllerPosition';
+import type { TtsProvider } from '@services/tts/kokoro';
+import { useMMKVObject } from 'react-native-mmkv';
+import { useEffect, useMemo } from 'react';
+import { getMMKVObject } from '@utils/mmkv/mmkv';
+import type { DateFormat } from '@utils/dateFormat';
+import type { BackupOptions } from '@services/backup/options';
+import type {
+  AutomaticBackupInterval,
+  AutomaticLibraryUpdateInterval,
+} from '@services/backgroundTasks';
+
+export const APP_SETTINGS = 'APP_SETTINGS';
+
+/**
+ * Cooldown applied between sequential chapter downloads when no override
+ * is configured. Matches the historical hard-coded sleep so installs
+ * upgrading from earlier builds keep the same behaviour.
+ */
+export const DEFAULT_CHAPTER_DOWNLOAD_COOLDOWN_MS = 1000;
+
+/**
+ * Resolve the cooldown without subscribing to changes. Safe to call from
+ * background services and the headless task runner.
+ */
+export const getChapterDownloadCooldownMs = (): number => {
+  const settings = getMMKVObject<AppSettings>(APP_SETTINGS);
+  const ms = settings?.chapterDownloadCooldownMs;
+  return typeof ms === 'number' && Number.isFinite(ms) && ms >= 0
+    ? ms
+    : DEFAULT_CHAPTER_DOWNLOAD_COOLDOWN_MS;
+};
+export const BROWSE_SETTINGS = 'BROWSE_SETTINGS';
+export const LIBRARY_SETTINGS = 'LIBRARY_SETTINGS';
+export const CHAPTER_GENERAL_SETTINGS = 'CHAPTER_GENERAL_SETTINGS';
+export const CHAPTER_READER_SETTINGS = 'CHAPTER_READER_SETTINGS';
+
+export interface AppSettings {
+  /**
+   * General settings
+   */
+
+  incognitoMode: boolean;
+  disableHapticFeedback: boolean;
+
+  /**
+   * Appearence settings
+   */
+
+  showHistoryTab: boolean;
+  showUpdatesTab: boolean;
+  showLabelsInNav: boolean;
+  useFabForContinueReading: boolean;
+  disableLoadingAnimations: boolean;
+  reduceAppAnimations: boolean;
+  ePaperOptimizations: boolean;
+  ePaperPreviousSettings?: {
+    disableLoadingAnimations: boolean;
+    reduceAppAnimations: boolean;
+    readerTheme: ReaderTheme;
+    readerGeneral: Pick<
+      ChapterGeneralSettings,
+      | 'pageReader'
+      | 'useVolumeButtons'
+      | 'pageReaderDisableAnimation'
+      | 'autoScroll'
+    >;
+  };
+  dateFormat?: DateFormat;
+  relativeTimestamps?: boolean;
+
+  /**
+   * Library settings
+   */
+
+  downloadedOnlyMode: boolean;
+  useLibraryFAB: boolean;
+
+  /**
+   * Update settings
+   */
+
+  smartUpdateSkipCompleted: boolean;
+  smartUpdateSkipUnstarted: boolean;
+  smartUpdateSkipWithUnread: boolean;
+  smartUpdateSkipNotDue: boolean;
+  automaticLibraryUpdateIntervalHours: AutomaticLibraryUpdateInterval;
+  automaticBackupIntervalHours?: AutomaticBackupInterval;
+  automaticBackupDirectoryUri?: string;
+  automaticBackupDirectoryName?: string;
+  automaticBackupOptions?: BackupOptions;
+  lastAutomaticBackupAt?: number;
+  updateLibraryOnLaunch: boolean;
+  downloadNewChapters: boolean;
+  refreshNovelMetadata: boolean;
+
+  /**
+   * Download settings
+   */
+
+  /** Cooldown between sequential chapter downloads in milliseconds. */
+  chapterDownloadCooldownMs?: number;
+
+  /**
+   * Data saver: skip remote cover/chapter images to save mobile data.
+   */
+  dataSaverMode?: boolean;
+  /** Monthly mobile-data budget used by the usage meter, in MB. */
+  dataBudgetMb?: number;
+  /** Show the local recommendations on the novel page. */
+  showNovelRecommendations?: boolean;
+  /** Show the overall-read progress bar on the novel page. */
+  showNovelProgress?: boolean;
+  /** Show the catch-up summary card on the Updates tab. */
+  showUpdatesCatchUp?: boolean;
+  /** Show recent-search chips under search bars. */
+  showRecentSearches?: boolean;
+  /** User-preferred order of the main bottom tabs (route names). */
+  tabOrder?: string[];
+
+  /**
+   * Novel settings
+   */
+
+  hideBackdrop: boolean;
+  defaultChapterSort: ChapterOrderKey;
+
+  /**
+   * Time-tracking settings
+   */
+  /** Whether to actually enable time tracking */
+  timeTrackingEnabled: boolean;
+  /** The timeout after which to consider the user inactive and not track time */
+  inactivityTimeoutMs?: number;
+}
+
+export interface BrowseSettings {
+  showMyAnimeList: boolean;
+  showAniList: boolean;
+  globalSearchConcurrency?: number;
+}
+
+export interface SavedFilterPreset {
+  name: string;
+  filters?: LibraryFilters;
+  sortOrder?: LibrarySortOrder;
+  includedGenres?: string[];
+  excludedGenres?: string[];
+}
+
+export interface LibrarySettings {
+  /** User-selected category for newly added novels. */
+  defaultCategoryId?: number;
+  /** Prompt for categories whenever a novel is added to the library. */
+  promptForCategoryOnAdd?: boolean;
+  /** Last category viewed in the library. */
+  lastUsedCategoryId?: number;
+  globalUpdateExcludeCategoryIds?: number[];
+  globalUpdateIncludeCategoryIds?: number[];
+  upcomingExcludeCategoryIds?: number[];
+  upcomingIncludeCategoryIds?: number[];
+  sortOrder?: LibrarySortOrder;
+  /** @deprecated Read through `filters`, which falls back to it. */
+  filter?: LegacyLibraryFilter;
+  filters?: LibraryFilters;
+  /** Genre keys; see `getGenreKey`. */
+  includedGenres?: string[];
+  excludedGenres?: string[];
+  showDownloadBadges?: boolean;
+  showUnreadBadges?: boolean;
+  showContinueReadingButton?: boolean;
+  /** Show the Continue Reading strip above the library tabs. */
+  showContinueReadingHero?: boolean;
+  /** Show the library quick-action icons (import, update, random, OPDS). */
+  showQuickActions?: boolean;
+  /** Show the possible-duplicates banner in the library. */
+  showDuplicateBanner?: boolean;
+  showNumberOfNovels?: boolean;
+  savedFilterPresets?: SavedFilterPreset[];
+  displayMode?: DisplayModes;
+  novelsPerRow?: number;
+  incognitoMode?: boolean;
+  downloadedOnlyMode?: boolean;
+}
+
+export interface GlobalUpdateCategoryFilters {
+  excludedCategoryIds: number[];
+  includedCategoryIds: number[];
+}
+
+export interface SmartUpdateFilters {
+  skipCompleted: boolean;
+  skipUnstarted: boolean;
+  skipWithUnread: boolean;
+}
+
+const normalizeCategoryIds = (categoryIds?: number[]): number[] =>
+  Array.from(
+    new Set(
+      (categoryIds ?? []).filter(
+        categoryId => Number.isInteger(categoryId) && categoryId > 0,
+      ),
+    ),
+  );
+
+export const getGlobalUpdateCategoryFilters =
+  (): GlobalUpdateCategoryFilters => {
+    const settings = getMMKVObject<LibrarySettings>(LIBRARY_SETTINGS);
+
+    return {
+      excludedCategoryIds: normalizeCategoryIds(
+        settings?.globalUpdateExcludeCategoryIds,
+      ),
+      includedCategoryIds: normalizeCategoryIds(
+        settings?.globalUpdateIncludeCategoryIds,
+      ),
+    };
+  };
+
+export const getLibraryDefaultCategoryId = (): number | undefined => {
+  const settings = getMMKVObject<LibrarySettings>(LIBRARY_SETTINGS);
+  const categoryId = settings?.defaultCategoryId;
+
+  return typeof categoryId === 'number' &&
+    Number.isInteger(categoryId) &&
+    categoryId > 2
+    ? categoryId
+    : undefined;
+};
+
+export interface ChapterGeneralSettings {
+  keepScreenOn: boolean;
+  fullScreenMode: boolean;
+  pageReader: boolean;
+  swipeGestures: boolean;
+  showScrollPercentage: boolean;
+  useVolumeButtons: boolean;
+  volumeButtonsOffset: number | null;
+  showBatteryAndTime: boolean;
+  showRemainingTime: boolean;
+  autoScroll: boolean;
+  autoScrollInterval: number;
+  autoScrollOffset: number | null;
+  verticalSeekbar: boolean;
+  removeExtraParagraphSpacing: boolean;
+  bionicReading: boolean;
+  tapToScroll: boolean;
+  TTSEnable: boolean;
+  pageReaderInvertVolumeButtons: boolean;
+  pageReaderDisableAnimation: boolean;
+  infiniteScroll: boolean;
+}
+
+export interface ReaderTheme {
+  backgroundColor: string;
+  textColor: string;
+}
+
+export interface ChapterReaderSettings {
+  theme: string;
+  textColor: string;
+  textSize: number;
+  textAlign: string;
+  padding: number;
+  /** Maximum line length in CSS pixels; 0 lets the text fill the screen. */
+  maxWidth: number;
+  /** First-line indent for paragraphs, in `em`. */
+  paragraphIndent: number;
+  fontFamily: string;
+  lineHeight: number;
+  customCSS: string;
+  customJS: string;
+  customThemes: ReaderTheme[];
+  tts?: {
+    /** Speech engine used to read chapters aloud. */
+    provider?: TtsProvider;
+    /** Kokoro voice id, used while `provider` is `kokoro`. */
+    kokoroVoice?: string;
+    /** Supertonic voice id, used while `provider` is `supertonic`. */
+    supertonicVoice?: string;
+    /** Supertonic quality: number of flow-matching denoising steps. */
+    supertonicSteps?: number;
+    /**
+     * Kokoro: prepares the whole chapter before playing. Off by default,
+     * because streaming starts much sooner.
+     */
+    kokoroPrecache?: boolean;
+    /**
+     * Legacy Kitten voice id. The Kitten engine was removed to shrink the APK;
+     * the field stays so stored settings from older builds still parse, and a
+     * stored `provider` of `kitten` now falls back to the system voice.
+     */
+    kittenVoice?: string;
+    /** Android only: the selected engine, or the system default when absent. */
+    engine?: TtsEngine;
+    voice?: TtsVoice;
+    rate?: number;
+    pitch?: number;
+    autoPageAdvance?: boolean;
+    scrollToTop?: boolean;
+    /**
+     * Relocated floating TTS button position as viewport fractions.
+     * Restored whenever a chapter opens; absent until the user first drags
+     * the button, in which case the CSS default applies.
+     */
+    controllerPosition?: TtsControllerPosition;
+  };
+  epubLocation: string;
+  epubUseAppTheme: boolean;
+  epubUseCustomCSS: boolean;
+  epubUseCustomJS: boolean;
+  epubIncludeChapterNumber: boolean;
+  /**
+   * Custom code
+   */
+  replaceText: Record<string, string>;
+  removeText: string[];
+  codeSnippetsCSS: CodeSnippet[];
+  codeSnippetsJS: CodeSnippet[];
+}
+
+type CodeSnippet = {
+  name: string;
+  code: string;
+  lang: 'js' | 'css';
+  active: boolean;
+};
+
+const initialAppSettings: AppSettings = {
+  /**
+   * General settings
+   */
+
+  incognitoMode: false,
+  disableHapticFeedback: false,
+
+  /**
+   * Appearence settings
+   */
+
+  showHistoryTab: true,
+  showUpdatesTab: true,
+  showLabelsInNav: true,
+  useFabForContinueReading: false,
+  disableLoadingAnimations: false,
+  reduceAppAnimations: false,
+  ePaperOptimizations: false,
+  dateFormat: 'default',
+  relativeTimestamps: true,
+
+  /**
+   * Library settings
+   */
+
+  downloadedOnlyMode: false,
+  useLibraryFAB: false,
+
+  /**
+   * Update settings
+   */
+
+  smartUpdateSkipCompleted: false,
+  smartUpdateSkipUnstarted: false,
+  smartUpdateSkipWithUnread: false,
+  smartUpdateSkipNotDue: false,
+  automaticLibraryUpdateIntervalHours: 0,
+  automaticBackupIntervalHours: 0,
+  updateLibraryOnLaunch: false,
+  downloadNewChapters: false,
+  refreshNovelMetadata: false,
+
+  /**
+   * Novel settings
+   */
+
+  hideBackdrop: false,
+  defaultChapterSort: 'positionAsc',
+
+  /**
+   * Time-tracking settings
+   */
+  timeTrackingEnabled: true,
+  inactivityTimeoutMs: 5 * 60 * 1000, // 5 minutes
+};
+
+const initialBrowseSettings: BrowseSettings = {
+  showMyAnimeList: true,
+  showAniList: true,
+  globalSearchConcurrency: 3,
+};
+
+export const initialChapterGeneralSettings: ChapterGeneralSettings = {
+  keepScreenOn: true,
+  fullScreenMode: true,
+  pageReader: false,
+  swipeGestures: false,
+  showScrollPercentage: true,
+  useVolumeButtons: false,
+  volumeButtonsOffset: null,
+  showBatteryAndTime: false,
+  showRemainingTime: true,
+  autoScroll: false,
+  autoScrollInterval: 10,
+  autoScrollOffset: null,
+  verticalSeekbar: true,
+  removeExtraParagraphSpacing: false,
+  bionicReading: false,
+  tapToScroll: false,
+  TTSEnable: true,
+  pageReaderInvertVolumeButtons: false,
+  pageReaderDisableAnimation: false,
+  infiniteScroll: false,
+};
+
+export const initialChapterReaderSettings: ChapterReaderSettings = {
+  theme: '#292832',
+  textColor: '#CCCCCC',
+  textSize: 16,
+  textAlign: 'left',
+  padding: 16,
+  maxWidth: 0,
+  paragraphIndent: 0,
+  fontFamily: '',
+  lineHeight: 1.5,
+  customCSS: '',
+  customJS: '',
+  customThemes: [],
+  tts: {
+    rate: 1,
+    pitch: 1,
+    autoPageAdvance: false,
+    scrollToTop: true,
+  },
+  epubLocation: '',
+  epubUseAppTheme: false,
+  epubUseCustomCSS: false,
+  epubUseCustomJS: false,
+  epubIncludeChapterNumber: false,
+  /**
+   * Custom code
+   */
+  replaceText: {},
+  removeText: [],
+  codeSnippetsCSS: [],
+  codeSnippetsJS: [],
+};
+
+export const useAppSettings = () => {
+  const [appSettings = initialAppSettings, setSettings] =
+    useMMKVObject<AppSettings>(APP_SETTINGS);
+
+  const setAppSettings = (values: Partial<AppSettings>) =>
+    setSettings(currentSettings => ({
+      ...(currentSettings ?? initialAppSettings),
+      ...values,
+    }));
+
+  return {
+    ...appSettings,
+    setAppSettings,
+  };
+};
+
+export const useBrowseSettings = () => {
+  const [browseSettings = initialBrowseSettings, setSettings] =
+    useMMKVObject<BrowseSettings>(BROWSE_SETTINGS);
+
+  const setBrowseSettings = (values: Partial<BrowseSettings>) =>
+    setSettings({ ...browseSettings, ...values });
+
+  return {
+    ...browseSettings,
+    setBrowseSettings,
+  };
+};
+
+const defaultLibrarySettings: LibrarySettings = {
+  promptForCategoryOnAdd: false,
+  showNumberOfNovels: false,
+  downloadedOnlyMode: false,
+  incognitoMode: false,
+  displayMode: DisplayModes.Comfortable,
+  showDownloadBadges: true,
+  showUnreadBadges: true,
+  showContinueReadingButton: false,
+  showContinueReadingHero: true,
+  showQuickActions: true,
+  showDuplicateBanner: true,
+  novelsPerRow: 3,
+  sortOrder: LibrarySortOrder.DateAdded_DESC,
+};
+
+const useValueMemo = <T>(value: T): T => {
+  const serialized = JSON.stringify(value);
+  return useMemo(() => JSON.parse(serialized) as T, [serialized]);
+};
+
+export const useLibrarySettings = () => {
+  const [librarySettings, setSettings] =
+    useMMKVObject<LibrarySettings>(LIBRARY_SETTINGS);
+
+  const setLibrarySettings = (value: Partial<LibrarySettings>) =>
+    setSettings({ ...librarySettings, ...value });
+
+  const filters = useValueMemo(
+    resolveLibraryFilters(librarySettings?.filters, librarySettings?.filter),
+  );
+  const includedGenres = useValueMemo(librarySettings?.includedGenres ?? []);
+  const excludedGenres = useValueMemo(librarySettings?.excludedGenres ?? []);
+
+  return {
+    ...{ ...defaultLibrarySettings, ...librarySettings },
+    filters,
+    includedGenres,
+    excludedGenres,
+    setLibrarySettings,
+  };
+};
+
+export const useChapterGeneralSettings = () => {
+  const [chapterGeneralSettings = initialChapterGeneralSettings, setSettings] =
+    useMMKVObject<ChapterGeneralSettings>(CHAPTER_GENERAL_SETTINGS);
+
+  const setChapterGeneralSettings = (values: Partial<ChapterGeneralSettings>) =>
+    setSettings({ ...chapterGeneralSettings, ...values });
+
+  return {
+    ...chapterGeneralSettings,
+    setChapterGeneralSettings,
+  };
+};
+
+export const useChapterReaderSettings = () => {
+  const [storedSettings = initialChapterReaderSettings, setSettings] =
+    useMMKVObject<ChapterReaderSettings>(CHAPTER_READER_SETTINGS);
+
+  // Ensure TTS settings have proper defaults (migration for existing users).
+  // Memoized because several reader components read these settings, and a new
+  // object on every render invalidates everything derived from them.
+  const chapterReaderSettings = useMemo(
+    () => ({
+      ...initialChapterReaderSettings,
+      ...storedSettings,
+      tts: {
+        ...initialChapterReaderSettings.tts,
+        ...storedSettings.tts,
+        // Explicitly ensure these defaults if undefined
+        autoPageAdvance: storedSettings.tts?.autoPageAdvance ?? false,
+        scrollToTop: storedSettings.tts?.scrollToTop ?? true,
+        rate: storedSettings.tts?.rate ?? 1,
+        pitch: storedSettings.tts?.pitch ?? 1,
+      },
+    }),
+    [storedSettings],
+  );
+
+  const setChapterReaderSettings = (values: Partial<ChapterReaderSettings>) =>
+    setSettings({ ...chapterReaderSettings, ...values });
+
+  const saveCustomReaderTheme = (theme: ReaderTheme) =>
+    setSettings({
+      ...chapterReaderSettings,
+      customThemes: [theme, ...chapterReaderSettings.customThemes],
+    });
+
+  const deleteCustomReaderTheme = (theme: ReaderTheme) =>
+    setSettings({
+      ...chapterReaderSettings,
+      customThemes: chapterReaderSettings.customThemes.filter(
+        v =>
+          !(
+            v.backgroundColor === theme.backgroundColor &&
+            v.textColor === theme.textColor
+          ),
+      ),
+    });
+
+  // Migrate old customCSS/customJS to new CodeSnippet arrays
+  useEffect(() => {
+    const css = storedSettings.customCSS?.trim();
+    const js = storedSettings.customJS?.trim();
+    if (css || js) {
+      const migratedCSS: CodeSnippet[] = css
+        ? [
+            {
+              name: 'Legacy CSS',
+              code: css,
+              lang: 'css' as const,
+              active: storedSettings.epubUseCustomCSS,
+            },
+          ]
+        : [];
+      const migratedJS: CodeSnippet[] = js
+        ? [
+            {
+              name: 'Legacy JS',
+              code: js,
+              lang: 'js' as const,
+              active: storedSettings.epubUseCustomJS,
+            },
+          ]
+        : [];
+      setChapterReaderSettings({
+        customCSS: '',
+        customJS: '',
+        codeSnippetsCSS: [
+          ...migratedCSS,
+          ...(storedSettings.codeSnippetsCSS ?? []),
+        ],
+        codeSnippetsJS: [
+          ...migratedJS,
+          ...(storedSettings.codeSnippetsJS ?? []),
+        ],
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return {
+    ...chapterReaderSettings,
+    setChapterReaderSettings,
+    saveCustomReaderTheme,
+    deleteCustomReaderTheme,
+  };
+};

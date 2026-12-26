@@ -1,0 +1,371 @@
+import React, { memo, useCallback, useMemo, useState } from 'react';
+import { getString } from '@i18n/translations';
+import { Appbar } from 'react-native-paper';
+import { Menu as DefaultMenu } from '@components';
+import { ThemeColors } from '@theme/types';
+import Animated, {
+  SharedValue,
+  SlideOutUp,
+  interpolateColor,
+  useAnimatedStyle,
+} from 'react-native-reanimated';
+import ExportNovelAsEpubButton from './ExportNovelAsEpubButton';
+import NovelJournalDialog from './NovelJournalDialog';
+import { NovelInfo } from '@database/types';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { MaterialDesignIconName } from '@type/icon';
+import { NOVEL_APPBAR_HEIGHT } from '../novelLayout';
+
+const NovelAppbarAction = memo(
+  ({
+    icon,
+    onPress,
+    theme,
+    style,
+    size = 24,
+  }: {
+    icon: MaterialDesignIconName;
+    onPress: () => void;
+    theme: ThemeColors;
+    style?: StyleProp<ViewStyle>;
+    size?: number;
+  }) => {
+    const appbarTheme = useMemo(() => ({ colors: theme }), [theme]);
+    return (
+      <Appbar.Action
+        theme={appbarTheme}
+        icon={icon}
+        onPress={onPress}
+        style={style}
+        size={size}
+      />
+    );
+  },
+);
+
+const Menu = React.memo(
+  ({
+    visible,
+    onDismiss,
+    anchor,
+    items,
+    theme,
+  }: {
+    visible: boolean;
+    onDismiss: () => void;
+    anchor: React.ReactNode;
+    theme: ThemeColors;
+    items: { label: string; onPress: () => void }[];
+  }) => {
+    const contentStyle = useMemo(
+      () => ({ backgroundColor: theme.surface2 }),
+      [theme.surface2],
+    );
+    const itemStyle = useMemo(
+      () => ({ backgroundColor: theme.surface2 }),
+      [theme.surface2],
+    );
+    const titleStyle = useMemo(
+      () => ({ color: theme.onSurface }),
+      [theme.onSurface],
+    );
+
+    return (
+      <DefaultMenu
+        visible={visible}
+        onDismiss={onDismiss}
+        anchor={anchor}
+        contentStyle={contentStyle}
+      >
+        {items.map((item, index) => (
+          <DefaultMenu.Item
+            key={index + item.label}
+            title={item.label}
+            style={itemStyle}
+            titleStyle={titleStyle}
+            onPress={() => {
+              onDismiss();
+              item.onPress();
+            }}
+          />
+        ))}
+      </DefaultMenu>
+    );
+  },
+);
+
+const NovelAppbar = ({
+  novel,
+  theme,
+  isLocal,
+  downloadChapters,
+  deleteChapters,
+  redownloadChapters,
+  showEditInfoModal,
+  downloadCustomChapterModal,
+  setCustomNovelCover,
+  goBack,
+  shareNovel,
+  refreshNovel,
+  editCategories,
+  showJumpToChapterModal,
+  showGlossaryModal,
+  translateNovel,
+  regenerateTranslations,
+  headerOpacity,
+  hideActions = false,
+}: {
+  novel: NovelInfo | undefined;
+  theme: ThemeColors;
+  isLocal: boolean | undefined;
+  downloadChapters: (amount: number | 'all' | 'unread') => void;
+  deleteChapters: () => void;
+  redownloadChapters?: () => void;
+  showEditInfoModal: React.Dispatch<React.SetStateAction<boolean>>;
+  downloadCustomChapterModal: () => void;
+  setCustomNovelCover: () => Promise<void>;
+  goBack: () => void;
+  shareNovel: () => void;
+  refreshNovel: () => void;
+  editCategories: () => void;
+  showJumpToChapterModal: (arg: boolean) => void;
+  showGlossaryModal?: () => void;
+  translateNovel?: () => void;
+  regenerateTranslations?: () => void;
+  headerOpacity: SharedValue<number>;
+  hideActions?: boolean;
+}) => {
+  const headerOpacityStyle = useAnimatedStyle(() => {
+    const backgroundColor = interpolateColor(
+      headerOpacity.value,
+      [0, 1],
+      ['transparent', theme.surface2 || theme.surface],
+    );
+    return {
+      backgroundColor,
+    };
+  });
+
+  const [downloadMenu, showDownloadMenu] = useState(false);
+  const [extraMenu, showExtraMenu] = useState(false);
+  const [journalVisible, setJournalVisible] = useState(false);
+
+  const appbarTheme = useMemo(() => ({ colors: theme }), [theme]);
+
+  const renderExportIcon = useCallback(
+    (onPress: () => void) => (
+      <NovelAppbarAction
+        theme={theme}
+        icon="file-export-outline"
+        onPress={onPress}
+      />
+    ),
+    [theme],
+  );
+
+  const downloadMenuItems = useMemo(() => {
+    return [
+      {
+        label: getString('novelScreen.download.next'),
+        onPress: () => downloadChapters(1),
+      },
+      {
+        label: getString('novelScreen.download.next5'),
+        onPress: () => downloadChapters(5),
+      },
+      {
+        label: getString('novelScreen.download.next10'),
+        onPress: () => downloadChapters(10),
+      },
+      {
+        label: getString('novelScreen.download.custom'),
+        onPress: () => downloadCustomChapterModal(),
+      },
+      {
+        label: getString('novelScreen.download.unread'),
+        onPress: () => downloadChapters('unread'),
+      },
+      {
+        label: getString('common.all'),
+        onPress: () => downloadChapters('all'),
+      },
+      ...(redownloadChapters
+        ? [
+            {
+              label: getString('novelScreen.download.redownload'),
+              onPress: () => redownloadChapters(),
+            },
+          ]
+        : []),
+      {
+        label: getString('novelScreen.download.delete'),
+        onPress: () => deleteChapters(),
+      },
+    ];
+  }, [
+    deleteChapters,
+    downloadChapters,
+    downloadCustomChapterModal,
+    redownloadChapters,
+  ]);
+
+  const extraMenuItems = useMemo(() => {
+    const items = [];
+
+    if (!isLocal) {
+      items.push({
+        label: getString('webview.refresh'),
+        onPress: refreshNovel,
+      });
+    }
+
+    if (novel?.inLibrary) {
+      items.push({
+        label: getString('categories.header'),
+        onPress: editCategories,
+      });
+    }
+
+    if (showGlossaryModal) {
+      items.push({
+        label: getString('novelTranslation.glossary'),
+        onPress: showGlossaryModal,
+      });
+    }
+
+    if (translateNovel) {
+      items.push({
+        label: getString('novelTranslation.translateWhole'),
+        onPress: translateNovel,
+      });
+    }
+
+    if (regenerateTranslations) {
+      items.push({
+        label: getString('novelTranslation.regenerateWithGlossary'),
+        onPress: regenerateTranslations,
+      });
+    }
+
+    items.push(
+      {
+        label: getString('novelScreen.journal'),
+        onPress: () => setJournalVisible(true),
+      },
+      {
+        label: getString('webview.share'),
+        onPress: shareNovel,
+      },
+      {
+        label: getString('novelScreen.edit.info'),
+        onPress: () => showEditInfoModal(true),
+      },
+      {
+        label: getString('novelScreen.edit.cover'),
+        onPress: () => setCustomNovelCover(),
+      },
+    );
+
+    return items;
+  }, [
+    editCategories,
+    isLocal,
+    novel?.inLibrary,
+    refreshNovel,
+    regenerateTranslations,
+    setCustomNovelCover,
+    shareNovel,
+    showEditInfoModal,
+    showGlossaryModal,
+    translateNovel,
+  ]);
+
+  const openDlMenu = useCallback(() => showDownloadMenu(true), []);
+  const closeDlMenu = useCallback(() => showDownloadMenu(false), []);
+  const openExtraMenu = useCallback(() => showExtraMenu(true), []);
+  const closeExtraMenu = useCallback(() => showExtraMenu(false), []);
+
+  const openJumpToChapter = useCallback(
+    () => showJumpToChapterModal(true),
+    [showJumpToChapterModal],
+  );
+
+  const headerTheme = useMemo(
+    () => ({ colors: { ...theme, surface: 'transparent' } }),
+    [theme],
+  );
+
+  return (
+    <Animated.View
+      exiting={SlideOutUp.duration(250)}
+      style={headerOpacityStyle}
+    >
+      <Appbar.Header style={styles.header} theme={headerTheme}>
+        <Appbar.BackAction onPress={goBack} />
+
+        {hideActions ? null : (
+          <View style={styles.row}>
+            <ExportNovelAsEpubButton
+              novel={novel}
+              renderIcon={renderExportIcon}
+            />
+            <NovelAppbarAction
+              theme={theme}
+              icon="book-search-outline"
+              onPress={openJumpToChapter}
+            />
+            {!isLocal ? (
+              <Menu
+                theme={theme}
+                visible={downloadMenu}
+                onDismiss={closeDlMenu}
+                anchor={
+                  <Appbar.Action
+                    theme={appbarTheme}
+                    icon="download-outline"
+                    onPress={openDlMenu}
+                    size={26}
+                  />
+                }
+                items={downloadMenuItems}
+              />
+            ) : null}
+            <Menu
+              visible={extraMenu}
+              onDismiss={closeExtraMenu}
+              anchor={
+                <Appbar.Action
+                  theme={appbarTheme}
+                  icon="dots-vertical"
+                  onPress={openExtraMenu}
+                  size={24}
+                />
+              }
+              theme={theme}
+              items={extraMenuItems}
+            />
+          </View>
+        )}
+      </Appbar.Header>
+      <NovelJournalDialog
+        key={journalVisible ? 'journal-open' : 'journal-closed'}
+        novelId={typeof novel?.id === 'number' ? novel.id : undefined}
+        visible={journalVisible}
+        onDismiss={() => setJournalVisible(false)}
+      />
+    </Animated.View>
+  );
+};
+
+const styles = StyleSheet.create({
+  header: {
+    height: NOVEL_APPBAR_HEIGHT,
+  },
+  row: {
+    flexDirection: 'row',
+    position: 'absolute',
+    end: 0,
+  },
+});
+
+export default memo(NovelAppbar);
