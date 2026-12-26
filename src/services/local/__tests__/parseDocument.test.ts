@@ -1,6 +1,7 @@
 import {
   htmlToTextBlocks,
   parseDocxXml,
+  parseDocxXmlAsync,
   parseFb2Xml,
   parseFilenameMetadata,
   parseHtmlDocument,
@@ -40,6 +41,19 @@ describe('parseDocxXml', () => {
     expect(book.text).toContain('[[IMAGE:media/image1.png]]');
     expect(book.text).toContain('Antes');
     expect(book.text).toContain('Después');
+  });
+
+  it('async variant yields the same book as the sync parser', async () => {
+    const paragraphs = Array.from(
+      { length: 1200 },
+      (_, index) =>
+        `<w:p><w:r><w:t>Párrafo ${index} con texto.</w:t></w:r></w:p>`,
+    ).join('');
+    const documentXml = `<w:document><w:body>${paragraphs}</w:body></w:document>`;
+
+    await expect(parseDocxXmlAsync(documentXml)).resolves.toEqual(
+      parseDocxXml(documentXml),
+    );
   });
 });
 

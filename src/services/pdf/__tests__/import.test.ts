@@ -6,10 +6,11 @@ import {
   insertLocalNovel,
 } from '@services/local/insert';
 
-import { decodeBase64ToBytes, importPdf } from '../import';
+import { bytesToBase64, decodeBase64ToBytes, importPdf } from '../import';
 
 const mockReadFileBase64 = jest.fn();
 const mockExtractPdfText = jest.fn();
+const mockFileSize = jest.fn();
 
 jest.mock('@modules/native-file', () => ({
   __esModule: true,
@@ -17,6 +18,7 @@ jest.mock('@modules/native-file', () => ({
     ExternalCachesDirectoryPath: '/cache',
     copyFile: jest.fn().mockResolvedValue(undefined),
     readFileBase64: (...args: unknown[]) => mockReadFileBase64(...args),
+    fileSize: (...args: unknown[]) => mockFileSize(...args),
     extractPdfText: (...args: unknown[]) => mockExtractPdfText(...args),
     exists: jest.fn().mockResolvedValue(true),
     unlink: jest.fn().mockResolvedValue(undefined),
@@ -79,6 +81,19 @@ describe('decodeBase64ToBytes', () => {
       bytes,
     );
   });
+
+  it('encodes more than one chunk without mid-stream padding', () => {
+    const bytes = new Uint8Array(100_000);
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = (i * 37 + 11) % 256;
+    }
+
+    const encoded = bytesToBase64(bytes);
+
+    // Android's Base64 decoder rejects padding anywhere but the very end.
+    expect(encoded).toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
+    expect(new Uint8Array(Buffer.from(encoded, 'base64'))).toEqual(bytes);
+  });
 });
 
 describe('importPdf', () => {
@@ -88,6 +103,7 @@ describe('importPdf', () => {
     (NativeFile.exists as jest.Mock).mockResolvedValue(true);
     (NativeFile.unlink as jest.Mock).mockResolvedValue(undefined);
     mockExtractPdfText.mockRejectedValue(new Error('native unavailable'));
+    mockFileSize.mockResolvedValue(1024);
     (insertLocalNovel as jest.Mock).mockResolvedValue(42);
     (insertLocalHtmlChapter as jest.Mock).mockResolvedValue(undefined);
     setMeta.mockReset();
@@ -148,6 +164,35 @@ describe('importPdf', () => {
     expect(insertLocalNovel).toHaveBeenCalledWith(
       'Nativa',
       'file:///books/nativa.pdf',
+      undefined,
+      'Autor nativo',
+    );
+    expect(insertLocalHtmlChapter).toHaveBeenCalledWith(
+      42,
+      0,
+      'Capítulo 1',
+      'Texto nativo del capítulo',
+    );
+  });
+
+  it('uses the native extractor without reading the file into JS for large PDFs', async () => {
+    mockFileSize.mockResolvedValue(32 * 1024 * 1024);
+    mockExtractPdfText.mockResolvedValue({
+      title: 'Grande',
+      author: 'Autor nativo',
+      pages: 900,
+      chapters: [{ name: 'Capítulo 1', text: 'Texto nativo del capítulo' }],
+    });
+
+    await importPdf(
+      { uri: 'file:///books/grande.pdf', filename: 'grande.pdf' },
+      setMeta,
+    );
+
+    expect(mockReadFileBase64).not.toHaveBeenCalled();
+    expect(insertLocalNovel).toHaveBeenCalledWith(
+      'Grande',
+      'file:///books/grande.pdf',
       undefined,
       'Autor nativo',
     );

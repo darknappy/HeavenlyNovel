@@ -38,12 +38,10 @@ const xmlTagText = (xml: string, tag: string): string | undefined => {
   return text || undefined;
 };
 
-export const parseDocxXml = (
+function* docxParagraphBlocks(
   documentXml: string,
-  coreXml?: string,
   imageTargets?: Record<string, string>,
-): ParsedTextBook => {
-  const blocks: string[] = [];
+): Generator<string> {
   const paragraphPattern = /<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g;
   let paragraph: RegExpExecArray | null;
   while ((paragraph = paragraphPattern.exec(documentXml))) {
@@ -62,22 +60,58 @@ export const parseDocxXml = (
     const blip = /<a:blip[^>]*r:embed="([^"]+)"/.exec(inner);
     const imageTarget = blip ? imageTargets?.[blip[1]] : undefined;
     if (text) {
-      blocks.push(/^Heading[1-6]$|^Title$/i.test(style) ? `## ${text}` : text);
+      yield /^Heading[1-6]$|^Title$/i.test(style) ? `## ${text}` : text;
     }
     if (imageTarget) {
-      blocks.push(`[[IMAGE:${imageTarget}]]`);
+      yield `[[IMAGE:${imageTarget}]]`;
     }
   }
+}
 
-  return {
-    title: coreXml
-      ? xmlTagText(coreXml, 'dc:title') ?? xmlTagText(coreXml, 'title')
-      : undefined,
-    author: coreXml
-      ? xmlTagText(coreXml, 'dc:creator') ?? xmlTagText(coreXml, 'creator')
-      : undefined,
-    text: blocks.join('\n\n'),
-  };
+const docxMetadata = (coreXml?: string) => ({
+  title: coreXml
+    ? xmlTagText(coreXml, 'dc:title') ?? xmlTagText(coreXml, 'title')
+    : undefined,
+  author: coreXml
+    ? xmlTagText(coreXml, 'dc:creator') ?? xmlTagText(coreXml, 'creator')
+    : undefined,
+});
+
+export const parseDocxXml = (
+  documentXml: string,
+  coreXml?: string,
+  imageTargets?: Record<string, string>,
+): ParsedTextBook => ({
+  ...docxMetadata(coreXml),
+  text: [...docxParagraphBlocks(documentXml, imageTargets)].join('\n\n'),
+});
+
+const yieldToEventLoop = (): Promise<void> =>
+  new Promise(resolve => {
+    setTimeout(resolve, 0);
+  });
+
+/**
+ * Same result as parseDocxXml, but yields to the event loop every few
+ * hundred paragraphs so importing a large DOCX does not freeze the UI
+ * thread for the whole parse.
+ */
+export const parseDocxXmlAsync = async (
+  documentXml: string,
+  coreXml?: string,
+  imageTargets?: Record<string, string>,
+): Promise<ParsedTextBook> => {
+  const blocks: string[] = [];
+  let sinceYield = 0;
+  for (const block of docxParagraphBlocks(documentXml, imageTargets)) {
+    blocks.push(block);
+    sinceYield++;
+    if (sinceYield >= 500) {
+      sinceYield = 0;
+      await yieldToEventLoop();
+    }
+  }
+  return { ...docxMetadata(coreXml), text: blocks.join('\n\n') };
 };
 
 export const parseOdtXml = (

@@ -20,6 +20,10 @@ import { extractPdfBook } from './extract';
 
 const BASE64_ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+// Above this size the pure-JS extractor (own inflater, whole file held as
+// base64 + bytes + text) blocks the JS thread and risks running out of
+// memory; the native extractor runs off-thread instead.
+const JS_EXTRACT_MAX_BYTES = 16 * 1024 * 1024;
 const BASE64_LOOKUP: Int16Array = (() => {
   const table = new Int16Array(128).fill(-1);
   for (let i = 0; i < BASE64_ALPHABET.length; i++) {
@@ -62,7 +66,9 @@ export const decodeBase64ToBytes = (base64: string): Uint8Array => {
 
 export const bytesToBase64 = (bytes: Uint8Array): string => {
   let result = '';
-  const chunkSize = 0x8000;
+  // Chunk size must be a multiple of 3 so btoa padding only appears at the
+  // very end; padding in the middle is rejected by Android's Base64 decoder.
+  const chunkSize = 0x7ffe;
   for (let i = 0; i < bytes.length; i += chunkSize) {
     const chunk = bytes.subarray(i, i + chunkSize);
     let binary = '';
@@ -86,18 +92,21 @@ export const importPdf = async (
   let coverPath: string | undefined;
   try {
     await NativeFile.copyFile(uri, cachePath);
-    // Read through the native module instead of expo-file-system: a bare
-    // cache path (no file:// scheme) gets rejected by FileSystemFile.bytes().
-    const bytes = decodeBase64ToBytes(
-      await NativeFile.readFileBase64(cachePath),
-    );
+    const fileSize = await NativeFile.fileSize(cachePath).catch(() => 0);
 
     let book: ReturnType<typeof extractPdfBook> | undefined;
     let jsError: unknown;
-    try {
-      book = extractPdfBook(bytes);
-    } catch (error) {
-      jsError = error;
+    if (fileSize <= JS_EXTRACT_MAX_BYTES) {
+      // Read through the native module instead of expo-file-system: a bare
+      // cache path (no file:// scheme) gets rejected by FileSystemFile.bytes().
+      const bytes = decodeBase64ToBytes(
+        await NativeFile.readFileBase64(cachePath),
+      );
+      try {
+        book = extractPdfBook(bytes);
+      } catch (error) {
+        jsError = error;
+      }
     }
 
     if (!book?.chapters.length) {
@@ -146,13 +155,19 @@ export const importPdf = async (
     }
 
     if (book.cover && NativeFile.writeFileBase64) {
-      coverPath = `${
+      const coverCandidate = `${
         NativeFile.ExternalCachesDirectoryPath
       }/import-cover-${Date.now()}.${book.cover.extension}`;
-      await NativeFile.writeFileBase64(
-        coverPath,
-        bytesToBase64(book.cover.bytes),
-      );
+      try {
+        await NativeFile.writeFileBase64(
+          coverCandidate,
+          bytesToBase64(book.cover.bytes),
+        );
+        coverPath = coverCandidate;
+      } catch {
+        // A cover that cannot be written must not abort importing the text.
+        await NativeFile.unlink(coverCandidate).catch(() => {});
+      }
     }
 
     const novelId = await insertLocalNovel(title, uri, coverPath, book.author);
