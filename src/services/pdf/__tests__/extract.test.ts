@@ -117,6 +117,32 @@ describe('extractPdfBook', () => {
     expect(book.chapters[0]?.text).toContain('Un parrafo final');
   });
 
+  it('inserts spaces where text fragments are positioned apart', () => {
+    const content =
+      'BT /F1 12 Tf 1 0 0 1 72 712 Tm (Hola) Tj ' +
+      '1 0 0 1 170 712 Tm (mundo) Tj ' +
+      '1 0 0 1 300 712 Tm (con texto suficiente para formar un capitulo completo) Tj ET';
+    const pdf = toPdf(new Uint8Array(deflateSync(Buffer.from(content))));
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.chapters[0]?.text).toContain('Hola mundo con texto');
+  });
+
+  it('keeps a paragraph break between separate text blocks', () => {
+    const content =
+      'BT /F1 12 Tf 72 712 Td (Primera linea de la novela) Tj ' +
+      '0 -20 Td (Segunda linea con mas texto) Tj ET\n' +
+      'BT /F1 12 Tf 72 650 Td (Un parrafo final para el capitulo) Tj ET';
+    const pdf = toPdf(new Uint8Array(deflateSync(Buffer.from(content))));
+
+    const book = extractPdfBook(pdf);
+
+    expect(book.chapters[0]?.text).toContain(
+      'Segunda linea con mas texto\n\nUn parrafo final',
+    );
+  });
+
   it('reads text from a page tree with indirect content streams', () => {
     const content = [
       'BT /F1 12 Tf 72 712 Td (Primera linea de la novela) Tj',
@@ -367,6 +393,9 @@ describe('extractPdfBook', () => {
     expect(Array.from(book.cover?.bytes ?? [])).toEqual(Array.from(jpeg));
     expect(book.pageImages?.[0]).toHaveLength(1);
     expect(book.pageImages?.[0][0].extension).toBe('jpg');
+    // Without an outline the fallback chapter still carries its page range,
+    // which is what makes the importer embed the page image.
+    expect(book.chapters[0]).toMatchObject({ pageStart: 0, pageEnd: 1 });
   });
 
   it('re-encodes a raw Flate cover image as PNG', () => {

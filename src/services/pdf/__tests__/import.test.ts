@@ -176,7 +176,7 @@ describe('importPdf', () => {
   });
 
   it('uses the native extractor without reading the file into JS for large PDFs', async () => {
-    mockFileSize.mockResolvedValue(32 * 1024 * 1024);
+    mockFileSize.mockResolvedValue(64 * 1024 * 1024);
     mockExtractPdfText.mockResolvedValue({
       title: 'Grande',
       author: 'Autor nativo',

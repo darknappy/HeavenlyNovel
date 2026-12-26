@@ -16,14 +16,15 @@ import { splitTextChapters } from '@services/local/textChapters';
 import { registerKosyncDocument } from '@services/sync/kosync';
 import NativeFile from '@modules/native-file';
 
-import { extractPdfBook } from './extract';
+import { extractPdfBookAsync, type PdfBook } from './extract';
 
 const BASE64_ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-// Above this size the pure-JS extractor (own inflater, whole file held as
-// base64 + bytes + text) blocks the JS thread and risks running out of
-// memory; the native extractor runs off-thread instead.
-const JS_EXTRACT_MAX_BYTES = 16 * 1024 * 1024;
+// Above this size even the yielding JS extractor would hold too much of
+// the file in memory at once; the native extractor runs off-thread instead
+// (text only, no images). Below it, extraction yields between pages so the
+// UI stays responsive without losing illustrations or layout.
+const JS_EXTRACT_MAX_BYTES = 48 * 1024 * 1024;
 const BASE64_LOOKUP: Int16Array = (() => {
   const table = new Int16Array(128).fill(-1);
   for (let i = 0; i < BASE64_ALPHABET.length; i++) {
@@ -94,7 +95,7 @@ export const importPdf = async (
     await NativeFile.copyFile(uri, cachePath);
     const fileSize = await NativeFile.fileSize(cachePath).catch(() => 0);
 
-    let book: ReturnType<typeof extractPdfBook> | undefined;
+    let book: PdfBook | undefined;
     let jsError: unknown;
     if (fileSize <= JS_EXTRACT_MAX_BYTES) {
       // Read through the native module instead of expo-file-system: a bare
@@ -103,7 +104,9 @@ export const importPdf = async (
         await NativeFile.readFileBase64(cachePath),
       );
       try {
-        book = extractPdfBook(bytes);
+        book = await extractPdfBookAsync(bytes, fraction => {
+          setMeta(meta => ({ ...meta, progress: fraction * 0.5 }));
+        });
       } catch (error) {
         jsError = error;
       }
@@ -178,7 +181,13 @@ export const importPdf = async (
       registerKosyncDocument(novelId, pendingHash);
     }
 
-    const reportProgress = createImportProgressReporter(setMeta);
+    // Extraction already reported the first half of the progress range.
+    const reportProgress = createImportProgressReporter(transformer => {
+      setMeta(meta => {
+        const next = transformer(meta);
+        return { ...next, progress: 0.5 + (next.progress ?? 0) * 0.5 };
+      });
+    });
 
     // Inline illustrations for outline-delimited chapters: write each
     // needed page image once and reference it from the chapter HTML.

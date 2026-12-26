@@ -1,5 +1,6 @@
 import { getString } from '@i18n/translations';
 import {
+  EXPLICIT_HEADING,
   splitTextChapters,
   type LocalTextChapter,
 } from '@services/local/textChapters';
@@ -124,6 +125,11 @@ export const removeRepeatedPageFurniture = (pages: string[]): string[] => {
 const LATIN1_CHUNK = 0x8000;
 export const MAX_PDF_BYTES = 96 * 1024 * 1024;
 const MAX_RANGE_CODES = 65_536;
+
+const yieldToEventLoop = (): Promise<void> =>
+  new Promise(resolve => {
+    setTimeout(resolve, 0);
+  });
 
 const latin1FromBytes = (bytes: Uint8Array): string => {
   let result = '';
@@ -1131,6 +1137,13 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
   let operands: PdfValue[] = [];
   let lastY: number | undefined;
   let fontSize = 12;
+  let lastX: number | undefined;
+  let lineStartX = 0;
+  let lineStartY = 0;
+  let shownChars = 0;
+  let shownSpaces = 0;
+  let charSpacing = 0;
+  let wordSpacing = 0;
 
   const show = (value: PdfValue | undefined): void => {
     if (!value || Array.isArray(value) || typeof value !== 'object') {
@@ -1139,7 +1152,43 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
     if (value.type !== 'string') {
       return;
     }
-    current.push(decodeWithFont(value.bytes, font));
+    const text = decodeWithFont(value.bytes, font);
+    current.push(text);
+    shownChars += text.length;
+    shownSpaces += text.match(/ /g)?.length ?? 0;
+  };
+
+  const flush = (paragraphBreak = false): void => {
+    flushLine(lines, current, paragraphBreak);
+    shownChars = 0;
+    shownSpaces = 0;
+    lastX = undefined;
+  };
+
+  const insertSpaceIfNeeded = (): void => {
+    const last = current[current.length - 1];
+    if (last && !last.endsWith(' ') && !last.endsWith('\n')) {
+      current.push(' ');
+    }
+  };
+
+  const estimatedEndX = (): number | undefined =>
+    lastX === undefined
+      ? undefined
+      : lastX +
+        shownChars * (fontSize * 0.5 + charSpacing) +
+        shownSpaces * wordSpacing;
+
+  const flushForVerticalGap = (gap: number): void => {
+    if (gap > fontSize * 1.9) {
+      if (current.length) {
+        flush(true);
+      } else if (lines.length && lines[lines.length - 1] !== '') {
+        lines.push('');
+      }
+    } else if (current.length) {
+      flush(false);
+    }
   };
 
   while (true) {
@@ -1186,11 +1235,11 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
         show(operands[operands.length - 1]);
         break;
       case "'":
-        flushLine(lines, current);
+        flush();
         show(operands[operands.length - 1]);
         break;
       case '"':
-        flushLine(lines, current);
+        flush();
         show(operands[operands.length - 1]);
         break;
       case 'TJ': {
@@ -1204,6 +1253,8 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
                 current[current.length - 1] !== ' '
               ) {
                 current.push(' ');
+                shownChars++;
+                shownSpaces++;
               }
             } else {
               show(item);
@@ -1213,34 +1264,81 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
         break;
       }
       case 'BT':
-        lastY = undefined;
+        lineStartX = 0;
+        lineStartY = 0;
         break;
-      case 'Td':
-      case 'TD': {
-        const y = operands[operands.length - 1];
-        if (typeof y === 'number' && Math.abs(y) > 0.01) {
-          flushLine(lines, current, Math.abs(y) > fontSize * 1.9);
+      case 'Tc': {
+        const value = operands[operands.length - 1];
+        if (typeof value === 'number') {
+          charSpacing = value;
         }
         break;
       }
+      case 'Tw': {
+        const value = operands[operands.length - 1];
+        if (typeof value === 'number') {
+          wordSpacing = value;
+        }
+        break;
+      }
+      case 'Td':
+      case 'TD': {
+        const tx = operands[operands.length - 2];
+        const ty = operands[operands.length - 1];
+        const newX = lineStartX + (typeof tx === 'number' ? tx : 0);
+        const newY = lineStartY + (typeof ty === 'number' ? ty : 0);
+        const gapY = lastY === undefined ? 0 : Math.abs(newY - lastY);
+        if (gapY > 0.01) {
+          flushForVerticalGap(gapY);
+        } else if (current.length) {
+          const end = estimatedEndX();
+          if (end !== undefined && newX > end + fontSize * 0.35) {
+            insertSpaceIfNeeded();
+          }
+        }
+        lineStartX = newX;
+        lineStartY = newY;
+        lastX = newX;
+        lastY = newY;
+        shownChars = 0;
+        shownSpaces = 0;
+        break;
+      }
       case 'T*':
-        flushLine(lines, current);
+        flush();
         break;
       case 'Tm': {
+        const x = operands[4];
         const y = operands[5];
         if (typeof y === 'number' && lastY !== undefined) {
           const gap = Math.abs(y - lastY);
           if (gap > 0.01) {
-            flushLine(lines, current, gap > fontSize * 1.9);
+            flushForVerticalGap(gap);
+          } else if (current.length) {
+            const end = estimatedEndX();
+            if (
+              typeof x === 'number' &&
+              end !== undefined &&
+              x > end + fontSize * 0.35
+            ) {
+              insertSpaceIfNeeded();
+            }
           }
         }
+        if (typeof x === 'number') {
+          lineStartX = x;
+          lastX = x;
+        }
         if (typeof y === 'number') {
+          lineStartY = y;
           lastY = y;
         }
+        shownChars = 0;
+        shownSpaces = 0;
         break;
       }
       case 'ET':
-        flushLine(lines, current);
+        flush();
         break;
       case 'BI':
         skipInlineImage(content, lexer);
@@ -1251,7 +1349,7 @@ const contentText = (content: string, fonts: Map<string, PdfFont>): string => {
     operands = [];
   }
 
-  flushLine(lines, current);
+  flush();
   return tidy(lines.join('\n'));
 };
 
@@ -1511,10 +1609,83 @@ class PdfFile {
     return parts.join('\n\n');
   }
 
+  async textAsync(): Promise<string> {
+    if (this.pages.length) {
+      return '';
+    }
+    const parts: string[] = [];
+    let streamCount = 0;
+    for (const [number, object] of this.objects) {
+      if (!object.stream) {
+        continue;
+      }
+      const dictionary = this.dictionary(number);
+      if (
+        dictionary?.entries.has('Length1') ||
+        dictionary?.entries.has('ToUnicode') ||
+        this.name(dictionary?.entries.get('Type')) === 'ObjStm' ||
+        this.name(dictionary?.entries.get('Type')) === 'XRef'
+      ) {
+        continue;
+      }
+      const data = this.streamData(number);
+      if (!data) {
+        continue;
+      }
+      const extracted = contentText(latin1FromBytes(data), new Map());
+      if (extracted.trim()) {
+        parts.push(extracted.trim());
+      }
+      streamCount++;
+      if (streamCount % 4 === 0) {
+        await yieldToEventLoop();
+      }
+    }
+    return parts.join('\n\n');
+  }
+
   pagesText(): string[] {
     return this.pages.map(page =>
       this.extractPage(page.dictionary, page.resources).trim(),
     );
+  }
+
+  async pagesTextAsync(
+    onPage?: (done: number, total: number) => void,
+  ): Promise<string[]> {
+    const texts: string[] = [];
+    for (let index = 0; index < this.pages.length; index++) {
+      const page = this.pages[index];
+      texts.push(this.extractPage(page.dictionary, page.resources).trim());
+      onPage?.(index + 1, this.pages.length);
+      if (index % 4 === 3) {
+        await yieldToEventLoop();
+      }
+    }
+    return texts;
+  }
+
+  async pageImagesAsync(
+    onPage?: (done: number, total: number) => void,
+  ): Promise<PdfCoverImage[][]> {
+    const images: PdfCoverImage[][] = [];
+    for (let index = 0; index < this.pages.length; index++) {
+      images.push(
+        this.pageImageCandidates(this.pages[index])
+          .filter(
+            candidate => candidate.width >= 200 || candidate.height >= 200,
+          )
+          .map(candidate => ({
+            bytes: candidate.bytes,
+            extension: candidate.extension,
+          })),
+      );
+      onPage?.(index + 1, this.pages.length);
+      if (index % 4 === 3) {
+        await yieldToEventLoop();
+      }
+    }
+    return images;
   }
 
   /** Bookmarks from the PDF outline, mapped to page indexes. */
@@ -2239,43 +2410,81 @@ export const chunkPdfText = (text: string): PdfChapter[] =>
     partName: count => getString('pdfImport.partName', { count }),
   });
 
-export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
-  if (bytes.length > MAX_PDF_BYTES) {
-    throw new Error(getString('pdfImport.tooLarge'));
-  }
+const startsWithHeadingLine = (text: string): boolean => {
+  const line =
+    text
+      .split('\n')
+      .find(part => part.trim())
+      ?.trim() ?? '';
+  return /^#{1,3}\s+/.test(line) || EXPLICIT_HEADING.test(line);
+};
 
-  const header = latin1FromBytes(bytes.subarray(0, 2048));
-  if (!header.includes('%PDF-')) {
-    throw new Error(getString('pdfImport.invalidPdf'));
+/**
+ * Groups whole pages into ~6000-char parts with page ranges, so the
+ * importer can interleave each page's images. Used when the PDF has no
+ * usable outline; heading-like first lines start a new part and lend it
+ * their name through the shared splitter.
+ */
+const groupPagesIntoChapters = (
+  pageTexts: string[],
+): PdfChapter[] | undefined => {
+  if (!pageTexts.some(text => text.trim())) {
+    return undefined;
   }
-  const trailer = latin1FromBytes(
-    bytes.subarray(Math.max(0, bytes.length - 4096)),
-  );
-  if (trailer.includes('/Encrypt')) {
-    throw new Error(getString('pdfImport.protectedPdf'));
-  }
-
-  const file = new PdfFile(bytes);
-  const book: PdfBook = {
-    title: file.title,
-    author: file.author,
-    pages: file.pageCount,
-    chapters: [],
+  const chapters: PdfChapter[] = [];
+  let currentText = '';
+  let groupStart: number | undefined;
+  let part = 1;
+  const flush = (endPage: number) => {
+    const text = currentText.trim();
+    if (text && groupStart !== undefined) {
+      let name = getString('pdfImport.partName', { count: part });
+      const split = splitTextChapters(text, {
+        partName: count => getString('pdfImport.partName', { count }),
+      });
+      if (
+        split.length === 1 &&
+        split[0].name !== getString('pdfImport.partName', { count: 1 })
+      ) {
+        name = split[0].name;
+      }
+      chapters.push({ name, text, pageStart: groupStart, pageEnd: endPage });
+      part++;
+    }
+    currentText = '';
+    groupStart = undefined;
   };
-  try {
-    book.cover = file.coverImage();
-  } catch {
-    // A broken image must never block importing the text.
-  }
 
-  const outline = file.outline();
-  const pageTexts = removeRepeatedPageFurniture(file.pagesText());
-  book.pageTexts = pageTexts;
-  try {
-    book.pageImages = file.pageImages();
-  } catch {
-    // Images are optional; text import must go on without them.
+  pageTexts.forEach((raw, pageIndex) => {
+    if (groupStart === undefined) {
+      groupStart = pageIndex;
+    }
+    const text = raw.trim();
+    if (!text) {
+      return;
+    }
+    if (
+      currentText &&
+      (startsWithHeadingLine(text) || currentText.length + text.length > 6000)
+    ) {
+      flush(pageIndex);
+      groupStart = pageIndex;
+    }
+    currentText = currentText ? `${currentText}\n\n${text}` : text;
+  });
+  if (groupStart !== undefined) {
+    flush(pageTexts.length);
   }
+  return chapters.length ? chapters : undefined;
+};
+
+const finishPdfBook = (
+  book: PdfBook,
+  file: PdfFile,
+  pageTexts: string[],
+  streamFallback?: string,
+): PdfBook => {
+  const outline = file.outline();
   if (outline.length >= 2) {
     // Real bookmarks delimit the chapters; keep their titles.
     const outlineChapters: PdfChapter[] = [];
@@ -2312,12 +2521,98 @@ export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
     }
   }
 
+  const grouped = groupPagesIntoChapters(pageTexts);
+  if (grouped) {
+    book.chapters = grouped;
+    return book;
+  }
+
   const fallbackText = pageTexts.some(Boolean)
     ? pageTexts.filter(Boolean).join('\n\n')
-    : file.text();
+    : streamFallback ?? file.text();
   book.chapters = splitTextChapters(fallbackText, {
     partName: count => getString('pdfImport.partName', { count }),
     frontMatterName: getString('pdfImport.frontMatter'),
   });
   return book;
+};
+
+const openPdfFile = (bytes: Uint8Array): PdfFile => {
+  if (bytes.length > MAX_PDF_BYTES) {
+    throw new Error(getString('pdfImport.tooLarge'));
+  }
+
+  const header = latin1FromBytes(bytes.subarray(0, 2048));
+  if (!header.includes('%PDF-')) {
+    throw new Error(getString('pdfImport.invalidPdf'));
+  }
+  const trailer = latin1FromBytes(
+    bytes.subarray(Math.max(0, bytes.length - 4096)),
+  );
+  if (trailer.includes('/Encrypt')) {
+    throw new Error(getString('pdfImport.protectedPdf'));
+  }
+  return new PdfFile(bytes);
+};
+
+const baseBook = (file: PdfFile): PdfBook => {
+  const book: PdfBook = {
+    title: file.title,
+    author: file.author,
+    pages: file.pageCount,
+    chapters: [],
+  };
+  try {
+    book.cover = file.coverImage();
+  } catch {
+    // A broken image must never block importing the text.
+  }
+  return book;
+};
+
+export const extractPdfBook = (bytes: Uint8Array): PdfBook => {
+  const file = openPdfFile(bytes);
+  const book = baseBook(file);
+  const pageTexts = removeRepeatedPageFurniture(file.pagesText());
+  book.pageTexts = pageTexts;
+  try {
+    book.pageImages = file.pageImages();
+  } catch {
+    // Images are optional; text import must go on without them.
+  }
+  return finishPdfBook(book, file, pageTexts);
+};
+
+/**
+ * Same book as extractPdfBook, but page extraction yields to the event
+ * loop every few pages so importing a large PDF does not freeze the UI.
+ * `onProgress` receives overall extraction progress from 0 to 1.
+ */
+export const extractPdfBookAsync = async (
+  bytes: Uint8Array,
+  onProgress?: (fraction: number) => void,
+): Promise<PdfBook> => {
+  const file = openPdfFile(bytes);
+  const book = baseBook(file);
+  const rawTexts = await file.pagesTextAsync((done, total) => {
+    if (total > 0) {
+      onProgress?.((done / total) * 0.5);
+    }
+  });
+  const pageTexts = removeRepeatedPageFurniture(rawTexts);
+  book.pageTexts = pageTexts;
+  try {
+    book.pageImages = await file.pageImagesAsync((done, total) => {
+      if (total > 0) {
+        onProgress?.(0.5 + (done / total) * 0.5);
+      }
+    });
+  } catch {
+    // Images are optional; text import must go on without them.
+  }
+  onProgress?.(1);
+  const streamFallback = pageTexts.some(Boolean)
+    ? undefined
+    : await file.textAsync();
+  return finishPdfBook(book, file, pageTexts, streamFallback);
 };

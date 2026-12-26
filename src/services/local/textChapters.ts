@@ -24,7 +24,7 @@ export interface SplitTextChaptersOptions {
 const DEFAULT_CHARS_PER_PART = 6000;
 const MIN_TEXT_LENGTH = 50;
 
-const EXPLICIT_HEADING =
+export const EXPLICIT_HEADING =
   /^(?:cap[ií]tulo|chapter|cap|parte|part|volumen|volume|vol|libro|book|secci[oó]n|section|pr[oó]logo|ep[ií]logo|introducci[oó]n|prefacio|prologue|epilogue|ap[eé]ndice|appendix|interludio|interlude|posfacio|afterword|conclusi[oó]n|conclusion|nota del autor|nota de la autora|nota del autor|author'?s note)\b[:.\s#-]*([0-9]{1,5}|[IVXLCDM]{1,7})?\s*[:.\-]?\s*(.*)$/i;
 
 const DOT_LEADER = /(?:\.\s*){2,}|…{2,}|\.{3,}/;
