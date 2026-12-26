@@ -824,7 +824,8 @@
     },
     "emptyChapterMessage": "<h2>No se pudo cargar el capítulo</h2><p>No se encontró contenido legible. Comprueba el capítulo en WebView; si se carga ahí, <a href='%{reportUrl}'>reporta el problema del complemento</a>.</p><p><a href='%{refreshUrl}'>Actualizar capítulo</a></p><p>Complemento: %{pluginId}<br>Novela: %{novelName}<br>Capítulo: %{chapterName}</p>",
     "finished": "Finalizado",
-    "lookUpText": "Definir",
+    "lookUpText": "Diccionario",
+    "copyText": "Copiar",
     "bookmark": "Marcador",
     "footer": {
       "previous": "Ant.",

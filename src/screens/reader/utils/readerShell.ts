@@ -16,6 +16,7 @@ export type ChapterPayload = {
     removeText: string;
     replaceText: string;
     lookUpText: string;
+    copyText: string;
   };
   nextChapterScreenVisible: boolean;
 };
@@ -43,6 +44,7 @@ export const buildChapterPayload = ({
     removeText: getString('common.remove'),
     replaceText: getString('customCodeSettings.replace'),
     lookUpText: getString('readerScreen.lookUpText'),
+    copyText: getString('readerScreen.copyText'),
   },
   nextChapterScreenVisible,
 });

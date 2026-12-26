@@ -27,6 +27,10 @@ html.no-animation *::after {
   background-color: var(--theme-secondary);
 }
 
+body {
+  -webkit-touch-callout: none;
+}
+
 ::-moz-selection {
   color: var(--theme-onSecondary);
   background-color: var(--theme-secondary);

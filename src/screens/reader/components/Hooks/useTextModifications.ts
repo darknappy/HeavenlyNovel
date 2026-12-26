@@ -1,5 +1,9 @@
+import * as Clipboard from 'expo-clipboard';
+
 import { useChapterReaderSettings } from '@hooks/persisted/useSettings';
+import { getString } from '@i18n/translations';
 import { applyTextModifications } from '@utils/customCode';
+import { showToast } from '@utils/showToast';
 import { useMemo, useState, type RefObject } from 'react';
 import type WebView from 'react-native-webview';
 import type { WebViewPostEvent } from '../WebViewReader';
@@ -84,6 +88,16 @@ export default function useTextModifications(
     if (typeof text !== 'string' || !text.trim()) return;
     if (type === 'lookup') {
       setLookupText(current => current ?? text);
+      return;
+    }
+    if (type === 'copy') {
+      void Clipboard.setStringAsync(text)
+        .then(success => {
+          if (success) {
+            showToast(getString('common.copiedToClipboard', { name: '' }));
+          }
+        })
+        .catch(() => {});
       return;
     }
     if (type !== 'remove' && type !== 'replace') return;

@@ -1,10 +1,20 @@
+import * as Clipboard from 'expo-clipboard';
 import { useChapterReaderSettings } from '@hooks/persisted/useSettings';
 import { act, renderHook } from '@testing-library/react-native';
+import { showToast } from '@utils/showToast';
 import type WebView from 'react-native-webview';
 import useTextModifications from '../useTextModifications';
 
 jest.mock('@hooks/persisted/useSettings', () => ({
   useChapterReaderSettings: jest.fn(),
+}));
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn().mockResolvedValue(true),
+}));
+
+jest.mock('@utils/showToast', () => ({
+  showToast: jest.fn(),
 }));
 
 describe('Reader text actions', () => {
@@ -88,5 +98,22 @@ describe('Reader text actions', () => {
     expect(injectJavaScript).toHaveBeenCalledWith(script);
     expect(result.current.pendingTextAction).toBeNull();
     expect(result.current.replacementText).toBe('');
+  });
+
+  it('copies the selected text to the clipboard', async () => {
+    const { result } = renderHook(() =>
+      useTextModifications('<p>Selected text</p>', webViewRef),
+    );
+
+    await act(async () => {
+      result.current.eventTextAction({
+        type: 'text-action',
+        data: { copy: 'Selected text' },
+      });
+    });
+
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Selected text');
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(result.current.pendingTextAction).toBeNull();
   });
 });

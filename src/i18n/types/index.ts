@@ -711,6 +711,7 @@ export interface StringMap {
   'readerScreen.finished': 'string';
   'readerScreen.loadingNextChapter': 'string';
   'readerScreen.lookUpText': 'string';
+  'readerScreen.copyText': 'string';
   'readerScreen.bookmark': 'string';
   'readerScreen.footer.previous': 'string';
   'readerScreen.footer.next': 'string';

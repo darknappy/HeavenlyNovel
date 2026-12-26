@@ -825,7 +825,8 @@
     "emptyChapterMessage": "<h2>Chapter couldn't be loaded</h2><p>No readable content was found. Check the chapter in WebView; if it loads there, <a href='%{reportUrl}'>report the plugin issue</a>.</p><p><a href='%{refreshUrl}'>Refresh chapter</a></p><p>Plugin: %{pluginId}<br>Novel: %{novelName}<br>Chapter: %{chapterName}</p>",
     "finished": "Finished",
     "loadingNextChapter": "Loading the next chapter…",
-    "lookUpText": "Define",
+    "lookUpText": "Dictionary",
+    "copyText": "Copy",
     "bookmark": "Bookmark",
     "footer": {
       "previous": "Prev",

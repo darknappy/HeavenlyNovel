@@ -2,6 +2,7 @@
 window.textRemover = new (function () {
   let selectionUI = null;
   let isUIActive = false;
+  let selectedTextSnapshot = '';
 
   function createSelectionUI() {
     if (selectionUI) return selectionUI;
@@ -19,22 +20,10 @@ window.textRemover = new (function () {
             if (reader.hidden.val) {
               e.stopPropagation();
             }
-            removeSelectedText();
+            copySelectedText();
           },
         },
-        reader.strings.removeText,
-      ),
-      button(
-        {
-          type: 'button',
-          onclick: e => {
-            if (reader.hidden.val) {
-              e.stopPropagation();
-            }
-            replaceSelectedText();
-          },
-        },
-        reader.strings.replaceText,
+        reader.strings.copyText || 'Copy',
       ),
       button(
         {
@@ -46,7 +35,7 @@ window.textRemover = new (function () {
             lookUpSelectedText();
           },
         },
-        reader.strings.lookUpText || 'Define',
+        reader.strings.lookUpText || 'Dictionary',
       ),
     );
 
@@ -56,6 +45,7 @@ window.textRemover = new (function () {
 
   function showSelectionUI() {
     const ui = createSelectionUI();
+    selectedTextSnapshot = getSelectedText();
 
     // Get selection bounds
     const selection = window.getSelection();
@@ -127,6 +117,11 @@ window.textRemover = new (function () {
     ui.style.opacity = '1';
     ui.style.pointerEvents = 'auto';
     isUIActive = true;
+    // Dismiss Android's native selection toolbar/handles: the captured
+    // snapshot above is all the copy/lookup actions need.
+    setTimeout(() => {
+      window.getSelection()?.removeAllRanges();
+    }, 0);
   }
 
   function hideSelectionUI() {
@@ -135,6 +130,7 @@ window.textRemover = new (function () {
       selectionUI.style.pointerEvents = 'none';
     }
     isUIActive = false;
+    selectedTextSnapshot = '';
   }
 
   function getSelectedText() {
@@ -145,12 +141,12 @@ window.textRemover = new (function () {
     return '';
   }
 
-  function removeSelectedText() {
-    const selectedText = getSelectedText();
+  function copySelectedText() {
+    const selectedText = selectedTextSnapshot || getSelectedText();
     if (selectedText) {
       reader.post({
         type: 'text-action',
-        data: { remove: selectedText },
+        data: { copy: selectedText },
       });
     }
     hideSelectionUI();
@@ -158,7 +154,7 @@ window.textRemover = new (function () {
   }
 
   function lookUpSelectedText() {
-    const selectedText = getSelectedText();
+    const selectedText = selectedTextSnapshot || getSelectedText();
     if (selectedText) {
       reader.post({
         type: 'text-action',
@@ -168,18 +164,13 @@ window.textRemover = new (function () {
     hideSelectionUI();
   }
 
-  function replaceSelectedText() {
-    const selectedText = getSelectedText();
-    if (selectedText) {
-      // For replace, we need user input, so send a different message
-      reader.post({
-        type: 'text-action',
-        data: { replace: selectedText },
-      });
+  // No native long-press menu in the reader (images keep their zoom toggle,
+  // handled by a separate listener in index.js).
+  document.addEventListener('contextmenu', e => {
+    if (!(e.target instanceof HTMLImageElement)) {
+      e.preventDefault();
     }
-    hideSelectionUI();
-    window.getSelection().removeAllRanges();
-  }
+  });
 
   // Handle text selection
   document.addEventListener('selectionchange', function () {
