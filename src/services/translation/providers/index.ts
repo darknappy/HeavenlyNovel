@@ -216,17 +216,41 @@ export const translateTexts = async (
     item => item.part.length,
   );
 
+  // Microsoft accepts a list per request, but only within item limits as
+  // well as character limits; cap both so short paragraphs cannot overflow.
+  const cappedChunks =
+    settings.provider === 'microsoft'
+      ? chunks.flatMap(chunk => {
+          const capped: (typeof chunk)[] = [];
+          for (let start = 0; start < chunk.length; start += 50) {
+            capped.push(chunk.slice(start, start + 50));
+          }
+          return capped;
+        })
+      : chunks;
+
   const translatedParts = new Map<string, string>();
   const chunkTranslations = await mapWithConcurrency(
-    chunks,
+    cappedChunks,
     CONCURRENCY[settings.provider],
-    chunk =>
-      translateBatch(
-        chunk.map(item => item.part),
-        settings,
-      ),
+    async chunk => {
+      const chunkTexts = chunk.map(item => item.part);
+      try {
+        return await translateBatch(chunkTexts, settings);
+      } catch (error) {
+        // Relay: a blocked provider should not lose the chunk when another
+        // keyless provider (Edge/Microsoft) can still take it.
+        if (settings.provider === 'microsoft') {
+          throw error;
+        }
+        return translateBatch(chunkTexts, {
+          ...settings,
+          provider: 'microsoft' as const,
+        });
+      }
+    },
   );
-  chunks.forEach((chunk, chunkIndex) => {
+  cappedChunks.forEach((chunk, chunkIndex) => {
     const translations = chunkTranslations[chunkIndex] ?? [];
     chunk.forEach((item, i) => {
       translatedParts.set(item.key, translations[i] ?? '');

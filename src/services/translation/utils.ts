@@ -49,7 +49,7 @@ export const fetchWithRetry = async (
         ? Number(response.headers?.get?.('retry-after'))
         : Number.NaN;
       const serverWait = Number.isFinite(retryAfter)
-        ? Math.min(Math.max(retryAfter, 0) * 1000, 30_000)
+        ? Math.min(Math.max(retryAfter, 0) * 1000, 10_000)
         : 0;
       await sleep(Math.max(Math.min(8000, 1000 * 2 ** attempt), serverWait));
     }

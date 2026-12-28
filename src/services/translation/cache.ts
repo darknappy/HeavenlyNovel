@@ -6,7 +6,7 @@ import {
 } from './constants';
 import type { TranslationSettings } from './types';
 
-const hashString = (value: string): string => {
+export const hashString = (value: string): string => {
   let hash = 5381;
   for (let i = 0; i < value.length; i++) {
     hash = (hash * 33) ^ value.charCodeAt(i);

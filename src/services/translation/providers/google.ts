@@ -30,13 +30,26 @@ const CLIENTS5_MAX_CHARS = 1200;
  * flight. Without it, parallel chunks burst into 429s and the retry/fallback
  * cascade makes a chapter take minutes; spacing starts is far cheaper.
  */
-const GOOGLE_REQUEST_INTERVAL_MS = 400;
+const GOOGLE_MIN_INTERVAL_MS = 600;
+const GOOGLE_MAX_INTERVAL_MS = 8000;
+let googleIntervalMs = GOOGLE_MIN_INTERVAL_MS;
 let nextGoogleRequestAt = 0;
+let googleRateLimitedUntil = 0;
+let googleCooldownMs = 30_000;
 
 const waitForGoogleSlot = async (): Promise<void> => {
+  if (Date.now() < googleRateLimitedUntil) {
+    const error = new Error('HTTP 429') as Error & {
+      status?: number;
+      cooldown?: boolean;
+    };
+    error.status = 429;
+    error.cooldown = true;
+    throw error;
+  }
   const now = Date.now();
   const start = Math.max(now, nextGoogleRequestAt);
-  nextGoogleRequestAt = start + GOOGLE_REQUEST_INTERVAL_MS;
+  nextGoogleRequestAt = start + googleIntervalMs;
   if (start > now) {
     await new Promise(resolve => {
       setTimeout(resolve, start - now);
@@ -90,6 +103,9 @@ const joinSentences = (rows: unknown): string => {
   return translated;
 };
 
+/** The endpoint answered, but not with one translation per text. */
+class GoogleBatchShapeError extends Error {}
+
 /** Reads one translation per `q`, whichever shape the endpoint answers with. */
 const parseBatch = (data: unknown, expected: number): string[] => {
   const items = Array.isArray(data) ? data : [data];
@@ -108,7 +124,9 @@ const parseBatch = (data: unknown, expected: number): string[] => {
     }
   }
 
-  throw new Error(getString('translationErrors.googleUnexpected'));
+  throw new GoogleBatchShapeError(
+    getString('translationErrors.googleUnexpected'),
+  );
 };
 
 const requestPost = async (
@@ -134,13 +152,18 @@ const requestPost = async (
   });
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       getString('translationErrors.providerStatus', {
         provider: 'Google Translate',
         status: response.status,
       }),
-    );
+    ) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
   }
+  googleIntervalMs = Math.max(GOOGLE_MIN_INTERVAL_MS, googleIntervalMs * 0.98);
+  googleCooldownMs = 30_000;
+  googleRateLimitedUntil = 0;
 
   return parseBatch(await response.json(), texts.length);
 };
@@ -253,14 +276,35 @@ const translateBatch = async (
     } catch {
       // Fall through to the per-paragraph path below.
     }
+    // Rate limits fail fast and arm a cooldown: retrying into a 429 only
+    // deepens it. Shape mismatches are the only failures worth splitting.
+    const status = (postError as { status?: number })?.status;
+    const isRateLimited =
+      status === 429 ||
+      (postError instanceof Error && postError.message.includes('429'));
+    if (isRateLimited) {
+      const wasCooldown = (postError as { cooldown?: boolean })?.cooldown;
+      if (!wasCooldown) {
+        googleRateLimitedUntil = Date.now() + googleCooldownMs;
+        googleCooldownMs = Math.min(300_000, googleCooldownMs * 2);
+        googleIntervalMs = Math.min(
+          GOOGLE_MAX_INTERVAL_MS,
+          Math.max(googleIntervalMs * 2, 1000),
+        );
+      }
+      throw postError;
+    }
     if (texts.length === 1) {
       throw postError instanceof Error
         ? postError
         : new Error(String(postError));
     }
-    // Split the batch in halves instead of one request per paragraph: a
-    // failing batch usually only fails at its size/shape limit, and the
-    // halves either fit or keep splitting down to single texts.
+    // Only a shape mismatch means "this batch did not fit": splitting is
+    // the fix. HTTP/network failures (429 above all) would only multiply
+    // requests and deepen the rate limit, so they fail fast instead.
+    if (!(postError instanceof GoogleBatchShapeError)) {
+      throw postError;
+    }
     const middle = Math.floor(texts.length / 2);
     const [first, second] = await Promise.all([
       translateBatch(texts.slice(0, middle), targetLanguage),

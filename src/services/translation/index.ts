@@ -1,6 +1,10 @@
 import { MMKVStorage } from '@utils/mmkv/mmkv';
 
-import { clearChapterTranslationCache, getTranslationCacheKey } from './cache';
+import {
+  clearChapterTranslationCache,
+  getTranslationCacheKey,
+  hashString,
+} from './cache';
 import { translateHtml } from './html';
 import { clearGoogleTranslationMemory } from './providers/google';
 import type { TranslationSettings } from './types';
@@ -30,6 +34,7 @@ const inFlightTranslations = new Map<string, Promise<string>>();
 
 const translationFlightKey = (
   chapterId: number,
+  html: string,
   settings: TranslationSettings,
 ): string =>
   [
@@ -38,6 +43,7 @@ const translationFlightKey = (
     settings.targetLanguage,
     settings.provider === 'libre' ? settings.libreUrl : '',
     settings.provider === 'gemini' ? settings.geminiModel : '',
+    hashString(html),
   ].join('|');
 
 /**
@@ -50,7 +56,7 @@ export const translateChapterHtml = async (
   html: string,
   settings: TranslationSettings,
 ): Promise<string> => {
-  const key = translationFlightKey(chapterId, settings);
+  const key = translationFlightKey(chapterId, html, settings);
   const existing = inFlightTranslations.get(key);
   if (existing) {
     return existing;
