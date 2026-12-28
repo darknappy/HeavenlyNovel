@@ -68,7 +68,10 @@ import type {
   BackgroundTaskMetadata,
   TaskProgressUpdater,
 } from '@services/backgroundTasks/contracts';
-import { importLocalDocument } from '@services/local/importDocument';
+import {
+  getLocalDocumentKind,
+  importLocalDocument,
+} from '@services/local/importDocument';
 import {
   cleanupEphemeralNovel,
   registerEphemeralNovel,
@@ -302,6 +305,10 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
 
   const openEphemeralDocument = useCallback(
     async (asset: { uri: string; name: string }) => {
+      if (!getLocalDocumentKind(asset.name)) {
+        showToast(getString('localImport.unsupportedFormat'));
+        return;
+      }
       ephemeralCancelledRef.current = false;
       setEphemeralMeta({
         name: asset.name,
@@ -354,8 +361,6 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
         'text/plain',
         'application/rtf',
         'text/rtf',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.oasis.opendocument.text',
         'application/x-mobipocket-ebook',
         'application/vnd.amazon.ebook',
         'application/vnd.amazon.azw3',

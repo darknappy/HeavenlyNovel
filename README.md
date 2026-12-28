@@ -28,7 +28,7 @@ todo en tu móvil y sin cuentas.
   toda la app) se pueden desactivar en Ajustes.
 - **Datos bajo control**: gestor de almacenamiento por tipo, modo ahorro
   (sin imágenes remotas) y medidor mensual con presupuesto.
-- **Documentos**: importación de EPUB, PDF, TXT, DOCX, ODT, RTF, FB2, MOBI/AZW
+- **Documentos**: importación de EPUB, PDF, TXT, RTF, FB2, MOBI/AZW
   y HTML, con capítulos, imágenes en línea y portada automática.
 - **Lector**: marcadores con nota y posición, tiempo restante estimado,
   salto a un capítulo por número, y fuente/velocidad TTS por novela.
@@ -96,7 +96,6 @@ todo en tu móvil y sin cuentas.
 | EPUB       | Espina del libro                    | Tal cual, con su CSS             |
 | PDF        | Outline del documento o encabezados | Ilustraciones en línea + portada |
 | TXT / RTF  | Encabezados o por partes            | —                                |
-| DOCX / ODT | Estilos de título                   | Imágenes del documento           |
 | FB2        | Secciones                           | Portada si la hay                |
 | MOBI / AZW | HTML descomprimido                  | Portada si la hay                |
 | HTML       | Encabezados del documento           | —                                |

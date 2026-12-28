@@ -19,8 +19,6 @@ const ImportBookStep = () => {
         'text/plain',
         'application/rtf',
         'text/rtf',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.oasis.opendocument.text',
         'application/x-mobipocket-ebook',
         'application/vnd.amazon.ebook',
         'application/vnd.amazon.azw3',

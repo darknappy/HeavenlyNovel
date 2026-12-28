@@ -1,91 +1,10 @@
 import {
   htmlToTextBlocks,
-  parseDocxXml,
-  parseDocxXmlAsync,
   parseFb2Xml,
   parseFilenameMetadata,
   parseHtmlDocument,
-  parseOdtXml,
   parseRtf,
 } from '../parseDocument';
-
-describe('parseDocxXml', () => {
-  it('reads paragraphs, heading styles and core metadata', () => {
-    const documentXml = `<?xml version="1.0"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Capítulo 1</w:t></w:r></w:p>
-<w:p><w:r><w:t xml:space="preserve">Había &amp; una vez…</w:t></w:r></w:p>
-<w:p><w:r><w:t>Segundo párrafo con </w:t></w:r><w:r><w:t>texto partido.</w:t></w:r></w:p>
-</w:body></w:document>`;
-    const coreXml = `<?xml version="1.0"?>
-<cp:coreProperties><dc:title>Mi novela</dc:title><dc:creator>Ana</dc:creator></cp:coreProperties>`;
-
-    const book = parseDocxXml(documentXml, coreXml, {
-      rId5: 'media/image1.png',
-    });
-
-    expect(book.title).toBe('Mi novela');
-    expect(book.author).toBe('Ana');
-    expect(book.text).toContain('## Capítulo 1');
-    expect(book.text).toContain('Había & una vez…');
-    expect(book.text).toContain('Segundo párrafo con texto partido.');
-  });
-
-  it('emits an image marker for drawing blips', () => {
-    const documentXml = `<w:document><w:body><w:p><w:r><w:t>Antes</w:t></w:r></w:p><w:p><w:r><w:drawing><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rId5"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></w:drawing></w:r></w:p><w:p><w:r><w:t>Después</w:t></w:r></w:p></w:body></w:document>`;
-
-    const book = parseDocxXml(documentXml, undefined, {
-      rId5: 'media/image1.png',
-    });
-
-    expect(book.text).toContain('[[IMAGE:media/image1.png]]');
-    expect(book.text).toContain('Antes');
-    expect(book.text).toContain('Después');
-  });
-
-  it('async variant yields the same book as the sync parser', async () => {
-    const paragraphs = Array.from(
-      { length: 1200 },
-      (_, index) =>
-        `<w:p><w:r><w:t>Párrafo ${index} con texto.</w:t></w:r></w:p>`,
-    ).join('');
-    const documentXml = `<w:document><w:body>${paragraphs}</w:body></w:document>`;
-
-    await expect(parseDocxXmlAsync(documentXml)).resolves.toEqual(
-      parseDocxXml(documentXml),
-    );
-  });
-});
-
-describe('parseOdtXml', () => {
-  it('reads headings, paragraphs and metadata', () => {
-    const contentXml = `<?xml version="1.0"?>
-<office:document-content xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text>
-<text:h text:outline-level="1">El despertar</text:h>
-<text:p>Primera <text:span>línea</text:span> del libro.</text:p>
-<text:p>Segunda<text:line-break/>parte.</text:p>
-</office:text></office:body></office:document-content>`;
-    const metaXml = `<office:document-meta><office:meta><dc:title>Libro ODT</dc:title><meta:initial-creator>Luis</meta:initial-creator></office:meta></office:document-meta>`;
-
-    const book = parseOdtXml(contentXml, metaXml);
-
-    expect(book.title).toBe('Libro ODT');
-    expect(book.author).toBe('Luis');
-    expect(book.text).toContain('## El despertar');
-    expect(book.text).toContain('Primera línea del libro.');
-    expect(book.text).toContain('Segunda parte.');
-  });
-
-  it('emits an image marker for picture paragraphs', () => {
-    const contentXml = `<office:document-content xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><office:body><office:text><text:p>Antes</text:p><text:p><draw:frame><draw:image xlink:href="Pictures/img1.png"/></draw:frame></text:p><text:p>Después</text:p></office:text></office:body></office:document-content>`;
-
-    const book = parseOdtXml(contentXml);
-
-    expect(book.text).toContain('[[IMAGE:Pictures/img1.png]]');
-    expect(book.text).toContain('Antes');
-    expect(book.text).toContain('Después');
-  });
-});
 
 describe('parseFb2Xml', () => {
   it('reads nested sections with direct paragraphs only', () => {

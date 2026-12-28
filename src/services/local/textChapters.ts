@@ -1,5 +1,5 @@
 /**
- * Splits plain text extracted from a local book file (PDF, TXT, DOCX, MOBI…)
+ * Splits plain text extracted from a local book file (PDF, TXT, MOBI…)
  * into reading chapters.
  *
  * Real books mark their chapters with heading lines ("Capítulo 12: …",

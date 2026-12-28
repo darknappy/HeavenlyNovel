@@ -1322,7 +1322,7 @@
     "pickLanguages": "Pick your reading languages",
     "testSource": "Try a source in your language",
     "importBook": "Import a book you already have",
-    "importBookDescription": "EPUB, PDF, TXT, DOCX, ODT, RTF, FB2 or MOBI files are imported into your library. You can always do it later from the library.",
+    "importBookDescription": "EPUB, PDF, TXT, RTF, FB2 or MOBI files are imported into your library. You can always do it later from the library.",
     "noSourceForLanguages": "No source is available for the selected languages yet. Refresh the source listings or pick more languages."
   },
   "notifications": {

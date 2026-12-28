@@ -1312,7 +1312,7 @@
     "pickLanguages": "Elige tus idiomas de lectura",
     "testSource": "Prueba una fuente en tu idioma",
     "importBook": "Importa un libro que ya tengas",
-    "importBookDescription": "Los archivos EPUB, PDF, TXT, DOCX, ODT, RTF, FB2 o MOBI se importan a tu biblioteca. Siempre puedes hacerlo después desde la biblioteca.",
+    "importBookDescription": "Los archivos EPUB, PDF, TXT, RTF, FB2 o MOBI se importan a tu biblioteca. Siempre puedes hacerlo después desde la biblioteca.",
     "noSourceForLanguages": "Aún no hay ninguna fuente disponible para los idiomas elegidos. Actualiza los listados o elige más idiomas."
   },
   "notifications": {
