@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 
 import * as Clipboard from 'expo-clipboard';
 
@@ -40,8 +40,6 @@ import {
 } from '@components/Skeleton/Skeleton';
 import { ChapterFilterKey } from '@database/constants';
 import { useNovelAction } from '@screens/novel/NovelContext';
-import { useLibraryContext } from '@components/Context/LibraryContext';
-import { NovelCoverImage } from '@components';
 import { useNavigation } from '@react-navigation/native';
 import {
   ButtonGroupSkeleton,
@@ -107,11 +105,7 @@ const NovelInfoHeader = ({
   onDownloadUnread,
   onTranslateNovel,
 }: NovelInfoHeaderProps) => {
-  const {
-    hideBackdrop = false,
-    showNovelRecommendations,
-    showNovelProgress,
-  } = useAppSettings();
+  const { hideBackdrop = false, showNovelProgress } = useAppSettings();
   const navigation = useNavigation<NovelScreenProps['navigation']>();
   const followNovel = useNovelAction('followNovel');
 
@@ -123,8 +117,6 @@ const NovelInfoHeader = ({
     [novel.pluginId],
   );
 
-  const { library: libraryNovels } = useLibraryContext();
-  const library = useMemo(() => libraryNovels ?? [], [libraryNovels]);
   const lastReadPosition = lastRead?.position;
   const progressPercent = useMemo(() => {
     if (lastReadPosition == null || !totalChapters) {
@@ -135,36 +127,6 @@ const NovelInfoHeader = ({
       Math.max(0, Math.round(((lastReadPosition + 1) / totalChapters) * 100)),
     );
   }, [lastReadPosition, totalChapters]);
-
-  const recommendations = useMemo(() => {
-    if (novel.id === 'NO_ID') {
-      return [];
-    }
-    const sourceGenres = new Set(
-      (novel.genres ?? '')
-        .split(',')
-        .map(genre => genre.trim().toLowerCase())
-        .filter(Boolean),
-    );
-    const authorKey = (novel.author ?? '').trim().toLowerCase();
-    return library
-      .filter(item => item.id !== novel.id)
-      .map(item => {
-        const sameAuthor =
-          authorKey && item.author?.trim().toLowerCase() === authorKey;
-        const genreOverlap = (item.genres ?? '')
-          .split(',')
-          .map(genre => genre.trim().toLowerCase())
-          .filter(genre => genre && sourceGenres.has(genre)).length;
-        return { item, score: (sameAuthor ? 2 : 0) + genreOverlap };
-      })
-      .filter(entry => entry.score > 0)
-      .sort(
-        (a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name),
-      )
-      .slice(0, 8)
-      .map(entry => entry.item);
-  }, [library, novel.id, novel.author, novel.genres]);
 
   const coverSource = useMemo(() => {
     const imageRequestInit = getPlugin(novel.pluginId)?.imageRequestInit;
@@ -354,54 +316,6 @@ const NovelInfoHeader = ({
           theme={theme}
         />
       )}
-      {showNovelRecommendations !== false && recommendations.length ? (
-        <View style={styles.recommendations}>
-          <Text
-            style={[
-              styles.recommendationsTitle,
-              { color: theme.onSurfaceVariant },
-            ]}
-          >
-            {getString('novelScreen.youMayAlsoLike')}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.recommendationsRow}
-          >
-            {recommendations.map(item => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={item.name}
-                style={styles.recommendationCard}
-                onPress={() =>
-                  navigation.navigate('ReaderStack', {
-                    screen: 'Novel',
-                    params: item,
-                  })
-                }
-              >
-                <NovelCoverImage
-                  uri={item.cover}
-                  theme={theme}
-                  iconSize={20}
-                  style={styles.recommendationCover}
-                />
-                <Text
-                  style={[
-                    styles.recommendationName,
-                    { color: theme.onSurface },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {item.name}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
       {!novel.isLocal && (onDownloadUnread || onTranslateNovel) ? (
         <View style={styles.primaryActions}>
           {onDownloadUnread ? (
@@ -565,35 +479,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
     width: 180,
-  },
-  recommendationCard: {
-    marginRight: 10,
-    width: 72,
-  },
-  recommendationCover: {
-    borderRadius: 8,
-    height: 108,
-    width: 72,
-  },
-  recommendationName: {
-    fontSize: 11,
-    fontWeight: '600',
-    lineHeight: 14,
-    marginTop: 4,
-  },
-  recommendations: {
-    marginTop: 14,
-    paddingHorizontal: 16,
-  },
-  recommendationsRow: {
-    paddingRight: 6,
-  },
-  recommendationsTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    marginBottom: 8,
-    textTransform: 'uppercase',
   },
   primaryActions: {
     flexDirection: 'row',

@@ -64,7 +64,6 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
     showHistoryTab,
     showUpdatesTab,
     hideBackdrop,
-    showNovelRecommendations,
     showNovelProgress,
     showUpdatesCatchUp,
     useFabForContinueReading,
@@ -341,16 +340,6 @@ const AppearanceSettings = ({ navigation }: AppearanceSettingsScreenProps) => {
             description={getString('appearanceScreen.hideBackdropDescription')}
             value={hideBackdrop}
             onPress={() => setAppSettings({ hideBackdrop: !hideBackdrop })}
-            theme={theme}
-          />
-          <SettingSwitch
-            label={getString('appearanceScreen.showNovelRecommendations')}
-            value={showNovelRecommendations !== false}
-            onPress={() =>
-              setAppSettings({
-                showNovelRecommendations: showNovelRecommendations === false,
-              })
-            }
             theme={theme}
           />
           <SettingSwitch
