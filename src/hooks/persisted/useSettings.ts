@@ -116,8 +116,6 @@ export interface AppSettings {
   dataSaverMode?: boolean;
   /** Monthly mobile-data budget used by the usage meter, in MB. */
   dataBudgetMb?: number;
-  /** Show the local recommendations on the novel page. */
-  showNovelRecommendations?: boolean;
   /** Show the overall-read progress bar on the novel page. */
   showNovelProgress?: boolean;
   /** Show the catch-up summary card on the Updates tab. */

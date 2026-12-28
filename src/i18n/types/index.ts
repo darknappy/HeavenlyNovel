@@ -93,7 +93,6 @@ export interface StringMap {
   'appearanceScreen.theme.yinyang': 'string';
   'appearanceScreen.theme.ePaperDisplay': 'string';
   'appearanceScreen.tabOrder': 'string';
-  'appearanceScreen.showNovelRecommendations': 'string';
   'appearanceScreen.showNovelProgress': 'string';
   'appearanceScreen.showUpdatesCatchUp': 'string';
   'backupScreen.automaticBackupFrequency': 'string';
@@ -650,7 +649,6 @@ export interface StringMap {
   'novelScreen.updatedToast': 'string';
   'novelScreen.downloadShort': 'string';
   'novelScreen.translateShort': 'string';
-  'novelScreen.youMayAlsoLike': 'string';
   'novelScreen.journal': 'string';
   'novelScreen.journalPlaceholder': 'string';
   'readerScreen.bottomSheet.alignCenter': 'string';

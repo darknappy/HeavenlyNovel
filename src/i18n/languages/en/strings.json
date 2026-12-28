@@ -98,7 +98,6 @@
       "ePaperDisplay": "E-paper display"
     },
     "tabOrder": "Tab order",
-    "showNovelRecommendations": "Show 'You may also like' recommendations",
     "showNovelProgress": "Show overall novel progress",
     "showUpdatesCatchUp": "Show catch-up card on Updates"
   },
@@ -759,7 +758,6 @@
     "updatedToast": "Updated %{name}",
     "downloadShort": "Download",
     "translateShort": "Translate all",
-    "youMayAlsoLike": "You may also like",
     "journal": "Reading journal",
     "journalPlaceholder": "Private notes about this novel…"
   },

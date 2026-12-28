@@ -2405,11 +2405,6 @@ class PdfFile {
   }
 }
 
-export const chunkPdfText = (text: string): PdfChapter[] =>
-  splitTextChapters(text, {
-    partName: count => getString('pdfImport.partName', { count }),
-  });
-
 const startsWithHeadingLine = (text: string): boolean => {
   const line =
     text
