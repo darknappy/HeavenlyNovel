@@ -27,11 +27,18 @@ export const insertLocalNovel = async (
   author?: string,
   artist?: string,
   summary?: string,
+  options?: { inLibrary?: boolean },
 ) => {
   const { insertId } = await dbManager.write(async tx => {
     return tx
       .insert(novelSchema)
-      .values({ name, path, pluginId: 'local', inLibrary: true, isLocal: true })
+      .values({
+        name,
+        path,
+        pluginId: 'local',
+        inLibrary: options?.inLibrary ?? true,
+        isLocal: true,
+      })
       .run();
   });
 

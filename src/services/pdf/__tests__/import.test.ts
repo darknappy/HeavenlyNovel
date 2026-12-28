@@ -131,6 +131,9 @@ describe('importPdf', () => {
       'file:///books/mi-novela.pdf',
       undefined,
       'Autora',
+      undefined,
+      undefined,
+      undefined,
     );
     expect(insertLocalHtmlChapter).toHaveBeenCalledWith(
       42,
@@ -166,6 +169,9 @@ describe('importPdf', () => {
       'file:///books/nativa.pdf',
       undefined,
       'Autor nativo',
+      undefined,
+      undefined,
+      undefined,
     );
     expect(insertLocalHtmlChapter).toHaveBeenCalledWith(
       42,
@@ -195,6 +201,9 @@ describe('importPdf', () => {
       'file:///books/grande.pdf',
       undefined,
       'Autor nativo',
+      undefined,
+      undefined,
+      undefined,
     );
     expect(insertLocalHtmlChapter).toHaveBeenCalledWith(
       42,

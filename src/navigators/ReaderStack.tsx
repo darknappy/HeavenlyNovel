@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
@@ -17,6 +17,10 @@ import {
   useChapterReaderSettings,
   useTheme,
 } from '@hooks/persisted';
+import {
+  cleanupEphemeralNovel,
+  isEphemeralNovel,
+} from '@services/local/ephemeralNovels';
 
 const Stack = createNativeStackNavigator<ReaderStackParamList>();
 
@@ -30,6 +34,24 @@ const ReaderStack = ({ route }) => {
   const { theme: readerBackground } = useChapterReaderSettings();
   // eslint-disable-next-line react-hooks/refs
   const routeParams = route?.params ?? params.current;
+
+  // A document opened only to be read (ephemeral novel) is purged when
+  // this stack unmounts, i.e. when the user leaves Novel/Reader entirely.
+  const ephemeralNovelIdRef = useRef<number | undefined>(undefined);
+  if (ephemeralNovelIdRef.current === undefined) {
+    const candidate = routeParams as
+      | { id?: number; novel?: { id?: number } }
+      | undefined;
+    ephemeralNovelIdRef.current = candidate?.novel?.id ?? candidate?.id;
+  }
+  useEffect(() => {
+    return () => {
+      const novelId = ephemeralNovelIdRef.current;
+      if (novelId !== undefined && isEphemeralNovel(novelId)) {
+        void cleanupEphemeralNovel(novelId);
+      }
+    };
+  }, []);
 
   return (
     <NovelContextProvider

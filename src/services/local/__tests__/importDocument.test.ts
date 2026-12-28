@@ -83,6 +83,9 @@ describe('importLocalDocument DOCX', () => {
       'file:///books/mi-novela.docx',
       expect.stringMatching(/\/cover\.png$/),
       'Ana',
+      undefined,
+      undefined,
+      undefined,
     );
     expect(insertLocalRichChapter).toHaveBeenCalledWith(
       42,
@@ -120,6 +123,9 @@ describe('importLocalDocument DOCX', () => {
       'file:///books/mi-novela.docx',
       undefined,
       'Ana',
+      undefined,
+      undefined,
+      undefined,
     );
   });
 });

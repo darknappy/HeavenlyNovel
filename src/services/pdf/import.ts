@@ -84,6 +84,7 @@ export const bytesToBase64 = (bytes: Uint8Array): string => {
 export const importPdf = async (
   { uri, filename }: EpubImportFile,
   setMeta: TaskProgressUpdater,
+  options?: { ephemeral?: boolean },
 ) => {
   setMeta(meta => ({ ...meta, isRunning: true, progress: 0 }));
 
@@ -173,7 +174,15 @@ export const importPdf = async (
       }
     }
 
-    const novelId = await insertLocalNovel(title, uri, coverPath, book.author);
+    const novelId = await insertLocalNovel(
+      title,
+      uri,
+      coverPath,
+      book.author,
+      undefined,
+      undefined,
+      options?.ephemeral ? { inLibrary: false } : undefined,
+    );
     const pendingHash = await NativeFile.md5FirstMegabyte?.(cachePath).catch(
       () => undefined,
     );

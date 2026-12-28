@@ -269,6 +269,7 @@ const importZipDocumentInPlace = async (
 export const importLocalDocument = async (
   { uri, filename }: EpubImportFile,
   setMeta: TaskProgressUpdater,
+  options?: { ephemeral?: boolean },
 ) => {
   const kind = getLocalDocumentKind(filename);
   if (!kind) {
@@ -382,6 +383,9 @@ export const importLocalDocument = async (
       uri,
       coverPath,
       parsed.author || fileMeta.author,
+      undefined,
+      undefined,
+      options?.ephemeral ? { inLibrary: false } : undefined,
     );
     const pendingHash = await NativeFile.md5FirstMegabyte?.(filePath).catch(
       () => undefined,

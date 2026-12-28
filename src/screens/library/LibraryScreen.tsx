@@ -52,7 +52,10 @@ import {
   markAllChaptersRead,
   markAllChaptersUnread,
 } from '@database/queries/ChapterQueries';
-import { removeNovelsFromLibrary } from '@database/queries/NovelQueries';
+import {
+  getNovelById,
+  removeNovelsFromLibrary,
+} from '@database/queries/NovelQueries';
 import SetCategoryModal from '@screens/novel/components/SetCategoriesModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SourceScreenSkeletonLoading from '@screens/browse/loadingAnimation/SourceScreenSkeletonLoading';
@@ -61,6 +64,17 @@ import { LibraryScreenProps } from '@navigators/types';
 import { History, NovelInfo } from '@database/types';
 import * as DocumentPicker from 'expo-document-picker';
 import { backgroundTasks } from '@services/backgroundTasks';
+import type {
+  BackgroundTaskMetadata,
+  TaskProgressUpdater,
+} from '@services/backgroundTasks/contracts';
+import { importLocalDocument } from '@services/local/importDocument';
+import {
+  cleanupEphemeralNovel,
+  registerEphemeralNovel,
+  sweepEphemeralNovels,
+} from '@services/local/ephemeralNovels';
+import { importPdf } from '@services/pdf/import';
 import useImport from '@hooks/persisted/useImport';
 import { ThemeColors } from '@theme/types';
 import { useLibraryContext } from '@components/Context/LibraryContext';
@@ -115,6 +129,21 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   } = useLibraryContext();
 
   const { importNovel } = useImport();
+
+  const [ephemeralOpening, setEphemeralOpening] = useState(false);
+  const [ephemeralMeta, setEphemeralMeta] = useState<BackgroundTaskMetadata>({
+    name: '',
+    isRunning: false,
+    progress: undefined,
+    progressText: undefined,
+  });
+  const ephemeralCancelledRef = useRef(false);
+
+  // Documents opened only to be read in a previous session (app killed
+  // mid-read) must not linger as temporary novels.
+  useEffect(() => {
+    void sweepEphemeralNovels();
+  }, []);
   const {
     reduceAppAnimations = false,
     useLibraryFAB = false,
@@ -271,6 +300,51 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     }
   }, [currentNovels, navigation]);
 
+  const openEphemeralDocument = useCallback(
+    async (asset: { uri: string; name: string }) => {
+      ephemeralCancelledRef.current = false;
+      setEphemeralMeta({
+        name: asset.name,
+        isRunning: true,
+        progress: 0,
+        progressText: undefined,
+      });
+      setEphemeralOpening(true);
+      const updateProgress: TaskProgressUpdater = transformer =>
+        setEphemeralMeta(previous => transformer(previous));
+      try {
+        const file = { uri: asset.uri, filename: asset.name };
+        const novelId = asset.name.toLowerCase().endsWith('.pdf')
+          ? await importPdf(file, updateProgress, { ephemeral: true })
+          : await importLocalDocument(file, updateProgress, {
+              ephemeral: true,
+            });
+        if (ephemeralCancelledRef.current) {
+          await cleanupEphemeralNovel(novelId).catch(() => {});
+          return;
+        }
+        registerEphemeralNovel(novelId);
+        const novel = getNovelById(novelId);
+        if (novel) {
+          navigation.navigate('ReaderStack', {
+            screen: 'Novel',
+            params: novel as unknown as NovelInfo,
+          });
+        }
+      } catch (caught) {
+        if (!ephemeralCancelledRef.current) {
+          showToast(
+            getString('localImport.importFailed'),
+            getErrorMessage(caught),
+          );
+        }
+      } finally {
+        setEphemeralOpening(false);
+      }
+    },
+    [navigation],
+  );
+
   const pickAndImport = useCallback(() => {
     DocumentPicker.getDocumentAsync({
       type: [
@@ -293,8 +367,26 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       ],
       copyToCacheDirectory: false,
       multiple: true,
-    }).then(importNovel);
-  }, [importNovel]);
+    }).then(async result => {
+      if (result.canceled) return;
+      const epubAssets = result.assets.filter(asset =>
+        /\.epub$/i.test(asset.name),
+      );
+      const docAssets = result.assets.filter(
+        asset => !/\.epub$/i.test(asset.name),
+      );
+      if (epubAssets.length) {
+        importNovel({ ...result, assets: epubAssets });
+      }
+      if (docAssets.length === 1 && !epubAssets.length) {
+        // A single document opens straight into the reader and is not
+        // kept in the library.
+        await openEphemeralDocument(docAssets[0]);
+      } else if (docAssets.length) {
+        importNovel({ ...result, assets: docAssets });
+      }
+    });
+  }, [importNovel, openEphemeralDocument]);
 
   const searchLower = useMemo(() => searchText.toLowerCase(), [searchText]);
 
@@ -779,6 +871,40 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
               mode="contained"
               title={getString('common.remove')}
               onPress={() => void deleteSelected()}
+            />
+          </View>
+        </Dialog.Content>
+      </Dialog.Root>
+      <Dialog.Root
+        visible={ephemeralOpening}
+        onDismiss={() => {
+          ephemeralCancelledRef.current = true;
+          setEphemeralOpening(false);
+        }}
+      >
+        <Dialog.Header>
+          <Dialog.Title>{getString('localImport.openingTitle')}</Dialog.Title>
+        </Dialog.Header>
+        <Dialog.Content>
+          <Text style={{ color: theme.onSurfaceVariant, marginBottom: 8 }}>
+            {ephemeralMeta.name}
+          </Text>
+          {ephemeralMeta.progressText ? (
+            <Text style={{ color: theme.onSurfaceVariant, marginBottom: 8 }}>
+              {ephemeralMeta.progressText}
+            </Text>
+          ) : null}
+          <Text style={{ color: theme.onSurfaceVariant, marginBottom: 8 }}>
+            {`${Math.round((ephemeralMeta.progress ?? 0) * 100)}%`}
+          </Text>
+          <View style={styles.dialogActions}>
+            <Button
+              mode="text"
+              title={getString('common.cancel')}
+              onPress={() => {
+                ephemeralCancelledRef.current = true;
+                setEphemeralOpening(false);
+              }}
             />
           </View>
         </Dialog.Content>
