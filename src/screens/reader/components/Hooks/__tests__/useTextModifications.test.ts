@@ -18,7 +18,6 @@ jest.mock('@utils/showToast', () => ({
 }));
 
 describe('Reader text actions', () => {
-  const setChapterReaderSettings = jest.fn();
   const injectJavaScript = jest.fn();
   const webViewRef = {
     current: { injectJavaScript } as unknown as WebView<object>,
@@ -27,77 +26,36 @@ describe('Reader text actions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(useChapterReaderSettings).mockReturnValue({
-      removeText: ['existing removal'],
-      replaceText: { original: 'existing replacement' },
-      setChapterReaderSettings,
+      removeText: [],
+      replaceText: {},
+      setChapterReaderSettings: jest.fn(),
     } as unknown as ReturnType<typeof useChapterReaderSettings>);
   });
 
-  it.each(['remove', 'replace'] as const)(
-    'leaves the chapter and settings untouched when the user cancels %s',
-    type => {
-      const { result } = renderHook(() =>
-        useTextModifications('<p>Selected text</p>', webViewRef),
-      );
-      act(() => {
-        result.current.eventTextAction({
-          type: 'text-action',
-          data: { [type]: 'Selected text' },
-        });
-      });
-
-      expect(result.current.pendingTextAction).toEqual({
-        type,
-        text: 'Selected text',
-      });
-      expect(setChapterReaderSettings).not.toHaveBeenCalled();
-      expect(injectJavaScript).not.toHaveBeenCalled();
-
-      act(() => result.current.dismissTextAction());
-
-      expect(result.current.pendingTextAction).toBeNull();
-      expect(setChapterReaderSettings).not.toHaveBeenCalled();
-      expect(injectJavaScript).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    {
-      type: 'remove',
-      settings: { removeText: ['existing removal', 'Selected text'] },
-      script: 'window.textRemover?.performRemove?.("Selected text"); true;',
-    },
-    {
-      type: 'replace',
-      settings: {
-        replaceText: {
-          original: 'existing replacement',
-          'Selected text': 'New text',
-        },
-      },
-      script:
-        'window.textRemover?.performReplace?.("Selected text", "New text"); true;',
-    },
-  ])('applies $type when the user confirms', ({ type, settings, script }) => {
+  it('opens the dictionary once for a lookup', () => {
     const { result } = renderHook(() =>
       useTextModifications('<p>Selected text</p>', webViewRef),
     );
+
     act(() => {
       result.current.eventTextAction({
         type: 'text-action',
-        data: { [type]: 'Selected text' },
+        data: { lookup: 'Selected text' },
       });
-      if (type === 'replace') result.current.setReplacementText('New text');
+      result.current.eventTextAction({
+        type: 'text-action',
+        data: { lookup: 'Other text' },
+      });
     });
 
-    act(() => result.current.confirmTextAction());
+    expect(result.current.lookupText).toBe('Selected text');
 
-    expect(setChapterReaderSettings).toHaveBeenCalledTimes(1);
-    expect(setChapterReaderSettings).toHaveBeenCalledWith(settings);
-    expect(injectJavaScript).toHaveBeenCalledTimes(1);
-    expect(injectJavaScript).toHaveBeenCalledWith(script);
-    expect(result.current.pendingTextAction).toBeNull();
-    expect(result.current.replacementText).toBe('');
+    act(() => result.current.dismissLookup());
+
+    expect(result.current.lookupText).toBeNull();
+    expect(injectJavaScript).toHaveBeenCalledWith(
+      'window.textRemover?.reset?.(); true;',
+    );
   });
 
   it('copies the selected text to the clipboard', async () => {
@@ -114,6 +72,5 @@ describe('Reader text actions', () => {
 
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Selected text');
     expect(showToast).toHaveBeenCalledTimes(1);
-    expect(result.current.pendingTextAction).toBeNull();
   });
 });

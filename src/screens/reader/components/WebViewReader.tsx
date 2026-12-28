@@ -6,12 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  NativeEventEmitter,
-  NativeModules,
-  StatusBar,
-  StyleSheet,
-} from 'react-native';
+import { NativeEventEmitter, NativeModules, StatusBar } from 'react-native';
 import WebView from 'react-native-webview';
 import * as Linking from 'expo-linking';
 import color from 'color';
@@ -45,8 +40,6 @@ import { DEFAULT_SUPERTONIC_VOICE } from '@services/tts/supertonic';
 import useNovelLinkNavigation from '../hooks/useNovelLinkNavigation';
 import type { TtsSettings } from '@modules/nitro-tts';
 import { ChapterInfo } from '@database/types';
-import { Dialog } from '@components/Dialog';
-import { TextInput } from 'react-native-paper';
 import useCustomCode from './Hooks/useCustomCode';
 import useTextModifications from './Hooks/useTextModifications';
 import { buildTtsQueueFromHtml } from '../utils/ttsQueue';
@@ -349,16 +342,10 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
 
   const {
     html: processedHtml,
-    pendingTextAction,
     lookupText,
     dismissLookup,
-    replacementText,
-    setReplacementText,
-    confirmTextAction,
-    dismissTextAction,
     eventTextAction,
   } = useTextModifications(html, webViewRef);
-  const isRemovingText = pendingTextAction?.type === 'remove';
 
   const [readerSettings, setReaderSettings] = useState(
     () =>
@@ -1252,65 +1239,6 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
         }}
         source={source}
       />
-      <Dialog.Root
-        visible={pendingTextAction !== null}
-        onDismiss={dismissTextAction}
-      >
-        <Dialog.Header>
-          <Dialog.Title>
-            {getString(
-              isRemovingText
-                ? 'customCodeSettings.removeText'
-                : 'common.replaceText',
-            )}
-          </Dialog.Title>
-          {isRemovingText ? (
-            <Dialog.Description>
-              {getString('readerSettings.confirmRemoveText')}
-            </Dialog.Description>
-          ) : null}
-        </Dialog.Header>
-        <Dialog.Content>
-          {isRemovingText ? (
-            <Dialog.Description numberOfLines={4}>
-              {pendingTextAction.text}
-            </Dialog.Description>
-          ) : (
-            <>
-              <TextInput
-                label={getString('common.textToReplace')}
-                value={pendingTextAction?.text ?? ''}
-                editable={false}
-                mode="outlined"
-                style={styles.textInput}
-                theme={{ colors: { background: theme.surface } }}
-              />
-              <TextInput
-                label={getString('common.replaceWith')}
-                value={replacementText}
-                onChangeText={setReplacementText}
-                autoCorrect={false}
-                mode="outlined"
-                style={styles.textInput}
-                theme={{ colors: { background: theme.surface } }}
-              />
-            </>
-          )}
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Dialog.Action onPress={dismissTextAction}>
-            {getString('common.cancel')}
-          </Dialog.Action>
-          <Dialog.Action
-            onPress={confirmTextAction}
-            tone={isRemovingText ? 'danger' : 'primary'}
-          >
-            {getString(
-              isRemovingText ? 'common.remove' : 'customCodeSettings.replace',
-            )}
-          </Dialog.Action>
-        </Dialog.Actions>
-      </Dialog.Root>
       <DictionaryLookupSheet
         visible={lookupText !== null}
         text={lookupText ?? ''}
@@ -1327,9 +1255,5 @@ const WebViewReader: React.FC<WebViewReaderProps> = ({
     </>
   );
 };
-
-const styles = StyleSheet.create({
-  textInput: { marginBottom: 16 },
-});
 
 export default memo(WebViewReader);

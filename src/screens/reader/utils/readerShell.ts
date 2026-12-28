@@ -13,8 +13,6 @@ export type ChapterPayload = {
     loadingNextChapter: string;
     nextChapterLoadFailed: string;
     retry: string;
-    removeText: string;
-    replaceText: string;
     lookUpText: string;
     copyText: string;
   };
@@ -41,8 +39,6 @@ export const buildChapterPayload = ({
     loadingNextChapter: getString('readerScreen.loadingNextChapter'),
     nextChapterLoadFailed: getString('readerScreen.nextChapterLoadFailed'),
     retry: getString('common.retry'),
-    removeText: getString('common.remove'),
-    replaceText: getString('customCodeSettings.replace'),
     lookUpText: getString('readerScreen.lookUpText'),
     copyText: getString('readerScreen.copyText'),
   },

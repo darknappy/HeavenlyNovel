@@ -31,8 +31,6 @@ export interface Reader {
     finished: string;
     nextChapter: string;
     noNextChapter: string;
-    removeText: string;
-    replaceText: string;
     lookUpText: string;
     copyText: string;
   };

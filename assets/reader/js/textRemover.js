@@ -212,38 +212,3 @@ window.textRemover = new (function () {
     window.getSelection()?.removeAllRanges();
   };
 })();
-
-/**
- * Directly replace text in every chapter in the DOM without reloading the
- * WebView. Also updates each chapter's raw HTML so the text-options deriver
- * (bionic reading, paragraph spacing) doesn't re-introduce the old text on its
- * next run.
- */
-window.textRemover.replaceInChapters = function (from, to) {
-  const m = from.match(/^\/(.*)\/([gmiyuvsd]*)$/);
-  let pattern;
-  if (m) {
-    try {
-      pattern = new RegExp(m[1], m[2]);
-    } catch (_e) {
-      return;
-    }
-  }
-  for (const segment of reader.segments) {
-    const html = segment.element.innerHTML;
-    const result = pattern
-      ? html.replace(pattern, to)
-      : html.split(from).join(to);
-    segment.element.innerHTML = result;
-    segment.rawHTML = result;
-    segment.appliedHTML = result;
-  }
-};
-
-window.textRemover.performRemove = function (text) {
-  window.textRemover.replaceInChapters(text, '');
-};
-
-window.textRemover.performReplace = function (from, to) {
-  window.textRemover.replaceInChapters(from, to);
-};

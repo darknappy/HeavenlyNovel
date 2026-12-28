@@ -53,8 +53,8 @@ describe('buildChapterPayload', () => {
     expect(payload.strings).toEqual(
       expect.objectContaining({
         noNextChapter: expect.any(String),
-        removeText: expect.any(String),
-        replaceText: expect.any(String),
+        lookUpText: expect.any(String),
+        copyText: expect.any(String),
       }),
     );
   });
