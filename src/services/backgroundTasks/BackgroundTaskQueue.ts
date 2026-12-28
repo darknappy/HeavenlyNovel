@@ -255,24 +255,48 @@ export class BackgroundTaskQueue {
       return;
     }
 
+    // Download tasks may repeat, but a chapter already queued must not be
+    // fetched twice (library update + manual download, say).
+    let taskToEnqueue = task;
+    if (task.name === 'DOWNLOAD_CHAPTER') {
+      const queuedIds = this.getDownloadIndex().chapterIds;
+      const seen = new Set<number>();
+      const freshChapters = task.data.chapters.filter(chapter => {
+        if (queuedIds.has(chapter.chapterId) || seen.has(chapter.chapterId)) {
+          return false;
+        }
+        seen.add(chapter.chapterId);
+        return true;
+      });
+      if (!freshChapters.length) {
+        return;
+      }
+      if (freshChapters.length !== task.data.chapters.length) {
+        taskToEnqueue = {
+          ...task,
+          data: { ...task.data, chapters: freshChapters },
+        };
+      }
+    }
+
     const pending: QueuedBackgroundTask = {
       id: makeTemporaryId(),
-      task,
+      task: taskToEnqueue,
       state: 'queued',
-      meta: createBackgroundTaskMetadata(task, false),
+      meta: createBackgroundTaskMetadata(taskToEnqueue, false),
     };
     const shouldShowQueuedToast =
-      showQueuedToast && willTaskWaitInQueue(task, current);
+      showQueuedToast && willTaskWaitInQueue(taskToEnqueue, current);
     this.store([...current, pending]);
 
     try {
       const id = await NativeBackgroundTasks.enqueue(
-        task.name,
-        JSON.stringify(task),
+        taskToEnqueue.name,
+        JSON.stringify(taskToEnqueue),
         pending.meta.name,
         pending.meta.progressText || getString('common.preparing'),
-        allowsDuplicateTask(task),
-        getBackgroundTaskQueueName(task),
+        allowsDuplicateTask(taskToEnqueue),
+        getBackgroundTaskQueueName(taskToEnqueue),
       );
       if (this.interruptedTasks.get(pending.id) === 'cancel') {
         this.interruptedTasks.delete(pending.id);

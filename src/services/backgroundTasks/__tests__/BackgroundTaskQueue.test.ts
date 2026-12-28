@@ -148,19 +148,104 @@ describe('BackgroundTaskQueue completion notifications', () => {
       },
     ];
 
-    new BackgroundTaskQueue().enqueue(downloadTask);
+    const queuedTask = {
+      ...downloadTask,
+      data: {
+        ...downloadTask.data,
+        chapters: [{ chapterId: 8, chapterName: 'Chapter 8' }],
+      },
+    };
+
+    new BackgroundTaskQueue().enqueue(queuedTask);
     await Promise.resolve();
     await Promise.resolve();
 
     expect(NativeBackgroundTasks.enqueue).toHaveBeenCalledWith(
-      downloadTask.name,
-      JSON.stringify(downloadTask),
+      queuedTask.name,
+      JSON.stringify(queuedTask),
       'Download: Example Novel',
-      'Chapter 7',
+      'Chapter 8',
       true,
       'lnreader-background-task:download:source-a',
     );
     expect(showToast).toHaveBeenCalledWith('Download: Example Novel queued');
+  });
+
+  it('does not enqueue chapters that are already queued for download', async () => {
+    const downloadTask = {
+      name: 'DOWNLOAD_CHAPTER' as const,
+      data: {
+        novelName: 'Example Novel',
+        novelId: 42,
+        pluginId: 'source-a',
+        chapters: [{ chapterId: 7, chapterName: 'Chapter 7' }],
+      },
+    };
+    mockStoredTasks = [
+      {
+        id: 'existing-task',
+        task: downloadTask,
+        state: 'running',
+        meta: {
+          name: 'Download: Example Novel',
+          isRunning: true,
+          progress: undefined,
+          progressText: undefined,
+        },
+      },
+    ];
+
+    new BackgroundTaskQueue().enqueue(downloadTask);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(NativeBackgroundTasks.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('enqueues only the download chapters that are not already queued', async () => {
+    const existingTask = {
+      name: 'DOWNLOAD_CHAPTER' as const,
+      data: {
+        novelName: 'Example Novel',
+        novelId: 42,
+        pluginId: 'source-a',
+        chapters: [{ chapterId: 7, chapterName: 'Chapter 7' }],
+      },
+    };
+    mockStoredTasks = [
+      {
+        id: 'existing-task',
+        task: existingTask,
+        state: 'queued',
+        meta: {
+          name: 'Download: Example Novel',
+          isRunning: false,
+          progress: undefined,
+          progressText: undefined,
+        },
+      },
+    ];
+
+    new BackgroundTaskQueue().enqueue({
+      ...existingTask,
+      data: {
+        ...existingTask.data,
+        chapters: [
+          { chapterId: 7, chapterName: 'Chapter 7' },
+          { chapterId: 8, chapterName: 'Chapter 8' },
+        ],
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(NativeBackgroundTasks.enqueue).toHaveBeenCalledTimes(1);
+    const payload = JSON.parse(
+      jest.mocked(NativeBackgroundTasks.enqueue).mock.calls[0][1],
+    );
+    expect(payload.data.chapters).toEqual([
+      { chapterId: 8, chapterName: 'Chapter 8' },
+    ]);
   });
 
   it('does not show queued feedback when the task can start immediately', async () => {

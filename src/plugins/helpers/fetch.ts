@@ -44,7 +44,31 @@ export const fetchApi = async (
   init?: FetchInit,
 ): Promise<Response> => {
   init = makeInit(init);
-  return await fetch(url, init);
+  // A caller-provided signal owns cancellation: pass it through untouched.
+  if ((init as RequestInit | undefined)?.signal) {
+    return await fetch(url, init);
+  }
+  const method = (init?.method || 'GET').toUpperCase();
+  const attempts = method === 'GET' || method === 'HEAD' ? 2 : 1;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 >= attempts) {
+        throw error;
+      }
+      await new Promise(resolve => {
+        setTimeout(resolve, 500);
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError;
 };
 
 const FILE_READER_PREFIX_LENGTH = 'data:application/octet-stream;base64,'
@@ -79,7 +103,7 @@ export const fetchText = async (
 ): Promise<string> => {
   init = makeInit(init);
   try {
-    const res = await fetch(url, init);
+    const res = await fetchApi(url, init);
     if (!res.ok) {
       throw new Error();
     }
