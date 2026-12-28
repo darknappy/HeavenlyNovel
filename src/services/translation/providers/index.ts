@@ -15,7 +15,7 @@ const CHUNK_SIZES: Record<TranslationSettings['provider'], number> = {
   google: 3600,
   libre: 4000,
   gemini: 12000,
-  microsoft: 4000,
+  microsoft: 8000,
 };
 
 /**

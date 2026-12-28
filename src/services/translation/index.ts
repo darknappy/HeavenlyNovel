@@ -26,7 +26,47 @@ export type {
   TranslationTargetLanguage,
 } from './types';
 
+const inFlightTranslations = new Map<string, Promise<string>>();
+
+const translationFlightKey = (
+  chapterId: number,
+  settings: TranslationSettings,
+): string =>
+  [
+    chapterId,
+    settings.provider,
+    settings.targetLanguage,
+    settings.provider === 'libre' ? settings.libreUrl : '',
+    settings.provider === 'gemini' ? settings.geminiModel : '',
+  ].join('|');
+
+/**
+ * Concurrent requests for the same chapter (reader preload plus a
+ * background translation task, say) share one provider call instead of
+ * each missing the cache and hitting the provider twice.
+ */
 export const translateChapterHtml = async (
+  chapterId: number,
+  html: string,
+  settings: TranslationSettings,
+): Promise<string> => {
+  const key = translationFlightKey(chapterId, settings);
+  const existing = inFlightTranslations.get(key);
+  if (existing) {
+    return existing;
+  }
+  const promise = translateChapterHtmlUncached(chapterId, html, settings);
+  inFlightTranslations.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    if (inFlightTranslations.get(key) === promise) {
+      inFlightTranslations.delete(key);
+    }
+  }
+};
+
+const translateChapterHtmlUncached = async (
   chapterId: number,
   html: string,
   settings: TranslationSettings,

@@ -30,12 +30,13 @@ export const fetchWithRetry = async (
   url: string,
   init: RequestInit = {},
   timeoutMs = DEFAULT_TIMEOUT_MS,
-  retries = 3,
+  retries = 2,
 ): Promise<Response> => {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    let response: Response | undefined;
     try {
-      const response = await fetchWithTimeout(url, init, timeoutMs);
+      response = await fetchWithTimeout(url, init, timeoutMs);
       if (response.ok || !RETRYABLE_STATUSES.has(response.status)) {
         return response;
       }
@@ -44,7 +45,13 @@ export const fetchWithRetry = async (
       lastError = error;
     }
     if (attempt < retries) {
-      await sleep(Math.min(8000, 1000 * 2 ** attempt));
+      const retryAfter = response
+        ? Number(response.headers?.get?.('retry-after'))
+        : Number.NaN;
+      const serverWait = Number.isFinite(retryAfter)
+        ? Math.min(Math.max(retryAfter, 0) * 1000, 30_000)
+        : 0;
+      await sleep(Math.max(Math.min(8000, 1000 * 2 ** attempt), serverWait));
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));

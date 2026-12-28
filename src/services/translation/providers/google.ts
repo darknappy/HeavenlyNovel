@@ -25,6 +25,25 @@ const memory = new Map<string, string>();
 /** Longest a fallback GET URL is allowed to grow before using POST singles. */
 const CLIENTS5_MAX_CHARS = 1200;
 
+/**
+ * Minimum spacing between Google request starts, shared by every batch in
+ * flight. Without it, parallel chunks burst into 429s and the retry/fallback
+ * cascade makes a chapter take minutes; spacing starts is far cheaper.
+ */
+const GOOGLE_REQUEST_INTERVAL_MS = 400;
+let nextGoogleRequestAt = 0;
+
+const waitForGoogleSlot = async (): Promise<void> => {
+  const now = Date.now();
+  const start = Math.max(now, nextGoogleRequestAt);
+  nextGoogleRequestAt = start + GOOGLE_REQUEST_INTERVAL_MS;
+  if (start > now) {
+    await new Promise(resolve => {
+      setTimeout(resolve, start - now);
+    });
+  }
+};
+
 const memoryKey = (text: string, targetLanguage: string) =>
   `${targetLanguage}|${text
     .replace(/\u00a0/g, ' ')
@@ -96,6 +115,7 @@ const requestPost = async (
   texts: string[],
   targetLanguage: string,
 ): Promise<string[]> => {
+  await waitForGoogleSlot();
   const form = new URLSearchParams({
     client: 'gtx',
     sl: 'auto',
@@ -154,6 +174,7 @@ const requestClients5 = async (
   texts: string[],
   targetLanguage: string,
 ): Promise<string[]> => {
+  await waitForGoogleSlot();
   const params = new URLSearchParams({
     client: 'dict-chrome-ex',
     sl: 'auto',
@@ -187,64 +208,6 @@ const requestClients5 = async (
   }
 
   return translations;
-};
-
-const requestGoogleApi = async (
-  text: string,
-  targetLanguage: string,
-): Promise<string> => {
-  const params = new URLSearchParams({
-    client: 'gtx',
-    sl: 'auto',
-    tl: targetLanguage,
-    dt: 't',
-  });
-  params.append('q', text);
-
-  const response = await fetchWithRetry(POST_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-      'User-Agent': USER_AGENT,
-    },
-    body: params.toString(),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      getString('translationErrors.providerStatus', {
-        provider: 'Google Translate',
-        status: response.status,
-      }),
-    );
-  }
-
-  const [translated] = parseBatch(await response.json(), 1);
-  if (!translated.trim()) {
-    throw new Error(
-      getString('translationErrors.emptyTranslation', {
-        provider: 'Google Translate',
-      }),
-    );
-  }
-  return translated;
-};
-
-const translateWithGoogleApi = async (
-  text: string,
-  targetLanguage: string,
-): Promise<string> => {
-  try {
-    return await requestGoogleApi(text, targetLanguage);
-  } catch (error) {
-    // Rate limits are the usual failure; one retry after a short pause is
-    // enough without slowing down normal loads.
-    if (error instanceof Error && error.message.includes('429')) {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      return requestGoogleApi(text, targetLanguage);
-    }
-    throw error;
-  }
 };
 
 /** Splits texts into the largest batches the endpoint accepts. */
@@ -295,11 +258,15 @@ const translateBatch = async (
         ? postError
         : new Error(String(postError));
     }
-    const translations: string[] = [];
-    for (const text of texts) {
-      translations.push(await translateWithGoogleApi(text, targetLanguage));
-    }
-    return translations;
+    // Split the batch in halves instead of one request per paragraph: a
+    // failing batch usually only fails at its size/shape limit, and the
+    // halves either fit or keep splitting down to single texts.
+    const middle = Math.floor(texts.length / 2);
+    const [first, second] = await Promise.all([
+      translateBatch(texts.slice(0, middle), targetLanguage),
+      translateBatch(texts.slice(middle), targetLanguage),
+    ]);
+    return [...first, ...second];
   }
 };
 
