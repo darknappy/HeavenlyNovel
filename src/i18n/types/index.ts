@@ -1355,6 +1355,7 @@ export interface StringMap {
   'localImport.noText': 'string';
   'localImport.corruptFile': 'string';
   'localImport.encryptedBook': 'string';
+  'localImport.openingTitle': 'string';
   'sync.remoteProgressTitle': 'string';
   'sync.remoteProgressMessage': 'string';
   'sync.resumeFromRemote': 'string';

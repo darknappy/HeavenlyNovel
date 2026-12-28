@@ -1667,7 +1667,8 @@
     "importFailed": "Import failed",
     "noText": "No readable text was found in this file",
     "corruptFile": "This file could not be read",
-    "encryptedBook": "This book is protected and cannot be imported"
+    "encryptedBook": "This book is protected and cannot be imported",
+    "openingTitle": "Opening document…"
   },
   "sync": {
     "remoteProgressTitle": "Progress on another device",

@@ -1667,7 +1667,8 @@
     "importFailed": "Error al importar",
     "noText": "No se ha encontrado texto legible en este archivo",
     "corruptFile": "No se ha podido leer este archivo",
-    "encryptedBook": "Este libro está protegido y no se puede importar"
+    "encryptedBook": "Este libro está protegido y no se puede importar",
+    "openingTitle": "Abriendo documento…"
   },
   "sync": {
     "remoteProgressTitle": "Progreso en otro dispositivo",
