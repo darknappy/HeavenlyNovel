@@ -96,12 +96,25 @@ class NativeShareReceiverModule : Module() {
     return intent.getStringExtra(Intent.EXTRA_TEXT)
   }
 
+  private fun displayName(uri: Uri): String? {
+    if (uri.scheme != "content") return null
+    return try {
+      requireNotNull(appContext.reactContext).contentResolver.query(
+        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+      )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    } catch (e: Exception) {
+      null
+    }
+  }
+
   private fun takeBookUri(intent: Intent?): String? {
     if (intent?.action != Intent.ACTION_VIEW) return null
     val uri = intent.data ?: return null
     if (uri.scheme != "content" && uri.scheme != "file") return null
     val type = intent.resolveType(requireNotNull(appContext.reactContext).contentResolver)
-    val path = uri.lastPathSegment?.lowercase()
+    // content:// segment ids carry no filename, and many providers report
+    // octet-stream: the display name is the reliable extension source.
+    val path = (displayName(uri) ?: uri.lastPathSegment)?.lowercase()
     val isBook = type == "application/epub+zip" ||
       type == "application/epub" ||
       type == "application/pdf" ||

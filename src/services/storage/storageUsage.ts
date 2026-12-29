@@ -1,4 +1,8 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { and, eq, sql } from 'drizzle-orm';
+
+import { dbManager } from '@database/db';
+import { chapterSchema, novelSchema } from '@database/schema';
 
 import { TRANSLATION_CACHE_PREFIX } from '@services/translation/constants';
 import { estimateTextBytes } from '@services/dataUsage';
@@ -111,6 +115,31 @@ export const computeStorageUsage = async (): Promise<
     translations: translationCacheSize(),
     audiobooks,
   };
+
+  // The file count must agree with the Downloads screen, which lists
+  // downloaded chapters of library novels from the database; orphan
+  // folders left by partial purges would otherwise inflate it.
+  try {
+    const row = await dbManager
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(chapterSchema)
+      .innerJoin(novelSchema, eq(chapterSchema.novelId, novelSchema.id))
+      .where(
+        and(
+          eq(chapterSchema.isDownloaded, true),
+          eq(novelSchema.inLibrary, true),
+        ),
+      )
+      .get();
+    if (row) {
+      categories.downloadedChapters = {
+        ...categories.downloadedChapters,
+        files: row.count,
+      };
+    }
+  } catch {
+    // Keep the on-disk count if the database cannot be read.
+  }
 
   return (Object.keys(categories) as StorageCategoryKey[]).map(key => ({
     key,

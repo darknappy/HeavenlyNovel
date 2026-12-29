@@ -44,6 +44,8 @@ const NButton = ({
       style={styles.buttonContainer}
     >
       <Pressable
+        accessibilityLabel={label}
+        accessibilityRole="button"
         android_ripple={{ color: theme.rippleColor }}
         onPress={onPress}
         onLongPress={onLongPress}
@@ -54,7 +56,10 @@ const NButton = ({
           color={color ?? theme.outline}
           size={24}
         />
-        <Text style={[styles.buttonLabel, { color: color ?? theme.outline }]}>
+        <Text
+          numberOfLines={2}
+          style={[styles.buttonLabel, { color: color ?? theme.outline }]}
+        >
           {label}
         </Text>
       </Pressable>
@@ -226,7 +231,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   buttonLabel: {
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: 11,
     marginTop: 4,
     textAlign: 'center',
   },

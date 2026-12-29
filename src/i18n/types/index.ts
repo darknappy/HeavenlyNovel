@@ -104,6 +104,7 @@ export interface StringMap {
   'backupScreen.automaticBackupEvery2Days': 'string';
   'backupScreen.automaticBackupWeekly': 'string';
   'backupScreen.automaticBackupLocation': 'string';
+  'backupScreen.automaticBackupLocationUnset': 'string';
   'backupScreen.automaticBackupContents': 'string';
   'backupScreen.automaticBackupContentsDescription': 'string';
   'backupScreen.lastAutomaticBackup': 'string';
@@ -207,6 +208,11 @@ export interface StringMap {
   'browseScreen.discover': 'string';
   'browseScreen.editPluginSetting': 'string';
   'browseScreen.globalSearch': 'string';
+  'browseScreen.searchAniList': 'string';
+  'browseScreen.searchMyAnimeList': 'string';
+  'browseScreen.loginRequired': 'string';
+  'browseScreen.loginToAniList': 'string';
+  'browseScreen.pluginsHiddenByLanguage': 'string';
   'browseScreen.installPlugin': 'string';
   'browseScreen.installFailed': 'string';
   'browseScreen.installed': 'string';
@@ -305,6 +311,7 @@ export interface StringMap {
   'common.add': 'string';
   'common.all': 'string';
   'common.back': 'string';
+  'common.fastScroll': 'string';
   'common.backup': 'string';
   'common.cancel': 'string';
   'common.categories': 'string';
@@ -1242,6 +1249,8 @@ export interface StringMap {
   'translationSettings.serverUrl': 'string';
   'translationSettings.apiKeyOptional': 'string';
   'translationSettings.geminiApiKey': 'string';
+  'translationSettings.requestsPerMinute': 'string';
+  'translationSettings.dailyRequestLimit': 'string';
   'translationSettings.microsoftApiKeyOptional': 'string';
   'translationSettings.libreInfo': 'string';
   'translationSettings.geminiInfo': 'string';
@@ -1338,6 +1347,7 @@ export interface StringMap {
   'translationErrors.providerStatus': 'string';
   'translationErrors.emptyTranslation': 'string';
   'translationErrors.missingGeminiKey': 'string';
+  'translationErrors.dailyLimitReached': 'string';
   'translationErrors.missingLibreUrl': 'string';
   'translationErrors.geminiNotJson': 'string';
   'translationErrors.geminiInvalidList': 'string';

@@ -59,6 +59,24 @@ const BackupSettings = ({ navigation }: BackupSettingsScreenProps) => {
     intervalHours: AutomaticBackupInterval,
   ) => {
     try {
+      // Without a user-picked folder, backups land in app-specific
+      // storage that Android deletes on uninstall: ask for a folder first.
+      if (intervalHours !== 0 && !automaticBackupDirectoryUri) {
+        let directory: Awaited<ReturnType<typeof NativeFile.pickDirectory>>;
+        try {
+          directory = await NativeFile.pickDirectory();
+        } catch {
+          return;
+        }
+        await configureAutomaticBackups(intervalHours, directory.uri);
+        setAppSettings({
+          automaticBackupIntervalHours: intervalHours,
+          automaticBackupDirectoryName: directory.name,
+          automaticBackupDirectoryUri: directory.uri,
+        });
+        automaticBackupDialog.setFalse();
+        return;
+      }
       await configureAutomaticBackups(
         intervalHours,
         automaticBackupDirectoryUri,
@@ -212,7 +230,7 @@ const BackupSettings = ({ navigation }: BackupSettingsScreenProps) => {
             title={getString('backupScreen.automaticBackupLocation')}
             description={
               automaticBackupDirectoryName ??
-              `${NativeFile.ExternalDirectoryPath}/Backups`
+              getString('backupScreen.automaticBackupLocationUnset')
             }
             onPress={selectAutomaticBackupDirectory}
             theme={theme}

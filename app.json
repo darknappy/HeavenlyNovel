@@ -91,6 +91,22 @@
             },
             {
               "mimeType": "application/pdf"
+            },
+            {
+              "scheme": "content",
+              "pathPattern": ".*\\.epub"
+            },
+            {
+              "scheme": "content",
+              "pathPattern": ".*\\.pdf"
+            },
+            {
+              "scheme": "file",
+              "pathPattern": ".*\\.epub"
+            },
+            {
+              "scheme": "file",
+              "pathPattern": ".*\\.pdf"
             }
           ]
         },

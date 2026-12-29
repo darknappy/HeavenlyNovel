@@ -13,6 +13,7 @@ import { ErrorView } from '@components/ErrorView/ErrorView';
 import { SafeAreaView, SearchbarV2 } from '@components';
 
 import { showToast } from '@utils/showToast';
+import { getString } from '@i18n/translations';
 import DiscoverNovelCard from './DiscoverNovelCard';
 import { useTheme, useTracker } from '@hooks/persisted';
 import TrackerLoading from '../loadingAnimation/TrackerLoading';
@@ -95,7 +96,7 @@ const BrowseALScreen = ({ navigation }: BrowseALScreenProps) => {
       try {
         if (!tracker) {
           setLoading(false);
-          setError('Please login!');
+          setError(getString('browseScreen.loginRequired'));
           return;
         }
         const { data } = await queryAniList(
@@ -166,29 +167,43 @@ const BrowseALScreen = ({ navigation }: BrowseALScreenProps) => {
   const ListEmptyComponent = useCallback(
     () => (
       <ErrorView
-        errorName={error || 'No results found'}
-        actions={[
-          {
-            name: 'Retry',
-            onPress: () => {
-              setLoading(true);
-              setError(undefined);
-              searchAniList(true);
-            },
-            icon: 'reload',
-          },
-        ]}
+        errorName={error || getString('sourceScreen.noResultsFound')}
+        actions={
+          tracker
+            ? [
+                {
+                  name: getString('common.retry'),
+                  onPress: () => {
+                    setLoading(true);
+                    setError(undefined);
+                    searchAniList(true);
+                  },
+                  icon: 'reload',
+                },
+              ]
+            : [
+                {
+                  name: getString('browseScreen.loginToAniList'),
+                  onPress: () =>
+                    navigation.navigate('MoreStack', {
+                      screen: 'SettingsStack',
+                      params: { screen: 'TrackerSettings' },
+                    }),
+                  icon: 'login',
+                },
+              ]
+        }
         theme={theme}
       />
     ),
-    [error, searchAniList, theme],
+    [error, navigation, searchAniList, theme, tracker],
   );
 
   return (
     <SafeAreaView>
       <SearchbarV2
         theme={theme}
-        placeholder="Search AniList"
+        placeholder={getString('browseScreen.searchAniList')}
         leftIcon="arrow-left"
         handleBackAction={() => navigation.goBack()}
         searchText={searchText}

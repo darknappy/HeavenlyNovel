@@ -274,6 +274,10 @@ const PluginsTabContent = memo(
         : 0;
     const showEmptyAvailableNotice =
       entries.length > 0 && !hasAvailableData && !autoRefreshing && !refreshing;
+    const noAvailableDueLanguage =
+      installedPlugins.length > 0 &&
+      rawAvailablePlugins.length > 0 &&
+      availablePlugins.length === 0;
 
     const openRepositories = useCallback(
       () =>
@@ -497,6 +501,8 @@ const PluginsTabContent = memo(
               description={
                 searchText.trim()
                   ? getString('browseScreen.noSearchResults')
+                  : noAvailableDueLanguage
+                  ? getString('browseScreen.pluginsHiddenByLanguage')
                   : getString('browseScreen.noPlugins')
               }
               actions={

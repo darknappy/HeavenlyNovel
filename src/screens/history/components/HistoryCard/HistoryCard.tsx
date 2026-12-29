@@ -80,8 +80,9 @@ const HistoryCard: React.FC<HistoryCardProps> = ({ history, onRemove }) => {
             numberOfLines={1}
             style={[styles.meta, { color: theme.onSurfaceVariant }]}
           >
-            {`${getString('historyScreen.chapter')} ${
-              history.chapterNumber
+            {`${
+              history.name ||
+              `${getString('historyScreen.chapter')} ${history.chapterNumber}`
             } • ${dayjs(history.readTime).format('LT').toUpperCase()}` +
               `${
                 history.progress && history.progress > 0

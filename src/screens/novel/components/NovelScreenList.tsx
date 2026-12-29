@@ -420,6 +420,7 @@ const NovelScreenList = ({
           saveNovelCover={saveNovelCover}
           theme={theme}
           totalChapters={batchInformation.totalChapters}
+          readChapters={listChapters.filter(chapter => !chapter.unread).length}
           trackerSheetRef={trackerSheetRef}
           onDownloadUnread={onDownloadUnread}
           onTranslateNovel={onTranslateNovel}
@@ -445,6 +446,7 @@ const NovelScreenList = ({
       saveNovelCover,
       theme,
       batchInformation.totalChapters,
+      listChapters,
       paginationControl,
       showSkeleton,
       onDownloadUnread,

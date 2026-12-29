@@ -1948,6 +1948,7 @@ const styles = StyleSheet.create({
   },
   barColumn: {
     flex: 1,
+    height: 96,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
@@ -1962,7 +1963,10 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     fontSize: 11,
+    height: 16,
     marginTop: 6,
+    overflow: 'hidden',
+    textAlign: 'center',
   },
   goalRow: {
     flexDirection: 'row',

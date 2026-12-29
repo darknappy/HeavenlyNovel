@@ -386,6 +386,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   novelInfo: {
+    flexShrink: 1,
     fontSize: 14,
   },
   novelInfoContainer: {

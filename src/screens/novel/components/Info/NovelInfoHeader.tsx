@@ -62,6 +62,7 @@ interface NovelInfoHeaderProps {
   saveNovelCover: () => Promise<void>;
   theme: ThemeColors;
   totalChapters?: number;
+  readChapters?: number;
   trackerSheetRef: React.RefObject<BottomSheetRef | null>;
   onDownloadUnread?: () => void;
   onTranslateNovel?: () => void;
@@ -101,6 +102,7 @@ const NovelInfoHeader = ({
   saveNovelCover,
   theme,
   totalChapters,
+  readChapters,
   trackerSheetRef,
   onDownloadUnread,
   onTranslateNovel,
@@ -119,14 +121,25 @@ const NovelInfoHeader = ({
 
   const lastReadPosition = lastRead?.position;
   const progressPercent = useMemo(() => {
-    if (lastReadPosition == null || !totalChapters) {
+    if (!totalChapters) {
+      return undefined;
+    }
+    // Progress is chapters actually read, not the last opened chapter's
+    // position (opening a late chapter first would fake most of the book).
+    if (readChapters !== undefined) {
+      return Math.min(
+        100,
+        Math.max(0, Math.round((readChapters / totalChapters) * 100)),
+      );
+    }
+    if (lastReadPosition == null) {
       return undefined;
     }
     return Math.min(
       100,
       Math.max(0, Math.round(((lastReadPosition + 1) / totalChapters) * 100)),
     );
-  }, [lastReadPosition, totalChapters]);
+  }, [readChapters, lastReadPosition, totalChapters]);
 
   const coverSource = useMemo(() => {
     const imageRequestInit = getPlugin(novel.pluginId)?.imageRequestInit;
@@ -384,7 +397,7 @@ const NovelInfoHeader = ({
         <>
           <NovelSummary
             summary={novel.summary || getString('novelScreen.noSummary')}
-            isExpanded={!novel.inLibrary}
+            isExpanded={false}
             theme={theme}
           />
           {novel.genres ? (
