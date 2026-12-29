@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '@hooks/persisted';
+import { getString } from '@i18n/translations';
 import type { FastScrollMetrics } from './useFastScrollMetrics';
 import { getScrollProgress, progressToIndex } from './fastScrollMath';
 import { type MeasurableList, PendingScrub } from './PendingScrub';
@@ -541,6 +542,9 @@ const FastScrollbar = ({
     >
       <GestureDetector gesture={gesture}>
         <Animated.View
+          accessible
+          accessibilityLabel={getString('common.fastScroll')}
+          accessibilityRole="adjustable"
           testID="fast-scrollbar-thumb"
           style={[styles.thumbTouchArea, thumbPositionStyle]}
         >

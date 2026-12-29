@@ -132,6 +132,7 @@ const ReaderAppbar = ({
     >
       <View style={styles.appbar}>
         <IconButtonV2
+          accessibilityLabel={getString('common.back')}
           name="arrow-left"
           onPress={goBack}
           color={theme.onSurface}

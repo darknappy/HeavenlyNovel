@@ -44,6 +44,7 @@ window.readerSearch = new (function () {
   this.cachedSegments = null;
   this.lastSegmentedChapterId = null;
   this.isValidState = true;
+  this.savedScrollY = null;
 
   this.emit = (query = this.query) => {
     reader.post({
@@ -119,6 +120,14 @@ window.readerSearch = new (function () {
 
     this.resetMatches();
     this.invalidateCache();
+
+    const savedScrollY = this.savedScrollY;
+    this.savedScrollY = null;
+    if (savedScrollY !== null && !reader.generalSettings.val.pageReader) {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedScrollY, behavior: 'auto' });
+      });
+    }
 
     if (emit) {
       this.emit();
@@ -392,6 +401,7 @@ window.readerSearch = new (function () {
   this.reset = () => {
     this.cancelPendingSearch();
     this.query = '';
+    this.savedScrollY = null;
     this.matches = [];
     this.index = -1;
     this.total = 0;
@@ -407,6 +417,9 @@ window.readerSearch = new (function () {
 
   this.search = (query, preferredIndex = 0) => {
     const term = String(query ?? '').trim();
+    if (this.savedScrollY === null) {
+      this.savedScrollY = window.scrollY ?? 0;
+    }
     this.cancelPendingSearch();
     this.resetMatches();
     this.query = term;

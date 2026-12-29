@@ -74,7 +74,9 @@ body {
 body {
   margin-left: 0;
   margin-right: 0;
-  padding-bottom: 40px;
+  /* Extra room so the last lines can scroll clear of the reader footer
+     and the floating TTS controller. */
+  padding-bottom: calc(40px + 72px);
   padding-top: var(--StatusBar-currentHeight);
 
   font-size: var(--readerSettings-textSize);
