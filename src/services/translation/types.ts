@@ -9,6 +9,10 @@ export interface TranslationSettings {
   geminiApiKey: string;
   geminiModel: string;
   microsoftApiKey: string;
+  /** Max API requests per minute (0 = no limit). */
+  requestsPerMinute?: number;
+  /** Max API requests per local day (0 = no limit). */
+  dailyRequestLimit?: number;
   glossary?: { source: string; target: string }[];
 }
 

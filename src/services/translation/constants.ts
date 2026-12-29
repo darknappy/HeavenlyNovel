@@ -10,8 +10,10 @@ export const DEFAULT_TRANSLATION_SETTINGS: TranslationSettings = {
   libreUrl: 'https://libretranslate.com',
   libreApiKey: '',
   geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
+  geminiModel: 'gemini-3.5-flash-lite',
   microsoftApiKey: '',
+  requestsPerMinute: 0,
+  dailyRequestLimit: 0,
 };
 
 export const TARGET_LANGUAGES: TranslationTargetLanguage[] = [

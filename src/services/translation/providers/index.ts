@@ -124,6 +124,10 @@ const translateOne = async (
         settings.geminiApiKey,
         settings.geminiModel,
         settings.glossary,
+        {
+          requestsPerMinute: settings.requestsPerMinute,
+          dailyRequestLimit: settings.dailyRequestLimit,
+        },
       );
       return translated;
     }
@@ -164,6 +168,10 @@ const translateBatch = async (
       settings.geminiApiKey,
       settings.geminiModel,
       settings.glossary,
+      {
+        requestsPerMinute: settings.requestsPerMinute,
+        dailyRequestLimit: settings.dailyRequestLimit,
+      },
     );
   }
 

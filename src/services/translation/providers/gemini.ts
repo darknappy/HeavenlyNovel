@@ -1,4 +1,5 @@
 import { getString } from '@i18n/translations';
+import { MMKVStorage } from '@utils/mmkv/mmkv';
 
 import { fetchWithRetry } from '../utils';
 
@@ -35,21 +36,59 @@ Input:
 ${JSON.stringify(texts)}`;
 };
 
+export interface GeminiRateLimits {
+  requestsPerMinute?: number;
+  dailyRequestLimit?: number;
+}
+
+let nextGeminiRequestAt = 0;
+
+/**
+ * Free API tiers cap requests per minute/day (Gemini: 15/min, 500/day).
+ * Spacing request starts and refusing once the daily budget is spent keeps
+ * translations flowing instead of burning retries against a 429 wall.
+ */
+const waitForGeminiSlot = async (limits?: GeminiRateLimits): Promise<void> => {
+  const dailyLimit = limits?.dailyRequestLimit ?? 0;
+  if (dailyLimit > 0) {
+    const key = `GEMINI_API_USAGE_${new Date().toISOString().slice(0, 10)}`;
+    const used = Number(MMKVStorage.getString(key) ?? 0);
+    if (used >= dailyLimit) {
+      throw new Error(getString('translationErrors.dailyLimitReached'));
+    }
+    MMKVStorage.set(key, String(used + 1));
+  }
+  const perMinute = limits?.requestsPerMinute ?? 0;
+  if (perMinute > 0) {
+    const now = Date.now();
+    const start = Math.max(now, nextGeminiRequestAt);
+    nextGeminiRequestAt = start + Math.ceil(60_000 / perMinute);
+    if (start > now) {
+      await new Promise(resolve => {
+        setTimeout(resolve, start - now);
+      });
+    }
+  }
+};
+
 export const translateWithGemini = async (
   texts: string[],
   targetLanguage: string,
   apiKey: string,
   model: string,
   glossary?: { source: string; target: string }[],
+  limits?: GeminiRateLimits,
 ): Promise<string[]> => {
   if (!apiKey.trim()) {
     throw new Error(getString('translationErrors.missingGeminiKey'));
   }
 
-  const modelId = model.trim() || 'gemini-2.5-flash';
+  const modelId = model.trim() || 'gemini-3.5-flash-lite';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     modelId,
   )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+
+  await waitForGeminiSlot(limits);
 
   const response = await fetchWithRetry(
     endpoint,

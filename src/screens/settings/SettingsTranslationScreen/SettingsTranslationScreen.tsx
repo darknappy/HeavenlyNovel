@@ -43,6 +43,8 @@ const SettingsTranslationScreen = ({
     libreApiKey,
     geminiApiKey,
     geminiModel,
+    requestsPerMinute,
+    dailyRequestLimit,
     microsoftApiKey,
     setTranslationSettings,
   } = useTranslationSettings();
@@ -179,8 +181,52 @@ const SettingsTranslationScreen = ({
               onChangeText={value =>
                 setTranslationSettings({ geminiModel: value })
               }
-              placeholder="gemini-2.5-flash"
+              placeholder="gemini-3.5-flash-lite"
               placeholderTextColor={theme.onSurfaceVariant}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                styles.input,
+                { color: theme.onSurface, borderColor: theme.outline },
+              ]}
+            />
+            <List.Item
+              title={getString('translationSettings.requestsPerMinute')}
+              theme={theme}
+            />
+            <TextInput
+              value={String(requestsPerMinute ?? 0)}
+              onChangeText={value => {
+                const parsed = Number.parseInt(value.replace(/\D/g, ''), 10);
+                setTranslationSettings({
+                  requestsPerMinute: Number.isFinite(parsed) ? parsed : 0,
+                });
+              }}
+              placeholder="15"
+              placeholderTextColor={theme.onSurfaceVariant}
+              keyboardType="number-pad"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                styles.input,
+                { color: theme.onSurface, borderColor: theme.outline },
+              ]}
+            />
+            <List.Item
+              title={getString('translationSettings.dailyRequestLimit')}
+              theme={theme}
+            />
+            <TextInput
+              value={String(dailyRequestLimit ?? 0)}
+              onChangeText={value => {
+                const parsed = Number.parseInt(value.replace(/\D/g, ''), 10);
+                setTranslationSettings({
+                  dailyRequestLimit: Number.isFinite(parsed) ? parsed : 0,
+                });
+              }}
+              placeholder="500"
+              placeholderTextColor={theme.onSurfaceVariant}
+              keyboardType="number-pad"
               autoCapitalize="none"
               autoCorrect={false}
               style={[
